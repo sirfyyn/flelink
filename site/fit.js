@@ -15,7 +15,7 @@
     { id: "llama-3.2-1b", title: "Llama 3.2 1B", what: "1B, a first try on any laptop", size: 807694464, fle: false },
     { id: "katy-27b-dflash", title: "Katy 27B + DFlash2", what: "dense 27B with a draft model", size: 15309039680, draft: 2056414112, fle: true,
       requires: { ram_gib: 24, vram_gib: 12, vram_is_minimum: true } },
-    { id: "kate-27b-dspine", title: "Kate 27B + DSpine", what: "Katy without the refusal direction", size: 15475951648, draft: 1257892896, fle: true,
+    { id: "kate-27b-dspine", title: "Kate 27B + DSpine", what: "Katy without the refusal direction, v2", size: 15475951648, draft: 1257892896, fle: true,
       requires: { ram_gib: 24, vram_gib: 12, vram_is_minimum: true } },
     { id: "fle-iq3-m", title: "Qwen3.8-Flash-Next", what: "125B mixture of experts, 88.9 GB", size: 88872241728, fle: true, expertsInRam: true },
     { id: "deepseek-v41-ista-dspark", title: "DeepSeek V4.1 Flash + DSpark", what: "763B mixture of experts, 232 GiB", size: 248834257920, draft: 5216519072, fle: true,
