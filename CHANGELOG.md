@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.17 (2026-11-28)
+
+- **Kate v2.** The recipe `kate-27b-dspine` downloads `kate-27b-IQ4_XS-imat-R1-A-heal-A2.gguf`: the same quant, healed
+  block by block against Kate's BF16 (same size, tensor types and speed; KL divergence on held-out text −4.0 %, better on
+  5 of 8 kinds of text, worse on none, refusals unchanged). The v1 file stays on Hugging Face.
+- **FLE v1.3.1 for Kate.** The recipe needs the dense line from v1.3.1 and turns on its prefix checkpoint
+  (`FLE_CKPT_PRAEFIX`, `FLE_CACHE_LOAD_PIN`): an agent that compacts its history no longer recomputes the whole prompt in
+  the first turn after a compaction. n-gram drafts are at most 15 tokens long instead of 32 (agent tasks +9.6 % with a
+  cold table at temperature 0). FLE Link installs v1.3.1 when Kate starts.
+
 ## 0.1.16 (2026-11-16)
 
 - **Kate.** New recipe `kate-27b-dspine`: Katy with the refusal direction removed (IQ4_XS, 15.48 GB) and the public
