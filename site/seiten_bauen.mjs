@@ -105,7 +105,8 @@ const PAGES = [
     ],
     links: [
       ["https://huggingface.co/sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated", "Kate on Hugging Face"],
-      ["https://youtu.be/Bye6WPpkxA4", "The Kate report as a video"],
+      ["https://youtu.be/C-rdeBlBsNo", "Kate v2 as a video: healing the quant, and 16 % faster"],
+      ["https://youtu.be/Bye6WPpkxA4", "The first Kate report as a video"],
       ["https://github.com/sirfyyn/FastLocalExperts", "The FLE engine"],
     ],
   },
