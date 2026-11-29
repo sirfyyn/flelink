@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+## 0.1.18 (2026-11-29)
+
+- **`flelink run kate-27b-dspine` works.** The Kate recipe was in the source from 0.1.16 on, but not in the list of
+  recipes built into the binary, so 0.1.16 and 0.1.17 answered "no recipe 'kate-27b-dspine'" and `flelink recipes` did
+  not show it. It is built in now (Kate v2, FLE v1.3.1 dense line, as described for 0.1.17), and a test checks that
+  every recipe file in the source ships in the binary.
+
 ## 0.1.17 (2026-11-28)
 
 - **Kate v2.** The recipe `kate-27b-dspine` downloads `kate-27b-IQ4_XS-imat-R1-A-heal-A2.gguf`: the same quant, healed
