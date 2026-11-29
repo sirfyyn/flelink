@@ -981,7 +981,11 @@ mod tests {
                 continue;
             }
             let r = Recipe::parse(&std::fs::read_to_string(&path).unwrap(), "test").unwrap();
-            assert!(ids.contains(&r.id), "{} is in recipes/ but not in BUILTIN_TOML", path.display());
+            assert!(
+                ids.contains(&r.id),
+                "{} is in recipes/ but not in BUILTIN_TOML",
+                path.display()
+            );
             n += 1;
         }
         assert_eq!(n, BUILTIN_TOML.len(), "BUILTIN_TOML and recipes/ differ");
