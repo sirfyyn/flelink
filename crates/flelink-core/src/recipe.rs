@@ -773,12 +773,13 @@ impl Recipe {
 }
 
 /// Recipes that ship as TOML because the catalog's fields do not cover them (a draft model, engine flags).
-const BUILTIN_TOML: [&str; 5] = [
+const BUILTIN_TOML: [&str; 6] = [
     include_str!("../recipes/deepseek-v41-ista.toml"),
     include_str!("../recipes/deepseek-v41-ista-dspark.toml"),
     include_str!("../recipes/deepseek-v41-ista-iq1m.toml"),
     include_str!("../recipes/rin-deepseek-v41-dspark.toml"),
     include_str!("../recipes/katy-27b-dflash.toml"),
+    include_str!("../recipes/kate-27b-dspine.toml"),
 ];
 
 /// The built-in catalog as recipes, then the built-in TOML recipes.
@@ -966,6 +967,30 @@ fn pick_typed(all: Vec<Recipe>, what: &str) -> Result<Recipe> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every file in recipes/ ships in the binary. kate-27b-dspine.toml lay there from 0.1.16 on but was missing from
+    /// BUILTIN_TOML, so `flelink run kate-27b-dspine` answered "no recipe" in 0.1.16 and 0.1.17.
+    #[test]
+    fn every_recipe_file_is_built_in() {
+        let ids: std::collections::BTreeSet<String> = builtin().into_iter().map(|r| r.id).collect();
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("recipes");
+        let mut n = 0;
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) != Some("toml") {
+                continue;
+            }
+            let r = Recipe::parse(&std::fs::read_to_string(&path).unwrap(), "test").unwrap();
+            assert!(
+                ids.contains(&r.id),
+                "{} is in recipes/ but not in BUILTIN_TOML",
+                path.display()
+            );
+            n += 1;
+        }
+        assert_eq!(n, BUILTIN_TOML.len(), "BUILTIN_TOML and recipes/ differ");
+        assert!(ids.contains("kate-27b-dspine"));
+    }
 
     #[test]
     fn a_recipe_cannot_set_what_loads_code() {
