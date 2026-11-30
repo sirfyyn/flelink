@@ -128,7 +128,7 @@ const head = (title, desc, path, ld) => `<!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)} · FLE Link</title>
 <meta name="description" content="${esc(desc)}">
-<meta name="theme-color" content="#0b0e14">
+<meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="${BASE}${path}">
 <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="../favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="../favicon-64.png?v=2" type="image/png" sizes="64x64">
 <meta property="og:title" content="${esc(title)} · FLE Link">
@@ -141,7 +141,7 @@ const head = (title, desc, path, ld) => `<!doctype html>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${BASE}og.png">
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
-<link rel="stylesheet" href="../style.css?v=11">
+<link rel="stylesheet" href="../style.css?v=12">
 </head>
 <body>
 <header class="top"><div class="wrap top-in">

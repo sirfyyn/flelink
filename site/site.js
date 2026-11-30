@@ -101,6 +101,14 @@
     render();
   }
 
+  // fade in: what carries .rv appears when it scrolls into view (style.css hides it only under html.js)
+  const rv = [...document.querySelectorAll(".rv")];
+  if (still || !("IntersectionObserver" in window)) rv.forEach((el) => el.classList.add("in"));
+  else {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
+    rv.forEach((el) => io.observe(el));
+  }
+
   // the engine slot: the layer stays, the engine underneath changes
   const engines = [...document.querySelectorAll("#engines .engine")];
   if (engines.length && !still) {
