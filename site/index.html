@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FLE Link · run big local AI models in one command</title>
 <meta name="description" content="FLE Link runs big local AI models in one command: DeepSeek V4.1 Flash (763B) at about 50 tokens/s on one 32 GB GPU. Pick your card, see what fits. MIT.">
-<meta name="theme-color" content="#0b0e14">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="favicon-64.png?v=2" type="image/png" sizes="64x64">
 <meta property="og:title" content="FLE Link · run big local AI models in one command">
 <meta property="og:description" content="Big local AI models in one command. Watch the uncut first run, pick your card, see what fits.">
@@ -21,16 +21,17 @@
 <meta property="og:image:alt" content="FLE Link: run big local AI models in one command">
 <meta name="twitter:description" content="Big local AI models in one command. Watch the uncut first run, pick your card, see what fits.">
 <meta name="twitter:image" content="https://flelink.run/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "FLE Link", "url": "https://flelink.run/", "description": "FLE Link sits between an inference engine and everything that talks to it. It reads your machine, installs the engine that fits, downloads a model that fits, picks the settings and serves an OpenAI-compatible API, a browser Studio and a desktop app.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": "0.1.17", "downloadUrl": "https://github.com/sirfyyn/flelink/releases/latest", "sameAs": ["https://github.com/sirfyyn/flelink", "https://github.com/sirfyyn/FastLocalExperts", "https://huggingface.co/sirfyyn/Rin-Deepseek-V4.1-Flash-1017-FLE-GGUF"], "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "image": "https://flelink.run/og.png", "author": {"@type": "Person", "name": "Max Bitzer", "url": "https://sirfyyn.de/"}, "codeRepository": "https://github.com/sirfyyn/flelink"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "FLE Link", "url": "https://flelink.run/", "description": "FLE Link sits between an inference engine and everything that talks to it. It reads your machine, installs the engine that fits, downloads a model that fits, picks the settings and serves an OpenAI-compatible API, a browser Studio and a desktop app.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": "0.1.18", "downloadUrl": "https://github.com/sirfyyn/flelink/releases/latest", "sameAs": ["https://github.com/sirfyyn/flelink", "https://github.com/sirfyyn/FastLocalExperts", "https://huggingface.co/sirfyyn/Rin-Deepseek-V4.1-Flash-1017-FLE-GGUF"], "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "image": "https://flelink.run/og.png", "author": {"@type": "Person", "name": "Max Bitzer", "url": "https://sirfyyn.de/"}, "codeRepository": "https://github.com/sirfyyn/flelink"}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "name": "FLE Link", "url": "https://flelink.run/", "inLanguage": "en", "publisher": {"@type": "Person", "name": "Max Bitzer", "url": "https://sirfyyn.de/"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does anything leave my computer?", "acceptedAnswer": {"@type": "Answer", "text": "No. FLE Link only connects to GitHub (to fetch the engine and its checksums) and Hugging Face (when you download a model). Nothing is sent to us, there is no account and no telemetry."}}, {"@type": "Question", "name": "Which models work with FLE Link?", "acceptedAnswer": {"@type": "Answer", "text": "The built-in catalog shows what fits your machine. Any GGUF file works with flelink run /path/to/model.gguf, and your own llama-server compatible build works as the engine."}}, {"@type": "Question", "name": "Why does macOS or Windows warn about the app?", "acceptedAnswer": {"@type": "Answer", "text": "The builds are not signed, to keep the project free of yearly fees. On macOS, right-click the app, choose Open, then confirm once. On Windows, choose More info, then Run anyway. The command-line install is checked against its SHA-256 instead."}}, {"@type": "Question", "name": "Does the agent see my Google Calendar?", "acceptedAnswer": {"@type": "Answer", "text": "Only if you connect your Google account under Settings > Accounts. FLE Link then reads the events on your computer and keeps them there; nothing goes to us."}}]}]}</script>
-<link rel="stylesheet" href="style.css?v=11">
-<script src="js.js?v=10"></script>
+<link rel="stylesheet" href="style.css?v=12">
+<script src="js.js?v=12"></script>
 </head>
 <body>
 
-<!-- The page is a sequence of scenes (since 10 Nov 2026, Max: "große Animationen, Blickfänge, ohne dass die Seite überladen
-     wirkt"). One screen each, one thing that moves, one sentence. What used to be paragraphs is a row of links at the end.
-     Every number is measured; where something is an illustration, the scene says so in its small print. -->
+<!-- The page since 30 Nov 2026 (Max: "hochprofessionell", models: Apple, Anthropic, Porsche, Zeiss): light and calm, one
+     statement per area, the real recordings as the pictures. Order: what it is and the command, the uncut first run, four
+     numbers, your machine, ways to use it, the measured race, what happens when it breaks, questions, the command again.
+     Every number is measured; where something is an illustration, the small print of the area says so. -->
 
 <header class="top">
   <div class="wrap top-in">
@@ -38,44 +39,27 @@
       <img src="logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> Link</span>
     </a>
     <nav class="top-nav" aria-label="Main">
-      <a href="#run">68 seconds</a>
-      <a href="#fit">Your card</a>
-      <a href="#race">The race</a>
-      <a href="#broken">Broken on purpose</a>
-      <a class="btn" href="https://github.com/sirfyyn/flelink">GitHub</a>
+      <a href="models/">Models</a>
+      <a href="#fit">Your machine</a>
+      <a href="#ways">Ways to use it</a>
+      <a href="#race">Benchmarks</a>
+      <a href="#broken">Reliability</a>
+      <a href="https://github.com/sirfyyn/flelink">GitHub</a>
+      <a class="btn" href="#install">Install</a>
     </nav>
   </div>
 </header>
 
 <main>
 
-<!-- 1 · SCALE (scale.js): one square is one GiB of DeepSeek V4.1 Flash; the pink ones are the size of the card. -->
-<section class="scene scale" data-scale>
-  <canvas class="stage" role="img" aria-label="A pile of 232 cubes, one for each gibibyte of the model. Next to it the outline of the graphics card, big enough for 32. The 32 busiest cubes fly from the pile onto the card, then they light up as tokens are generated."></canvas>
-  <div class="wrap over">
-    <h1>232 GiB of model.<br><span class="hi">32 GB of card.</span></h1>
-    <p class="say-line" data-say aria-hidden="true">This is the model.</p>
-    <div class="scale-foot">
-      <p class="num"><b data-rate>50.6</b><span>tokens per second</span></p>
-      <div class="scale-mode" role="group" aria-label="With or without the draft model">
-        <button type="button" data-mode="draft" aria-pressed="true">with the draft model<i>50.6</i></button>
-        <button type="button" data-mode="exact" aria-pressed="false">without<i>37.6</i></button>
-        <button type="button" data-replay>again</button>
-      </div>
-    </div>
-    <details class="small"><summary>DeepSeek V4.1 Flash, 763 billion parameters, one RTX PRO 4500. How this was measured</summary><p>Measured: the sizes, and both speeds (FLE v1.2.5, 128 GB RAM of which 120 GB go to the model and 8 GB stay with the system, Linux; three runs with the draft model, the same text each time; through FLE Link 49.9). Illustration: which cubes move and light up; one cube is one gibibyte. The draft model does not change the answer. The 2-bit quant of the model itself is lossy: its next token agrees with the original weights 83.5 to 85.2 % of the time. <a href="https://sirfyyn.de/en/fle/">Every measurement →</a></p></details>
-  </div>
-</section>
-
-<!-- 2 · ONE COMMAND: the real first run (asciicast v2, recorded on 3 Nov 2026 with FLE Link 0.1.3 by a script that starts
-     with an empty HOME on a MacBook Air M2 with 8 GB), played in the time it took. The <pre> holds the end state for
-     readers without JavaScript; site/casts_einsetzen.py writes it from the file. -->
-<section class="scene" id="run">
+<!-- 1 · WHAT IT IS, THE COMMAND, AND THE REAL FIRST RUN (asciicast v2, recorded on 3 Nov 2026 with FLE Link 0.1.3 by a script
+     that starts with an empty HOME on a MacBook Air M2 with 8 GB), played in the time it took. The <pre> holds the end state
+     for readers without JavaScript; site/casts_einsetzen.py writes it from the file. -->
+<div class="hero">
   <div class="wrap">
-    <div class="run-head">
-      <h2>One command.<br><span class="hi">68 seconds.</span></h2>
-      <p class="num clock"><b id="run-clock">1:08</b><span>from Enter to the answer</span></p>
-    </div>
+    <p class="kick">FLE Link</p>
+    <h1>Big local models.<br>One command.</h1>
+    <p class="lead">It reads your machine, installs the engine that fits, downloads the model and serves an API your tools already speak.</p>
     <div class="install" data-install>
       <div class="tabs" role="tablist" aria-label="Your system">
         <button role="tab" id="tab-unix" aria-selected="true" data-os="unix">macOS · Linux</button>
@@ -86,6 +70,10 @@
         <button class="copy" type="button" data-copy="#cmd-text" aria-label="Copy the install command">Copy</button>
       </div>
     </div>
+    <p class="links"><a href="https://github.com/sirfyyn/flelink/releases/latest">Desktop app</a><a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">How it works</a></p>
+    <p class="fine">Open source, MIT. No account, no telemetry. macOS, Linux, Windows. From Enter to the answer: <b id="run-clock">1:08</b></p>
+  </div>
+  <div id="run">
     <figure class="cast run" data-cast="casts/erstlauf-mac.cast" data-start="5.11" data-rows="20" data-clock="#run-clock" data-autoplay aria-label="Recording of a first run of FLE Link on a MacBook Air with 8 GB: install, engine, model download, first answer, 68 seconds">
       <div class="cast-head">
         <span class="cast-title"><i></i><i></i><i></i>an empty MacBook Air · 8 GB · recorded, nothing cut</span>
@@ -124,15 +112,29 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
         <button type="button" data-find="tok/s decode">answer <i></i></button>
       </div>
     </figure>
-    <details class="small"><summary>Is this recording real?</summary><p>Yes. Recorded on 3 Nov 2026 with FLE Link 0.1.3, by a script that starts from an empty home folder and types one line. 68 seconds from Enter to the answer: installer, engine, a 0.8 GiB model, 59 tokens at 91 tok/s. The <a href="casts/erstlauf-mac.cast">file</a> plays in any asciinema player. On Linux with an NVIDIA card the same takes 66 seconds. The app is not signed by Apple or Microsoft; through the installer neither asks.</p></details>
+  </div>
+</div>
+
+<!-- 2 · FOUR NUMBERS -->
+<section class="area tight">
+  <div class="wrap">
+    <div class="stats">
+      <div class="rv"><b>68 s</b><span>from Enter to the first answer on an empty 8 GB MacBook Air</span><small>recorded 3 Nov 2026</small></div>
+      <div class="rv"><b>232 GiB</b><span>of model on one 32 GB card, at 49.9 tokens per second</span><small>median of three, 5 Nov 2026</small></div>
+      <div class="rv"><b>2.5×</b><span>the speed of unmodified llama.cpp, same file, same card</span><small>technical report, 6 Oct 2026</small></div>
+      <div class="rv"><b>0</b><span>bytes sent to us. It talks to GitHub and Hugging Face only</span><small>every download checked by SHA-256</small></div>
+    </div>
+    <details class="small"><summary>How these were measured, and is the recording real?</summary><p>Recorded on 3 Nov 2026 with FLE Link 0.1.3, by a script that starts from an empty home folder and types one line. 68 seconds from Enter to the answer: installer, engine, a 0.8 GiB model, 59 tokens at 91 tok/s. The <a href="casts/erstlauf-mac.cast">file</a> plays in any asciinema player. On Linux with an NVIDIA card the same takes 66 seconds. The app is not signed by Apple or Microsoft; through the installer neither asks. The big model: DeepSeek V4.1 Flash, 763 billion parameters, one RTX PRO 4500, FLE v1.2.5, 128 GB RAM of which 120 GB go to the model and 8 GB stay with the system, Linux; through FLE Link 49.9 with the draft model (median of three, the same text each time) and 37.2 without. The draft model does not change the answer. The 2-bit quant of the model itself is lossy: its next token agrees with the original weights 83.5 to 85.2 % of the time. <a href="https://sirfyyn.de/en/fle/">Every measurement →</a></p></details>
   </div>
 </section>
 
-<!-- 3 · YOUR CARD: the rule is site/fit.js, a port of the program's own (catalog.rs, recipe.rs), tested against the same
+<!-- 3 · YOUR MACHINE: the rule is site/fit.js, a port of the program's own (catalog.rs, recipe.rs), tested against the same
      cases (tests/site-fit.test.mjs). A speed appears only for the hardware it was measured on. -->
-<section class="scene band card" id="fit">
-  <canvas class="stage" data-fit-stage role="img" aria-label="A pile of cubes as big as the model that fits, one cube per gibibyte, next to a card as big as the memory you chose."></canvas>
-  <div class="wrap over">
+<section class="area gray" id="fit">
+  <div class="wrap">
+    <p class="kick">Models</p>
+    <h2>What runs on your machine.</h2>
+    <p class="lead">The page uses the same rule as the program. You get the verdict before you download anything.</p>
     <form class="say" data-fit aria-label="Your machine">
       <p class="satz">I have <select name="gpu" aria-label="Graphics">
           <option value="none:0">no GPU</option>
@@ -180,10 +182,34 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
   </div>
 </section>
 
-<!-- 4 · THE RACE (race.js): the same text at the three measured decode speeds, at the same time. -->
-<section class="scene" id="race" data-race>
+<!-- 4 · WAYS IN: what it looks like, two moving pictures, and the rest as tiles. -->
+<section class="area" id="ways">
   <div class="wrap">
-    <h2>Same model. Same card.<br><span class="hi">2.5× faster.</span></h2>
+    <p class="kick">Ways to use it</p>
+    <h2>Terminal, browser,<br>or the tools you already have.</h2>
+    <div class="shots">
+      <figure class="shot"><video src="media/tui.mp4" poster="media/tui-poster.png" autoplay muted loop playsinline preload="metadata" aria-label="The terminal interface: the model list with a search row, a search for ISTA DeepSeek V4.1 on Hugging Face, then loading a model and a chat answer"></video><figcaption><code>flelink</code> in the terminal</figcaption></figure>
+      <figure class="shot"><video src="media/studio.mp4" poster="media/studio-chat.png" autoplay muted loop playsinline preload="metadata" aria-label="The Studio runs Rin, a 763B model, on one GPU: a prompt, the pagoda answer streaming, then the finished scene in the preview"></video><figcaption><code>flelink studio</code> in the browser, or as a <a href="https://github.com/sirfyyn/flelink/releases/latest">desktop app</a></figcaption></figure>
+    </div>
+    <ul class="more">
+      <li><a href="https://github.com/sirfyyn/flelink#connect-your-tools"><b>OpenAI and Anthropic API</b> for Claude Code, Codex, OpenCode, pi</a></li>
+      <li><a href="https://github.com/sirfyyn/flelink#let-a-coding-agent-drive-it-mcp"><b>MCP server</b> so an agent runs FLE Link itself</a></li>
+      <li><a href="https://github.com/sirfyyn/fle-durable"><b>FLE Durable</b> an agent that keeps running next to your model</a></li>
+      <li><a href="https://github.com/sirfyyn/flelink#host-mode"><b>Host mode</b> the GPU box computes, the laptop asks</a></li>
+      <li><a href="https://github.com/sirfyyn/flelink#in-the-studio"><b>Forge</b> build and check your own quant</a></li>
+      <li><a href="https://github.com/sirfyyn/flelink/blob/main/docs/RECIPES.md"><b>Recipes</b> model, engine and settings in one file</a></li>
+      <li><a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md"><b>How it works</b> every rule and number</a></li>
+      <li><a href="https://github.com/sirfyyn/FastLocalExperts"><b>The FLE engine</b> big mixture-of-experts models on small GPUs</a></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 5 · THE RACE (race.js): the same text at the three measured decode speeds, at the same time. -->
+<section class="area dark" id="race" data-race>
+  <div class="wrap">
+    <p class="kick">Benchmarks</p>
+    <h2>Same model. Same card.<br>2.5× faster.</h2>
+    <p class="lead">You are watching the three measured speeds, at the same time.</p>
     <div class="lanes">
       <div class="lane fle" data-tok="91"><p class="lane-name"><b>FLE</b><span>91<small>tok/s</small></span></p><p class="lane-text" aria-hidden="true"></p><div class="lane-bar"><i></i></div><p class="lane-time"></p></div>
       <div class="lane" data-tok="74"><p class="lane-name"><b>Strata</b><span>74<small>tok/s</small></span></p><p class="lane-text" aria-hidden="true"></p><div class="lane-bar"><i></i></div><p class="lane-time"></p></div>
@@ -194,10 +220,11 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
   </div>
 </section>
 
-<!-- 5 · BROKEN ON PURPOSE: four real recordings from the fault tests (Linux, 3 Nov 2026). -->
-<section class="scene band" id="broken">
+<!-- 6 · BROKEN ON PURPOSE: four real recordings from the fault tests (Linux, 3 Nov 2026). -->
+<section class="area" id="broken">
   <div class="wrap">
-    <h2>We broke it on purpose.<br><span class="hi">Then recorded it.</span></h2>
+    <p class="kick">Reliability</p>
+    <h2>We broke it on purpose.<br>Then recorded it.</h2>
     <div class="breaks" data-cast-tabs>
       <div class="break-tabs" role="tablist" aria-label="What was broken">
         <button type="button" role="tab" id="bt-1" aria-controls="bp-1" aria-selected="true">Download killed at 45 %</button>
@@ -290,38 +317,10 @@ verify: failed
   </div>
 </section>
 
-<!-- 6 · WAYS IN: what it looks like, three moving pictures, and the rest as links. -->
-<section class="scene" id="ways">
+<!-- 7 · QUESTIONS -->
+<section class="area gray" id="faq">
   <div class="wrap">
-    <h2>Terminal, browser,<br><span class="hi">or your own tools.</span></h2>
-    <div class="shots">
-      <figure class="shot"><video src="media/tui.mp4" poster="media/tui-poster.png" autoplay muted loop playsinline preload="metadata" aria-label="The terminal interface: the model list with a search row, a search for ISTA DeepSeek V4.1 on Hugging Face, then loading a model and a chat answer"></video><figcaption><code>flelink</code> in the terminal</figcaption></figure>
-      <figure class="shot"><video src="media/studio.mp4" poster="media/studio-chat.png" autoplay muted loop playsinline preload="metadata" aria-label="The Studio runs Rin, a 763B model, on one GPU: a prompt, the pagoda answer streaming, then the finished scene in the preview"></video><figcaption><code>flelink studio</code> in the browser, or as a <a href="https://github.com/sirfyyn/flelink/releases/latest">desktop app</a></figcaption></figure>
-    </div>
-    <ul class="more">
-      <li><a href="https://github.com/sirfyyn/flelink#connect-your-tools"><b>OpenAI and Anthropic API</b> for Claude Code, Codex, OpenCode, pi</a></li>
-      <li><a href="https://github.com/sirfyyn/flelink#let-a-coding-agent-drive-it-mcp"><b>MCP server</b> so an agent runs FLE Link itself</a></li>
-      <li><a href="https://github.com/sirfyyn/fle-durable"><b>FLE Durable</b> an agent that keeps running next to your model</a></li>
-      <li><a href="https://github.com/sirfyyn/flelink#host-mode"><b>Host mode</b> the GPU box computes, the laptop asks</a></li>
-      <li><a href="https://github.com/sirfyyn/flelink#in-the-studio"><b>Forge</b> build and check your own quant</a></li>
-      <li><a href="https://github.com/sirfyyn/flelink/blob/main/docs/RECIPES.md"><b>Recipes</b> model, engine and settings in one file</a></li>
-      <li><a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md"><b>How it works</b> every rule and number</a></li>
-      <li><a href="https://github.com/sirfyyn/FastLocalExperts"><b>The FLE engine</b> big mixture-of-experts models on small GPUs</a></li>
-    </ul>
-  </div>
-</section>
-
-<!-- 7 · INSTALL -->
-<section class="scene band cta" id="install">
-  <div class="wrap">
-    <h2>One command.<br><span class="hi">Then an answer.</span></h2>
-    <div class="install big">
-      <div class="cmd">
-        <code id="cmd-text-2" data-unix="curl -fsSL https://flelink.run/install.sh | sh" data-win="irm https://flelink.run/install.ps1 | iex">curl -fsSL https://flelink.run/install.sh | sh</code>
-        <button class="copy" type="button" data-copy="#cmd-text-2" aria-label="Copy the install command">Copy</button>
-      </div>
-    </div>
-    <p class="cta-line">Open source, MIT. No account, no telemetry. macOS, Linux, Windows. <a href="https://github.com/sirfyyn/flelink/releases/latest">Desktop app</a> · <a href="https://github.com/sirfyyn/flelink">Source</a></p>
+    <h2>Before you install.</h2>
     <div class="faq">
       <details><summary>Does anything leave my computer?</summary><p>No. FLE Link only connects to GitHub (to fetch the engine and its checksums) and Hugging Face (when you download a model). Nothing is sent to us, there is no account and no telemetry.</p></details>
       <details><summary>Which models work?</summary><p>The built-in catalog shows what fits your machine. Any GGUF file works with <code>flelink run /path/to/model.gguf</code>, and your own llama-server compatible build works as the engine.</p></details>
@@ -331,32 +330,59 @@ verify: failed
   </div>
 </section>
 
+<!-- 8 · INSTALL -->
+<section class="area" id="install">
+  <div class="wrap">
+    <h2>One command.<br>Then an answer.</h2>
+    <div class="install big">
+      <div class="cmd">
+        <code id="cmd-text-2" data-unix="curl -fsSL https://flelink.run/install.sh | sh" data-win="irm https://flelink.run/install.ps1 | iex">curl -fsSL https://flelink.run/install.sh | sh</code>
+        <button class="copy" type="button" data-copy="#cmd-text-2" aria-label="Copy the install command">Copy</button>
+      </div>
+    </div>
+    <p class="cta-line">Open source, MIT. No account, no telemetry. macOS, Linux, Windows. <a href="https://github.com/sirfyyn/flelink/releases/latest">Desktop app</a> · <a href="https://github.com/sirfyyn/flelink">Source</a></p>
+  </div>
+</section>
+
 </main>
 
 <footer class="foot">
   <div class="wrap foot-in">
     <div class="brand"><img src="logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> Link</span></div>
-    <nav aria-label="Links">
-      <a href="https://github.com/sirfyyn/flelink">Source</a>
-      <a href="https://github.com/sirfyyn/FastLocalExperts">FLE engine</a>
-      <a href="https://github.com/sirfyyn/FastLocalExperts/releases/latest">FLE engine releases</a>
-      <a href="https://huggingface.co/sirfyyn/Rin-Deepseek-V4.1-Flash-1017-FLE-GGUF">Rin - Deepseek V4.1 Flash 1017</a>
-      <a href="https://huggingface.co/sirfyyn/DeepSeek-V4.1-Flash-1017-DSpark-FLE-GGUF">DSpark draft model</a>
-      <a href="https://github.com/sirfyyn/fle-durable">FLE Durable</a>
-      <a href="https://huggingface.co/sirfyyn">Models on Hugging Face</a>
-      <a href="models/">Models</a>
-      <a href="models/deepseek-v4.1-flash.html">DeepSeek V4.1 Flash locally</a>
-      <a href="models/qwen3.8-flash-next.html">Qwen3.8-Flash-Next locally</a>
-      <a href="models/katy-27b.html">Katy 27B locally</a>
-      <a href="models/kate-27b.html">Kate 27B locally</a>
-      <a href="gpu/">What fits your GPU</a>
-      <a href="gpu/16gb.html">16 GB</a>
-      <a href="gpu/24gb.html">24 GB</a>
-      <a href="gpu/32gb.html">32 GB</a>
-      <a href="https://sirfyyn.de/en/fle/">How FLE was measured</a>
-      <a href="https://sirfyyn.de/fyos/en/">FYOS</a>
-      <a href="https://sirfyyn.de/en/">sirfyyn.de</a>
-    </nav>
+    <div class="foot-cols">
+      <div><h4>Product</h4>
+        <a href="#install">Install</a>
+        <a href="https://github.com/sirfyyn/flelink/releases/latest">Desktop app</a>
+        <a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">How it works</a>
+        <a href="https://github.com/sirfyyn/flelink/blob/main/docs/RECIPES.md">Recipes</a>
+        <a href="https://github.com/sirfyyn/flelink">Source</a>
+      </div>
+      <div><h4>Models</h4>
+        <a href="models/">All models</a>
+        <a href="models/deepseek-v4.1-flash.html">DeepSeek V4.1 Flash locally</a>
+        <a href="models/qwen3.8-flash-next.html">Qwen3.8-Flash-Next locally</a>
+        <a href="models/kate-27b.html">Kate 27B locally</a>
+        <a href="models/katy-27b.html">Katy 27B locally</a>
+        <a href="https://huggingface.co/sirfyyn">Models on Hugging Face</a>
+      </div>
+      <div><h4>By GPU</h4>
+        <a href="gpu/">What fits your GPU</a>
+        <a href="gpu/12gb.html">12 GB</a>
+        <a href="gpu/16gb.html">16 GB</a>
+        <a href="gpu/24gb.html">24 GB</a>
+        <a href="gpu/32gb.html">32 GB</a>
+      </div>
+      <div><h4>Project</h4>
+        <a href="https://github.com/sirfyyn/FastLocalExperts">FLE engine</a>
+        <a href="https://github.com/sirfyyn/FastLocalExperts/releases/latest">FLE engine releases</a>
+        <a href="https://huggingface.co/sirfyyn/Rin-Deepseek-V4.1-Flash-1017-FLE-GGUF">Rin - Deepseek V4.1 Flash 1017</a>
+        <a href="https://huggingface.co/sirfyyn/DeepSeek-V4.1-Flash-1017-DSpark-FLE-GGUF">DSpark draft model</a>
+        <a href="https://github.com/sirfyyn/fle-durable">FLE Durable</a>
+        <a href="https://sirfyyn.de/en/fle/">How FLE was measured</a>
+        <a href="https://sirfyyn.de/fyos/en/">FYOS</a>
+        <a href="https://sirfyyn.de/en/">sirfyyn.de</a>
+      </div>
+    </div>
     <nav aria-label="Legal">
       <a href="impressum.html">Impressum</a>
       <a href="privacy.html">Privacy</a>
@@ -367,10 +393,9 @@ verify: failed
   </div>
 </footer>
 
-<script src="fit.js?v=10" defer></script>
-<script src="cubes.js?v=10" defer></script>
-<script src="player.js?v=10" defer></script>
-<script src="race.js?v=10" defer></script>
-<script src="site.js?v=10" defer></script>
+<script src="fit.js?v=12" defer></script>
+<script src="player.js?v=12" defer></script>
+<script src="race.js?v=12" defer></script>
+<script src="site.js?v=12" defer></script>
 </body>
 </html>
