@@ -1,5 +1,6 @@
 #!/bin/bash
-# flelink.run ausrollen: site/ plus die beiden Installer auf den VPS (nginx-Block: FYOS-Repo infra/vps/nginx/flelink.conf).
+# flelink.run ausrollen: site/ plus die beiden Installer auf den VPS (nginx-Block: nur dort, /etc/nginx/sites-available/flelink.conf;
+# er liegt in keinem Repo, Stand 01.12.2026).
 # Aufruf aus der Wurzel des Repos:  bash site/ausrollen.sh            (Host: vps, sonst VPS=vps-notweg bash site/ausrollen.sh)
 # Ohne --ja nur Trockenlauf (zeigt, was sich ändert).
 set -euo pipefail
@@ -22,3 +23,8 @@ ssh "$host" 'sudo chown -R root:root /var/www/flelink'
 for u in / /impressum.html /datenschutz.html /privacy.html /terms.html /sitemap.xml /llms.txt /models/ /models/deepseek-v4.1-flash.html /gpu/ /gpu/16gb.html /install.sh; do
   curl -s -o /dev/null -w "%{http_code} $u\n" "https://flelink.run$u"
 done
+# Die Modellsuche (site/hf.js) fragt huggingface.co aus dem Browser. Das geht nur, wenn die Content-Security-Policy des
+# Servers es erlaubt; sonst blockiert der Browser, und die Seite meldet „Hugging Face could not be reached“.
+if ! curl -s -D - -o /dev/null https://flelink.run/ | grep -i '^content-security-policy:' | grep -q "connect-src[^;]*https://huggingface.co"; then
+  echo "ACHTUNG: Content-Security-Policy ohne connect-src https://huggingface.co – der Browser blockiert die Modellsuche."
+fi
