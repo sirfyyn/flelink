@@ -15,6 +15,9 @@ Regeln:
   unterseiten  site/models/ und site/gpu/ sind das, was site/seiten_bauen.mjs aus fit.js schreibt (nur wenn node da ist)
   passt-regel  die Regel der Seite (site/fit.js) besteht die Fälle aus den Rust-Tests (tests/site-fit.test.mjs; nur wenn
                node da ist, sonst ein Hinweis)
+  hf-suche     die Suche bei Hugging Face (site/hf.js) besteht die Fälle aus hf.rs und die der Auswahl
+               (tests/site-hf.test.mjs; nur wenn node da ist). Im Browser läuft sie nur, wenn der Server
+               `connect-src 'self' https://huggingface.co` in seiner Content-Security-Policy schickt.
 
 ausrollen.sh ruft dieses Skript vor dem rsync auf. Die Messzahlen der Seite hält im FYOS-Repo
 site/gemeinsam/zahlen_pruefen.py gegen sirfyyn.de (eine Quelle für beide Seiten).
@@ -82,6 +85,9 @@ def main() -> int:
         test = subprocess.run(["node", "--test", str(WURZEL / "tests" / "site-fit.test.mjs")], capture_output=True, text=True)
         if test.returncode != 0:
             funde.append("fit.js: passt-regel besteht tests/site-fit.test.mjs nicht (node --test tests/site-fit.test.mjs)")
+        suche = subprocess.run(["node", "--test", str(WURZEL / "tests" / "site-hf.test.mjs")], capture_output=True, text=True)
+        if suche.returncode != 0:
+            funde.append("hf.js: hf-suche besteht tests/site-hf.test.mjs nicht (node --test tests/site-hf.test.mjs)")
         seiten = subprocess.run(["node", str(SITE / "seiten_bauen.mjs"), "--pruefen"], capture_output=True, text=True)
         if seiten.returncode != 0:
             funde.extend("unterseiten: " + z for z in (seiten.stdout.strip().splitlines() or ["seiten_bauen.mjs --pruefen schlug fehl"]))

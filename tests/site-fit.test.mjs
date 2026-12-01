@@ -70,3 +70,21 @@ test("FLE recipes need an NVIDIA card; measured speeds only on the measured mach
   assert.equal(speed("deepseek-v41-ista-dspark", nvidia(32, 64)), null);
   assert.equal(speed("fle-iq3-m", nvidia(16, 64)).tok, 15);
 });
+
+test("any GGUF: the Studio's rule (crates/flelink-api/src/catalog.rs fit_tests)", () => {
+  const { fitAny } = fit;
+  // an 8 GB Mac: its Metal limit is 0.67 of the memory (5,755,256,176 bytes in the Rust test)
+  const mac = machine("apple", 0, 8);
+  assert.notEqual(fitAny(1_320_000_000, mac), "too big", "Llama 3.2 1B Q8");
+  assert.equal(fitAny(6 * GIB, mac), "too big");
+  // the machine of the measurements: 121 GiB RAM seen by the system, a 32 GiB card
+  const titan = { vendor: "nvidia", ram: 121 * GIB, gpu: 32 * GIB };
+  assert.equal(fitAny(89 * GIB, titan), "fits");
+  // the three verdicts on one machine: 16 GB card and 32 GB RAM make 38 GiB usable (24 + 14)
+  assert.equal(fitAny(30 * GIB, nvidia(16, 32)), "fits");    // needs 34 ≤ 34.2
+  assert.equal(fitAny(33 * GIB, nvidia(16, 32)), "tight");   // needs 37 ≤ 38
+  assert.equal(fitAny(35 * GIB, nvidia(16, 32)), "too big"); // needs 39
+  // without a GPU only the RAM counts, less what the system keeps (a quarter on a small machine)
+  assert.equal(fitAny(1 * GIB, machine("none", 0, 8)), "fits");  // needs 5 ≤ 5.4
+  assert.equal(fitAny(3 * GIB, machine("none", 0, 8)), "too big");
+});
