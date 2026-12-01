@@ -207,7 +207,8 @@
       }
     };
 
-    if (H && hfForm && hfOut && window.fetch) {
+    // the search needs fitAny (fit.js from the same version); an old fit.js from the browser cache has none
+    if (H && hfForm && hfOut && window.fetch && typeof F.fitAny === "function") {
       hfForm.hidden = false;
       hfForm.addEventListener("submit", (e) => { e.preventDefault(); hfSearch(hfForm.elements.q.value); });
     }
