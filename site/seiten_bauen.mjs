@@ -141,7 +141,7 @@ const head = (title, desc, path, ld) => `<!doctype html>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${BASE}og.png">
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
-<link rel="stylesheet" href="../style.css?v=12">
+<link rel="stylesheet" href="../style.css?v=14">
 </head>
 <body>
 <header class="top"><div class="wrap top-in">

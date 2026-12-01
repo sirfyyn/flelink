@@ -1,13 +1,14 @@
 /* FLE Link site. Look since 30 Nov 2026 (Max: "hochprofessionell", models: Apple, Anthropic, Porsche, Zeiss): light and calm,
    large pictures, one statement per area, pink only as an accent (links, the main button, the one number). Terminals stay dark:
-   they are recordings of the real thing. No inline styles anywhere: the server's Content-Security-Policy applies this file only. */
+   they are recordings of the real thing. No inline styles anywhere: the server's Content-Security-Policy applies this file only.
+   Small text on light grounds reaches at least 4.5:1 (since 1 Dec 2026): --faint for notes, darker --good and --warn. */
 @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("fonts/inter-latin-ext-0.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("fonts/inter-latin-1.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400 500;font-display:swap;src:url("fonts/jetbrains-mono-latin-5.woff2") format("woff2")}
 
 :root{
   --ink:#1d1d1f;--muted:#424245;--faint:#6e6e73;--line:#d2d2d7;--line-soft:#e8e8ed;--tile:#f5f5f7;--bg:#fff;
-  --accent:#d6007a;--accent-dark:#ff4aa5;--good:#1f8a4c;--warn:#b26a00;--bad:#b3261e;
+  --accent:#d6007a;--accent-dark:#ff4aa5;--good:#1d8147;--warn:#a36100;--bad:#b3261e;
   --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   --w:1080px;
 }
@@ -108,7 +109,7 @@ details.small p{text-align:left;line-height:1.55}
 .stats div{padding:30px 16px 0}.stats div+div{border-left:1px solid var(--line)}
 .stats b{display:block;font-weight:600;font-size:clamp(34px,4.2vw,56px);line-height:1;letter-spacing:-.04em;white-space:nowrap}
 .stats span{display:block;font-size:15px;color:var(--faint);margin-top:10px;line-height:1.4}
-.stats small{display:block;font-size:12px;color:#86868b;margin-top:6px}
+.stats small{display:block;font-size:12px;color:var(--faint);margin-top:6px}
 
 /* your machine: a sentence to fill in, the answer in a white card */
 .say{margin-top:44px}
@@ -131,9 +132,9 @@ details.small p{text-align:left;line-height:1.55}
 .fit-table td b{font-weight:700;font-size:22px;letter-spacing:-.03em;margin-right:5px;color:var(--ink)}
 .fit-table td.none{color:var(--faint);font-size:14px}
 .fit-table code{white-space:nowrap;font-size:13px}
-.fit-table tr.off th,.fit-table tr.off code{color:#86868b}
+.fit-table tr.off th,.fit-table tr.off code{color:var(--faint)}
 .v{font-size:13px;font-weight:600;white-space:nowrap}
-.v-fits{color:var(--good)}.v-tight{color:var(--warn)}.v-big{color:var(--bad)}.v-none{color:#86868b}
+.v-fits{color:var(--good)}.v-tight{color:var(--warn)}.v-big{color:var(--bad)}.v-none{color:var(--faint)}
 .fit-any{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:12px 0;padding:14px 18px;background:#fff;border-radius:14px;border:1px solid var(--line-soft);font-size:15px;color:var(--muted)}
 .fit-any input{width:6.5em;font:500 15px var(--mono);color:var(--ink);background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:6px 9px}
 #fit details.small{max-width:none}
