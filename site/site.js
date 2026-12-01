@@ -96,7 +96,123 @@
       anyOut.innerHTML = `needs about ${num(Math.round(gb * 12.5) / 10)} GB: ${badge(fit)}`;
     };
 
-    form.addEventListener("change", render);
+    // "Any other model: search Hugging Face" (hf.js, the program's own search). One request for the search, one per repo
+    // for its files, all only after the visitor pressed Search. The verdict is the rule the Studio applies to any GGUF, for
+    // the machine chosen above; changing the machine re-reads what is already there and asks nobody. Everything that comes from the Hub is written
+    // as text, never as HTML.
+    const H = window.FLEHF;
+    const hfForm = document.querySelector("[data-hf]");
+    const hfOut = document.getElementById("hf-out");
+    const HITS = 12; // like the search in the terminal (tui.rs)
+    const hf = { run: 0, query: "", hits: [], repos: new Map(), note: "" };
+    const el = (tag, attrs, ...kids) => {
+      const e = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? "" : v);
+      for (const k of kids) if (k !== null && k !== undefined && k !== false) e.append(k);
+      return e;
+    };
+    const gb = (bytes) => { const x = bytes / 1e9; return x >= 100 ? String(Math.round(x)) : x >= 1 ? x.toFixed(1) : x.toFixed(2); };
+    const count = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n));
+    const mark = (fit) => el("span", { class: "v " + CLS[fit] }, WORD[fit]);
+
+    const hfRow = (hit, m) => {
+      const repo = hf.repos.get(hit.id);
+      const name = el("th", { scope: "row" }, el("a", { href: `${H.HF}/${hit.id}`, rel: "noopener" }, hit.id),
+        hit.downloads ? el("small", null, `${count(hit.downloads)} downloads last month`) : null);
+      if (!repo || repo.state === "loading") return el("tr", null, name, el("td", { class: "none", colspan: "2" }, "looking at its files …"));
+      if (repo.state === "error") return el("tr", { class: "off" }, name, el("td", { class: "none", colspan: "2" }, repo.error));
+      const models = H.modelFiles(repo.groups);
+      if (!models.length) return el("tr", { class: "off" }, name, el("td", { class: "none", colspan: "2" }, "no GGUF model file in this repo"));
+      // the Studio's rule for any GGUF (fit.js fitAny): the file plus 4 GiB, against RAM and GPU memory together
+      const verdictOf = (size) => F.fitAny(size, m);
+      const needs = (size) => gb(size + 4 * F.GIB);
+      const pick = H.choose(repo.groups, verdictOf);
+      const smallest = models[0];
+      const best = pick
+        ? el("td", null, mark(pick.fit), el("small", null, `${pick.group.name}, ${gb(pick.group.size)} GB${pick.group.parts > 1 ? ` in ${pick.group.parts} parts` : ""}; needs about ${needs(pick.group.size)} GB of memory`))
+        : el("td", null, mark("too big"), el("small", null, `the smallest file, ${smallest.name}, is ${gb(smallest.size)} GB and needs about ${needs(smallest.size)} GB of memory`));
+      const list = el("ul", { class: "hf-files" }, ...models.map((g) => el("li", { class: pick && g === pick.group ? "pick" : null },
+        el("code", null, g.name), ` ${gb(g.size)} GB `, mark(verdictOf(g.size)))));
+      const extra = repo.groups.length - models.length;
+      const all = el("td", null, el("details", null, el("summary", null, `${models.length} ${models.length === 1 ? "file" : "files"}`), list,
+        extra ? el("small", null, `plus ${extra} helper ${extra === 1 ? "file" : "files"} (vision projector, draft head or importance matrix)`) : null));
+      return el("tr", { class: pick ? null : "off" }, name, best, all);
+    };
+
+    const hfRender = () => {
+      if (!hfOut || hfOut.hidden) return;
+      const { m } = machine();
+      const open = new Set([...hfOut.querySelectorAll("details[open]")].map((d) => d.closest("tr").dataset.repo));
+      hfOut.replaceChildren();
+      if (hf.note) hfOut.append(el("p", { class: "hf-msg" }, hf.note));
+      if (!hf.hits.length) return;
+      const body = el("tbody");
+      for (const hit of hf.hits) {
+        const tr = hfRow(hit, m);
+        tr.dataset.repo = hit.id;
+        if (open.has(hit.id)) tr.querySelector("details")?.setAttribute("open", "");
+        body.append(tr);
+      }
+      hfOut.append(
+        el("div", { class: "fit-scroll" }, el("table", { class: "fit-table hf-table" },
+          el("thead", null, el("tr", null, el("th", { scope: "col" }, "On Hugging Face"), el("th", { scope: "col" }, "The file for this machine"), el("th", { scope: "col" }, "Every file"))), body)),
+        el("p", { class: "hf-how" }, "To get one: run ", el("code", null, "flelink"), " and choose “Search Hugging Face”, or open ", el("code", null, "flelink studio"),
+          ", Models, “Any GGUF from Hugging Face”, and paste the name. Nobody has measured a speed for these on this page; ",
+          el("code", null, "flelink bench --task pagoda --share"), " posts yours."));
+    };
+
+    const hfLoad = async (run, id, revision, hint) => {
+      hf.repos.set(id, { state: "loading" });
+      try {
+        const groups = H.ggufGroups(await H.files(id, revision), hint || "");
+        hf.repos.set(id, { state: "ready", groups });
+      } catch (e) {
+        hf.repos.set(id, { state: "error", error: e.message });
+      }
+      if (run === hf.run) hfRender();
+    };
+
+    const hfSearch = async (text) => {
+      const q = text.trim();
+      const run = ++hf.run;
+      hfOut.hidden = false;
+      hf.hits = [];
+      hf.note = "";
+      if (!q) { hf.note = "Type a model name first."; hfRender(); return; }
+      hf.query = q;
+      const direct = H.parseRepo(q); // owner/name or a link: straight to its files, no search
+      const button = hfForm.querySelector("button");
+      button.disabled = true;
+      try {
+        if (direct) hf.hits = [{ id: direct.repo, downloads: 0 }];
+        else {
+          hf.note = "Searching Hugging Face …";
+          hfRender();
+          const hits = await H.search(q, HITS);
+          if (run !== hf.run) return;
+          hf.hits = hits;
+          hf.note = hits.length ? "" : `Hugging Face has no GGUF model for “${q}”.`;
+        }
+        hfRender();
+        // the files of every hit, four repos at a time; a repo looked at before is not asked again
+        const todo = hf.hits.filter((h) => direct || hf.repos.get(h.id)?.state !== "ready");
+        const worker = async () => {
+          for (let h = todo.shift(); h && run === hf.run; h = todo.shift()) await hfLoad(run, h.id, direct ? direct.revision : "main", direct ? direct.hint : "");
+        };
+        await Promise.all([worker(), worker(), worker(), worker()]);
+      } catch (e) {
+        if (run === hf.run) { hf.note = `${e.message}. The size field below still works: type the size of the file.`; hfRender(); }
+      } finally {
+        if (run === hf.run) button.disabled = false;
+      }
+    };
+
+    if (H && hfForm && hfOut && window.fetch) {
+      hfForm.hidden = false;
+      hfForm.addEventListener("submit", (e) => { e.preventDefault(); hfSearch(hfForm.elements.q.value); });
+    }
+
+    form.addEventListener("change", () => { render(); hfRender(); });
     anySize.addEventListener("input", () => any());
     render();
   }

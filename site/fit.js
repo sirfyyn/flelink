@@ -1,6 +1,7 @@
 // "Does it fit?" on flelink.run: the rule FLE Link itself uses, ported line by line so the page and the program give the
-// same verdict. Sources: crates/flelink-core/src/catalog.rs (fit_size, fit_fle) and crates/flelink-core/src/recipe.rs
-// (Recipe::fit, the measured `[requires]`). tests/site-fit.test.mjs repeats the Rust tests against this file; when the rule
+// same verdict. Sources: crates/flelink-core/src/catalog.rs (fit_size, fit_fle), crates/flelink-core/src/recipe.rs
+// (Recipe::fit, the measured `[requires]`) and, for any other GGUF, crates/flelink-api/src/catalog.rs (fit, the Studio's
+// rule). tests/site-fit.test.mjs repeats the Rust tests against this file; when the rule
 // changes in Rust, change it here and there. The disk is left out: the page cannot know it, the program checks it.
 //
 // Sizes are bytes, like in the catalog and the recipes. A machine is {vendor, gpu, ram}: `gpu` is the memory the GPU may
@@ -71,6 +72,23 @@
     return "too big";
   }
 
+  // crates/flelink-api/src/catalog.rs fit: the rule the Studio applies to any GGUF, and so to every file of a Hugging Face
+  // repo (server.rs hf_repo). The file plus 4 GiB for the runtime, against RAM and GPU memory together: the system keeps
+  // 8 GiB (on a small machine a quarter of the RAM), the card 2 GiB. On Apple Silicon against the Metal limit first
+  // (system.rs metal_limit without a raised sysctl: 0.67 of the memory, 0.75 from 64 GiB up). "good" there is "fits" here.
+  function fitAny(size, m) {
+    const need = size + 4 * GIB;
+    const reserve = Math.min(8 * GIB, Math.floor(m.ram / 4));
+    if (m.vendor === "apple") {
+      const limit = Math.floor(m.ram * (m.ram >= 64 * GIB ? 0.75 : 0.67));
+      if (need <= limit * 0.95) return "fits";
+      return need <= m.ram - reserve ? "tight" : "too big";
+    }
+    const usable = Math.max(m.ram - reserve, 0) + Math.max(m.gpu - 2 * GIB, 0);
+    if (need <= usable * 0.9) return "fits";
+    return need <= usable ? "tight" : "too big";
+  }
+
   // recipe.rs: what the recipe was measured with comes before the rule; up to a fifth less is tight.
   function measured(needGib, have) {
     if (needGib == null) return null;
@@ -110,7 +128,7 @@
     return { vendor, ram, gpu: gpuGib * GIB };
   }
 
-  const api = { GIB, MODELS, MEASURED, fitSize, fitFle, fitRecipe, verdict, speed, machine };
+  const api = { GIB, MODELS, MEASURED, fitSize, fitFle, fitAny, fitRecipe, verdict, speed, machine };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.FLEFit = api;
 })(typeof window !== "undefined" ? window : globalThis);

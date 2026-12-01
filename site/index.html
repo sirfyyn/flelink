@@ -23,7 +23,7 @@
 <meta name="twitter:image" content="https://flelink.run/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "FLE Link", "url": "https://flelink.run/", "description": "FLE Link sits between an inference engine and everything that talks to it. It reads your machine, installs the engine that fits, downloads a model that fits, picks the settings and serves an OpenAI-compatible API, a browser Studio and a desktop app.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": "0.1.18", "downloadUrl": "https://github.com/sirfyyn/flelink/releases/latest", "sameAs": ["https://github.com/sirfyyn/flelink", "https://github.com/sirfyyn/FastLocalExperts", "https://huggingface.co/sirfyyn/Rin-Deepseek-V4.1-Flash-1017-FLE-GGUF"], "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "image": "https://flelink.run/og.png", "author": {"@type": "Person", "name": "Max Bitzer", "url": "https://sirfyyn.de/"}, "codeRepository": "https://github.com/sirfyyn/flelink"}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "name": "FLE Link", "url": "https://flelink.run/", "inLanguage": "en", "publisher": {"@type": "Person", "name": "Max Bitzer", "url": "https://sirfyyn.de/"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does anything leave my computer?", "acceptedAnswer": {"@type": "Answer", "text": "No. FLE Link only connects to GitHub (to fetch the engine and its checksums) and Hugging Face (when you download a model). Nothing is sent to us, there is no account and no telemetry."}}, {"@type": "Question", "name": "Which models work with FLE Link?", "acceptedAnswer": {"@type": "Answer", "text": "The built-in catalog shows what fits your machine. Any GGUF file works with flelink run /path/to/model.gguf, and your own llama-server compatible build works as the engine."}}, {"@type": "Question", "name": "Why does macOS or Windows warn about the app?", "acceptedAnswer": {"@type": "Answer", "text": "The builds are not signed, to keep the project free of yearly fees. On macOS, right-click the app, choose Open, then confirm once. On Windows, choose More info, then Run anyway. The command-line install is checked against its SHA-256 instead."}}, {"@type": "Question", "name": "Does the agent see my Google Calendar?", "acceptedAnswer": {"@type": "Answer", "text": "Only if you connect your Google account under Settings > Accounts. FLE Link then reads the events on your computer and keeps them there; nothing goes to us."}}]}]}</script>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script src="js.js?v=12"></script>
 </head>
 <body>
@@ -158,6 +158,17 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
         <p class="card-note" id="fit-what">The biggest model in the catalog that fits on an NVIDIA card with 32 GB and 128 GB RAM.</p>
       </div>
     </div>
+    <!-- Any model on Hugging Face: site/hf.js is the program's own search (hf.rs), the verdict is fit.js. Nothing is
+         requested until the visitor presses Search. -->
+    <form class="hf" data-hf role="search" aria-label="Search Hugging Face" hidden>
+      <label for="hf-q">Or any other model: search Hugging Face</label>
+      <div class="hf-row">
+        <input id="hf-q" name="q" type="search" placeholder="qwen, llama 3.3, mistral small, or owner/name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120">
+        <button class="btn" type="submit">Search</button>
+      </div>
+      <p class="hf-note">Search sends what you typed from your browser to huggingface.co, nothing before that. You get every GGUF file it finds with the verdict for the machine above.</p>
+    </form>
+    <div class="hf-out" id="hf-out" aria-live="polite" hidden></div>
     <details class="small"><summary>All five models on this machine, the rule, and any other GGUF</summary>
       <div class="fit-scroll">
         <table class="fit-table">
@@ -177,7 +188,7 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
         <input id="any-size" type="number" inputmode="decimal" min="0.1" max="2000" step="0.1" value="8">
         <output id="any-out" for="any-size">needs about 10 GB: <span class="v v-fits">fits</span></output>
       </div>
-      <p>The verdict is the rule FLE Link applies before it downloads anything: a model needs about 1.25 times its size, compared with the memory the GPU may use or half the RAM. Models for the FLE engine keep their experts in RAM, and a recipe that was measured states what it was measured with. <a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">The rules in full →</a> The page does not look at your computer; this is arithmetic in your browser. A size nobody measured yet? <code>flelink bench --task pagoda --share</code> posts yours to the <a href="https://github.com/sirfyyn/flelink/discussions/categories/benchmarks">benchmarks board</a>. As pages: <a href="gpu/">every card size</a> · <a href="models/">every model</a>.</p>
+      <p>The verdict is the rule FLE Link applies before it downloads anything: a model needs about 1.25 times its size, compared with the memory the GPU may use or half the RAM. Models for the FLE engine keep their experts in RAM, and a recipe that was measured states what it was measured with. A file found on Hugging Face gets the rule of the Studio's model page: the file plus 4 GB for the runtime, against RAM and GPU memory together, less 8 GB the system keeps and 2 GB of the card. <a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">The rules in full →</a> The page does not look at your computer; this is arithmetic in your browser. Only the search above asks Hugging Face, and only when you press Search. A size nobody measured yet? <code>flelink bench --task pagoda --share</code> posts yours to the <a href="https://github.com/sirfyyn/flelink/discussions/categories/benchmarks">benchmarks board</a>. As pages: <a href="gpu/">every card size</a> · <a href="models/">every model</a>.</p>
     </details>
   </div>
 </section>
@@ -394,8 +405,9 @@ verify: failed
 </footer>
 
 <script src="fit.js?v=12" defer></script>
+<script src="hf.js?v=13" defer></script>
 <script src="player.js?v=12" defer></script>
 <script src="race.js?v=12" defer></script>
-<script src="site.js?v=12" defer></script>
+<script src="site.js?v=13" defer></script>
 </body>
 </html>
