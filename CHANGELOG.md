@@ -8,6 +8,11 @@
   262,144 tokens, records a webhook's `from` as its sender, and brings the runner's work since 0.2.3 (the tools `grep`,
   `find` and `ls`, a todo list, background jobs, a checkpoint before every file change, a guard against tool loops).
   Tested from the Agent page with a 27B model, also on the data folder of a 0.2.3 install. Update it on the Agent page.
+- **Kate drafts probabilistically, 135.7 → 152.2 tok/s.** The recipe `kate-27b-dspine` took the draft head's argmax, while
+  Kate's own production samples the draft and lets Kate verify it by rejection sampling. With
+  `--spec-draft-sampling probabilistic` Kate decodes 12.2 % faster on agent tasks (one 32 GB RTX PRO 4500, engine v1.3.1,
+  temperature 1.0, 23 tasks × 2 seeds, paired; 95 % interval +4.7 to +21.9 %), and 15.4 % more draft tokens are accepted.
+  Kate's answers follow the same distribution as before.
 
 ## 0.1.18 (2026-11-29)
 
