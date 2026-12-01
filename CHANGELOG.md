@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **FLE Durable 0.2.4.** The agent FLE Link installs answers with any model name again: in 0.2.3 every event and every
+  message of your own was accepted and then ended without an answer unless the model happened to carry the runner's own
+  lane names, which under FLE Link it never does. It now works with the context window of the loaded model instead of
+  262,144 tokens, records a webhook's `from` as its sender, and brings the runner's work since 0.2.3 (the tools `grep`,
+  `find` and `ls`, a todo list, background jobs, a checkpoint before every file change, a guard against tool loops).
+  Tested from the Agent page with a 27B model, also on the data folder of a 0.2.3 install. Update it on the Agent page.
+
 ## 0.1.18 (2026-11-29)
 
 - **`flelink run kate-27b-dspine` works.** The Kate recipe was in the source from 0.1.16 on, but not in the list of
