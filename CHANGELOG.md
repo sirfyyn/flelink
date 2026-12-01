@@ -2,17 +2,24 @@
 
 ## Unreleased
 
+## 0.1.19 (2026-12-01)
+
+- **Kate: 135.7 → 163.6 tok/s.** Two changes, measured on one 32 GB RTX PRO 4500 on agent tasks (temperature 1.0,
+  23 tasks × 2 seeds, paired):
+  - **Probabilistic drafting.** The recipe `kate-27b-dspine` took the draft head's argmax, while Kate's own production
+    samples the draft and lets Kate verify it by rejection sampling. With `--spec-draft-sampling probabilistic` Kate
+    decodes 12.2 % faster (135.7 → 152.2 tok/s on engine v1.3.1; 95 % interval +4.7 to +21.9 %), and 15.4 % more draft
+    tokens are accepted. Kate's answers follow the same distribution as before.
+  - **FLE v1.4.0.** The recipe needs the dense line from v1.4.0, which moves onto upstream llama.cpp v1.1.0: 152.5 →
+    163.6 tok/s with the same recipe (+7.2 %, release packages). FLE Link installs v1.4.0 when Kate starts. v1.4.0 has no
+    `FLE_RS_WINDOW` and `FLE_GDN_REPLAY` any more (upstream rolls the recurrent state back itself), so the recipe no
+    longer sets them.
 - **FLE Durable 0.2.4.** The agent FLE Link installs answers with any model name again: in 0.2.3 every event and every
   message of your own was accepted and then ended without an answer unless the model happened to carry the runner's own
   lane names, which under FLE Link it never does. It now works with the context window of the loaded model instead of
   262,144 tokens, records a webhook's `from` as its sender, and brings the runner's work since 0.2.3 (the tools `grep`,
   `find` and `ls`, a todo list, background jobs, a checkpoint before every file change, a guard against tool loops).
   Tested from the Agent page with a 27B model, also on the data folder of a 0.2.3 install. Update it on the Agent page.
-- **Kate drafts probabilistically, 135.7 → 152.2 tok/s.** The recipe `kate-27b-dspine` took the draft head's argmax, while
-  Kate's own production samples the draft and lets Kate verify it by rejection sampling. With
-  `--spec-draft-sampling probabilistic` Kate decodes 12.2 % faster on agent tasks (one 32 GB RTX PRO 4500, engine v1.3.1,
-  temperature 1.0, 23 tasks × 2 seeds, paired; 95 % interval +4.7 to +21.9 %), and 15.4 % more draft tokens are accepted.
-  Kate's answers follow the same distribution as before.
 
 ## 0.1.18 (2026-11-29)
 
