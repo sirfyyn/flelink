@@ -258,7 +258,7 @@ enum Cmd {
     /// Ask one question and print the answer (loads the model for the duration)
     #[command(display_order = 2)]
     Ask {
-        /// a recipe id (`flelink recipes`), a model id (`flelink models`) or a .gguf file
+        /// a recipe id (`flelink recipes`) or a model id (`flelink models`), a .toml recipe or an https:// URL of one
         model: String,
         /// the question; without one it is read from stdin
         question: Vec<String>,
