@@ -105,6 +105,7 @@ const PAGES = [
     ],
     links: [
       ["https://huggingface.co/sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated", "Kate on Hugging Face"],
+      ["https://youtu.be/6BXT-xaonhU", "Why Kate writes about 160 tokens/s: speculative decoding and DSpine, explained"],
       ["https://youtu.be/C-rdeBlBsNo", "Kate v2 as a video: healing the quant, and 16 % faster"],
       ["https://youtu.be/Bye6WPpkxA4", "The first Kate report as a video"],
       ["https://github.com/sirfyyn/FastLocalExperts", "The FLE engine"],
@@ -156,7 +157,7 @@ const foot = `<h2>Install FLE Link</h2>
 </main>
 <footer class="foot"><div class="wrap foot-in">
   <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> Link</span></div>
-  <nav aria-label="Links"><a href="../">FLE Link</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="https://github.com/sirfyyn/flelink">Source</a><a href="https://github.com/sirfyyn/FastLocalExperts">FLE engine</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
+  <nav aria-label="Links"><a href="../">FLE Link</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/flelink">Source</a><a href="https://github.com/sirfyyn/FastLocalExperts">FLE engine</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
   <nav aria-label="Legal"><a href="../impressum.html">Impressum</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../datenschutz.html">Datenschutz</a></nav>
   <p class="fine">MIT licence · no cookies, no third-party trackers · © 2026 Max Bitzer</p>
 </div></footer>
@@ -223,7 +224,7 @@ function gpuPage(c) {
     }
     h += `</tbody></table></div>\n`;
   }
-  h += RULE + `\n<p>Other sizes: ${CARDS.filter((x) => x !== c).map((x) => `<a href="${x}gb.html">${x} GB</a>`).join(" · ")}. Any other GGUF file works with <code>flelink run /path/to/model.gguf</code>; the <a href="../#fit">calculator on the main page</a> takes any size, an Apple Silicon Mac or no GPU.</p>\n`;
+  h += RULE + `\n<p>Other sizes: ${CARDS.filter((x) => x !== c).map((x) => `<a href="${x}gb.html">${x} GB</a>`).join(" · ")}. Any other GGUF on Hugging Face can be searched, checked for fit and downloaded in the Studio (<code>flelink studio</code>); the <a href="../#fit">calculator on the main page</a> takes any size, an Apple Silicon Mac or no GPU.</p>\n`;
   return [path, h + foot];
 }
 
@@ -234,12 +235,86 @@ function indexPage(dir, title, desc, crumbName, body) {
   return [`${dir}/index.html`, h + foot];
 }
 
+// The comparison page. Every cell comes from the project's own README or docs at the versions named in VERSIONS (sources in
+// COMPARE_SOURCES; the collected quotes with line numbers were checked on 1 Dec 2026). "Not in the docs" says only that, not
+// that a thing cannot be done. No speed duel: Ollama was not measured, and the last llama.cpp comparison predates v1.0.
+const LC = "https://github.com/ggml-org/llama.cpp/blob/v1.1.0/";
+const OL = "https://github.com/ollama/ollama/blob/v0.40.19/";
+const FL = "https://github.com/sirfyyn/flelink/blob/main/";
+const VERSIONS = "llama.cpp v1.1.0 and Ollama v0.40.19 (both 26 Nov 2026), FLE Link 0.1.19 (1 Dec 2026)";
+const COMPARE_ROWS = [
+  ["Install",
+    "Script (curl or PowerShell), winget, Homebrew, MacPorts, Nix, conda-forge, Docker or release binaries",
+    "Script or installer on macOS and Windows, script or archive on Linux, Docker",
+    "Script (curl or PowerShell), a desktop app for macOS, Linux and Windows, Docker"],
+  ["Getting a model",
+    "Straight from Hugging Face (<code>-hf user/model:quant</code>) or a file (<code>-m</code>)",
+    "Its own library at ollama.com; your own GGUF through a Modelfile (<code>FROM</code>) and <code>ollama create</code>",
+    "Built-in catalog and recipes (<code>flelink run kate-27b-dspine</code>); any GGUF on Hugging Face from the Studio; finds the GGUF files already on disk, Ollama's and LM Studio's included"],
+  ["API",
+    "OpenAI (chat, completions, responses, embeddings, speech) and Anthropic Messages",
+    "Its own API, OpenAI (chat, completions, responses, embeddings, audio) and a subset of Anthropic Messages",
+    "OpenAI (chat completions, responses) and Anthropic Messages"],
+  ["Draft models (speculative decoding)",
+    "Yes, many kinds: EAGLE-3, DFlash, DFlash2, DSpark, MTP, n-gram. You choose and set them",
+    "Yes: a draft model or the model's own MTP head (<code>draft_num_predict</code>). Other kinds are not in the docs",
+    "Chosen by the recipe: the DSpine head for Kate, DFlash2 for Katy, DSpark for DeepSeek V4.1"],
+  ["Mixture-of-experts weights in RAM",
+    "Yes: <code>--cpu-moe</code>, <code>--n-cpu-moe N</code>, <code>-ot</code> and a MoE cache",
+    "Not in the docs; it splits the whole model between CPU and GPU",
+    "Yes: the FLE engine keeps the experts in RAM and the busy ones on the card"],
+  ["Fitting your memory",
+    "<code>--fit</code>, on by default, fits the options you did not set to the device memory",
+    "Picks the context length by VRAM (4k, 32k or 256k) and splits the model across CPU and GPU",
+    "Checks the fit before the download, sizes the context to the free memory; the tuner tries settings on your machine"],
+  ["Interface",
+    "A built-in web chat (Llama Chat)",
+    "A desktop app for macOS and Windows; web interfaces come from other projects",
+    "A browser Studio, a desktop app for macOS, Linux and Windows, a terminal interface"],
+  ["Licence", "MIT", "MIT", "MIT"],
+];
+const COMPARE_SOURCES = [
+  ["llama.cpp", [[`${LC}README.md`, "README"], [`${LC}tools/server/README.md`, "server options and API"],
+    [`${LC}docs/speculative.md`, "speculative decoding"], [`${LC}docs/moe-cache.md`, "MoE cache"],
+    ["https://github.com/ggml-org/llama.cpp/blob/master/docs/install.md", "install"]]],
+  ["Ollama", [[`${OL}README.md`, "README"], [`${OL}docs/import.mdx`, "importing a GGUF"],
+    [`${OL}docs/api/openai-compatibility.mdx`, "OpenAI compatibility"], [`${OL}docs/api/anthropic-compatibility.mdx`, "Anthropic compatibility"],
+    [`${OL}docs/modelfile.mdx`, "Modelfile (draft_num_predict)"], [`${OL}docs/context-length.mdx`, "context length"],
+    [`${OL}docs/faq.mdx`, "FAQ (CPU/GPU split)"]]],
+  ["FLE Link", [[`${FL}README.md`, "README"], [`${FL}docs/HOW-IT-WORKS.md`, "how it works"], [`${FL}docs/RECIPES.md`, "recipes"],
+    [`${FL}CHANGELOG.md`, "changelog"]]],
+];
+
+function comparePage() {
+  const path = "compare/llama-cpp-vs-ollama.html";
+  const title = "llama.cpp vs Ollama vs FLE Link: which local runner fits you";
+  const desc = "llama.cpp, Ollama and FLE Link compared from their own docs: install, models, API, draft models, experts in RAM, fitting your memory, app, licence.";
+  const kate = fit.MEASURED.find((x) => x.id === "kate-27b-dspine" && x.tok > 100);
+  let h = head(title, desc, path, ld(title, desc, path, [["FLE Link", ""], ["llama.cpp vs Ollama", path]]));
+  h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a></p>\n<h1>${esc(title)}</h1>\n`;
+  h += `<p>All three run GGUF models on your own computer, all three answer the OpenAI API, and all three are MIT licensed. They differ in who chooses the settings. <b>llama.cpp</b> is the engine and gives you every switch. <b>Ollama</b> wraps an engine in a model library and an app and chooses for you. <b>FLE Link</b> picks the engine, the model, the draft model and the switches from a recipe that was measured, and checks before the download that it fits.</p>\n`;
+  h += `<p class="fine">FLE Link is my project (Max Bitzer), so read this with that in mind. Every cell comes from the project's own README and docs, read at ${VERSIONS}; the links are at the end. "Not in the docs" means it is not described there, not that it cannot be done.</p>\n`;
+  h += `<h2>Side by side</h2>\n<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col"></th><th scope="col">llama.cpp</th><th scope="col">Ollama</th><th scope="col">FLE Link</th></tr></thead><tbody>\n`;
+  for (const [what, ...cells] of COMPARE_ROWS) h += `<tr><th scope="row">${esc(what)}</th>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>\n`;
+  h += `</tbody></table></div>\n`;
+  h += `<h2>What runs underneath</h2>\n<p>FLE Link is not a third engine next to llama.cpp. It installs the FLE engine where there is a build for your machine (NVIDIA CUDA) and plain llama.cpp everywhere else; your own llama-server compatible build works too. The FLE engine is itself built on llama.cpp: its line for dense models is upstream llama.cpp v1.1.0 plus our changes, its line for big mixture-of-experts models keeps the experts in RAM.</p>\n`;
+  h += `<h2>Which one to pick</h2>\n<ul>`;
+  h += `<li><b>llama.cpp</b> if you want every switch and the newest model support first. FLE Link's engines build on it.</li>`;
+  h += `<li><b>Ollama</b> if you want a large model library, a desktop app on a Mac or Windows PC and the many tools that already talk to it.</li>`;
+  h += `<li><b>FLE Link</b> if you want one command that brings settings someone measured, a mixture-of-experts model far bigger than your card, or a draft model set up for you. Looking for an Ollama alternative but keeping your downloads? FLE Link finds the models Ollama and LM Studio already stored.</li>`;
+  h += `</ul>\n`;
+  h += `<h2>Speed: what we measured, and what not</h2>\n<p>Kate, a 27B model with the DSpine draft head, writes <b>${kate.tok} tokens/s</b>. Measured ${esc(kate.note)}. We have not measured Ollama, and our last comparison with llama.cpp (6 Oct 2026) is older than llama.cpp v1.0, which has since gained <code>--fit</code>, a MoE cache and DSpark and DFlash drafts. So this page shows no head-to-head numbers. <a href="../models/">Every measured model →</a></p>\n`;
+  h += `<h2>Sources</h2>\n<ul>${COMPARE_SOURCES.map(([who, links]) => `<li><b>${who}</b>: ${links.map(([u, t]) => `<a href="${u}">${esc(t)}</a>`).join(" · ")}</li>`).join("")}</ul>\n`;
+  return [path, h + foot];
+}
+
 function allPages() {
   const out = PAGES.map(modelPage).concat(CARDS.map(gpuPage));
+  out.push(comparePage());
   out.push(indexPage("models", "Local AI models FLE Link runs in one command",
     "The models in FLE Link's catalog, from a 1B model for any laptop to DeepSeek V4.1 Flash with 763 billion parameters on one 32 GB GPU: size, measured speed and the command for each.",
     "Models",
-    `<p>FLE Link reads your machine, installs the engine that fits and downloads the model. These are the models of the built-in catalog and recipes; any other GGUF file works with <code>flelink run /path/to/model.gguf</code>.</p>\n<ul class="doc-list">${PAGES.map((p) => `<li><a href="${p.slug}.html"><b>${esc(p.name)}</b></a> ${esc(p.ids.map((id) => model(id).what).join("; "))}</li>`).join("")}</ul>\n<p>Not sure what fits? <a href="../gpu/">Start from your card →</a></p>`));
+    `<p>FLE Link reads your machine, installs the engine that fits and downloads the model. These are the models of the built-in catalog and recipes; any other GGUF on Hugging Face can be searched, checked for fit and downloaded in the Studio (<code>flelink studio</code>), and the GGUF files you already have are found there too.</p>\n<ul class="doc-list">${PAGES.map((p) => `<li><a href="${p.slug}.html"><b>${esc(p.name)}</b></a> ${esc(p.ids.map((id) => model(id).what).join("; "))}</li>`).join("")}</ul>\n<p>Not sure what fits? <a href="../gpu/">Start from your card →</a></p>`));
   out.push(indexPage("gpu", "Which local AI model fits your GPU",
     "Pick the size of your NVIDIA card (12, 16, 24 or 32 GB) and see which local AI models FLE Link runs on it, with the measured tokens per second and the command for each.",
     "Your card",
