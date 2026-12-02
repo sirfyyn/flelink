@@ -94,13 +94,13 @@ const PAGES = [
     slug: "kate-27b", ids: ["kate-27b-dspine"],
     name: "Kate 27B",
     title: "Run Kate 27B (abliterated) locally on a 12 to 32 GB GPU",
-    desc: "Kate 27B, Katy with the refusal direction removed, as IQ4_XS with the DSpine draft head, with FLE Link: 163.6 tokens/s on a 32 GB card, 37.3 on 16 GB, 14.1 on 12 GB. One command, every number measured.",
+    desc: "Kate 27B, Katy with the refusal direction removed, as IQ4_XS with the DSpine draft head, with FLE Link: 164.8 tokens/s on a 32 GB card, 37.3 on 16 GB, 14.1 on 12 GB. One command, every number measured.",
     lead: "Kate is Katy (Swift-1.5-Qwen3.8-27B) with the refusal direction removed from the weights, as IQ4_XS in bartowski's tensor layout with our own importance matrix, plus the public DSpine b16 draft head. Version 2 heals that quant block by block against Kate's BF16: same size and speed, KL divergence on held-out text −4.0 %, better on 5 of 8 kinds of text, worse on none. Requests that only sound unsafe are no longer refused (OR-Bench hard: 88 of 100 for Katy, 1 for Kate); clearly harmful ones still are, 70 of 100.",
-    needs: "One NVIDIA card from 12 GB and 24 GB of RAM, and FLE v1.4.0 (the dense engine line), which FLE Link installs for this recipe.",
+    needs: "One NVIDIA card from 12 GB and 24 GB of RAM, and FLE v1.4.1 (the dense engine line), which FLE Link installs for this recipe.",
     more: [
       "Kate no longer refuses requests the original model refused for safety reasons. You are responsible for what you do with it.",
       "Kate v2 against v1 on the same build: ARC-Challenge 94.5 % (94.2), GSM8K 96.8 % (97.6), LiveCodeBench 49 (44); no difference is significant. v1 against Katy: ARC-Challenge 94.2 % (94.3), GSM8K 97.6 % (97.2).",
-      "The 32 GB number was measured through FLE Link 0.1.19 itself (engine v1.4.0, agent tasks, temperature 1.0, 23 tasks with 2 seeds each, 1 Dec 2026); with 0.1.18 and engine v1.3.1 it was 135.7. The 16 and 12 GB numbers are an earlier measurement (FLE v1.3.0 source) with the memory limit simulated on a 32 GB card, in a Ryzen 9 9950X3D with 128 GB RAM: below 20 GB the speed depends on the CPU and the RAM, and a slower machine will be slower.",
+      "The 32 GB number was measured with the recipe of FLE Link 0.1.20 on engine v1.4.1 (release package, agent tasks, temperature 1.0, 23 tasks with 2 seeds each, 2 Dec 2026), paired against v1.4.0 at 163.7; through FLE Link 0.1.19 it was 163.6, with 0.1.18 and engine v1.3.1 135.7. The 16 and 12 GB numbers are an earlier measurement (FLE v1.3.0 source) with the memory limit simulated on a 32 GB card, in a Ryzen 9 9950X3D with 128 GB RAM: below 20 GB the speed depends on the CPU and the RAM, and a slower machine will be slower.",
       "Licence of the model: Swift Open License v1.0, the DSpine head Apache-2.0, see the model page.",
     ],
     links: [
@@ -241,7 +241,7 @@ function indexPage(dir, title, desc, crumbName, body) {
 const LC = "https://github.com/ggml-org/llama.cpp/blob/v1.1.0/";
 const OL = "https://github.com/ollama/ollama/blob/v0.40.19/";
 const FL = "https://github.com/sirfyyn/flelink/blob/main/";
-const VERSIONS = "llama.cpp v1.1.0 and Ollama v0.40.19 (both 26 Nov 2026), FLE Link 0.1.19 (1 Dec 2026)";
+const VERSIONS = "llama.cpp v1.1.0 and Ollama v0.40.19 (both 26 Nov 2026), FLE Link 0.1.20 (2 Dec 2026)";
 const COMPARE_ROWS = [
   ["Install",
     "Script (curl or PowerShell), winget, Homebrew, MacPorts, Nix, conda-forge, Docker or release binaries",

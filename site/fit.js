@@ -37,11 +37,11 @@
       note: "16 GB card, 51 of 66 layers on it; one run, Ryzen 9 9950X3D with 128 GB RAM; a slower CPU will be slower" },
     { id: "katy-27b-dflash", tok: 11.2, at: (m) => m.vendor === "nvidia" && m.gpu === 12 * GIB,
       note: "12 GB, 33 of 66 layers; one run, memory limited on a larger card to simulate the size" },
-    // 1 Dec 2026: measured through FLE Link 0.1.19 itself (engine v1.4.0 from the CI release, the recipe's own settings with
-    // probabilistic drafting), paired with the production on the same card; 135.7 with 0.1.18 and engine v1.3.1. Not measured
+    // 2 Dec 2026: the recipe of FLE Link 0.1.20 on engine v1.4.1 (release package, FLE_RS_VIEW), paired against v1.4.0 in the
+    // same run (163.7 there; 163.6 through FLE Link 0.1.19 on 1 Dec, 135.7 with 0.1.18 and engine v1.3.1). Not measured
     // again: 16 and 12 GB, an earlier measurement (FLE v1.3.0 source) with the memory limit simulated.
-    { id: "kate-27b-dspine", tok: 163.6, at: (m) => m.vendor === "nvidia" && m.gpu >= 32 * GIB,
-      note: "through FLE Link 0.1.19 (engine v1.4.0) on a 32 GB card with 128 GB RAM: agent tasks, temperature 1.0, 23 tasks with 2 seeds each, 1 Dec 2026" },
+    { id: "kate-27b-dspine", tok: 164.8, at: (m) => m.vendor === "nvidia" && m.gpu >= 32 * GIB,
+      note: "with the recipe of FLE Link 0.1.20 (engine v1.4.1) on a 32 GB card with 128 GB RAM: agent tasks, temperature 1.0, 23 tasks with 2 seeds each, 2 Dec 2026" },
     { id: "kate-27b-dspine", tok: 37.3, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
       note: "16 GB, 55 of 66 layers on the card; an earlier measurement (FLE v1.3.0 source, Nov 2026), simulated on a 32 GB card in a Ryzen 9 9950X3D with 128 GB RAM; a slower CPU will be slower" },
     { id: "kate-27b-dspine", tok: 14.1, at: (m) => m.vendor === "nvidia" && m.gpu === 12 * GIB,
