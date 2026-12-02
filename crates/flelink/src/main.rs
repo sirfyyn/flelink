@@ -862,6 +862,8 @@ fn exit(code: i32) -> Result<()> {
 fn run() -> Result<()> {
     let cli = Cli::parse();
     let home = cli.home.unwrap_or_else(data_dir);
+    // one anonymous count per data folder, never again after (flelink_core::count says what it sends and how to stop it)
+    flelink_core::count::first_start(&home, "cli");
     match cli.cmd {
         None => tui::run(&home),
         Some(Cmd::Config {

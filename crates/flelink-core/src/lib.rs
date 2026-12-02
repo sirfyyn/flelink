@@ -9,6 +9,7 @@ pub mod catalog;
 pub mod chat;
 pub mod config;
 pub mod connect;
+pub mod count;
 pub mod doctor;
 pub mod download;
 pub mod engines;

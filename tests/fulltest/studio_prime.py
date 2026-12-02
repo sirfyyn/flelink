@@ -18,7 +18,7 @@ sp.mkdir(parents=True, exist_ok=True)
 if not (sp / "models").exists() and (work / "prime" / "models").exists():
     os.symlink(work / "prime" / "models", sp / "models")
 s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
-env = dict(os.environ, FLE_HOME=str(sp), FLE_CONFIG=str(sp / "config.toml"), FLE_STUDIO_HOME=str(sp))
+env = dict(os.environ, FLE_HOME=str(sp), FLE_CONFIG=str(sp / "config.toml"), FLE_STUDIO_HOME=str(sp), FLE_NO_COUNT="1")
 log = open(sp / "studio.log", "w")
 p = subprocess.Popen([a.bin, "studio", "--no-browser", "--port", str(port)], env=env, stdout=log, stderr=subprocess.STDOUT)
 base = f"http://127.0.0.1:{port}"
