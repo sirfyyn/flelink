@@ -37,4 +37,4 @@ Install:
 ## Author
 
 - [Max Bitzer (sirfyyn)](https://sirfyyn.de/en/)
-- [FYOS](https://sirfyyn.de/fyos/en/): the personal operating system for AI that FLE Link belongs to
+- [YouTube channel](https://www.youtube.com/@sir_fyyn): two videos a week on local AI, every number measured on his own hardware
