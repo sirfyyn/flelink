@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.1.20 (2026-12-02)
+
+- **Kate on FLE v1.4.1: 163.7 → 164.8 tok/s.** The recipe `kate-27b-dspine` needs engine v1.4.1 and turns on its new
+  switch `FLE_RS_VIEW`: with one sequence (`--parallel 1`) the Gated DeltaNet layers read their convolution and recurrent
+  state through a view instead of copying it, two kernels less per layer and step. Measured on one 32 GB RTX PRO 4500 on
+  agent tasks (temperature 1.0, 23 tasks × 2 seeds, paired, release packages v1.4.0 against v1.4.1): +0.7 % decode
+  (95 % +0.6 to +0.8), draft acceptance and tokens per run unchanged, the answers are the same. It is the change Kate's own
+  production has run since 2 December 2026 (+1.0 % there). FLE Link installs v1.4.1 when Kate starts.
 - **One anonymous count per install.** The first time FLE Link starts with a data folder, it sends one request to
   flelink.run with the version, the operating system, the processor family and whether the app or the terminal
   program started; no ID, no cookie, and the server does not log the address. It goes out once per data folder (file
