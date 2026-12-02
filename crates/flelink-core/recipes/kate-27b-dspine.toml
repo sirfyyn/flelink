@@ -1,7 +1,7 @@
 id = "kate-27b-dspine"
 title = "Kate - Qwen 27B - GGUF - SpedUp - Abliterated (FLE, IQ4_XS + DSpine)"
 # Datei = Kate v2 A2 (Schlusstest 19.11.2026, Nr. 1162/1166): R1-A mit schichtweise geheilten Bloecken, gleiches Format. Tempo v2 (k87, 20.11., A-B-B-A gegen v1, Produktionsbau 13.11.): agent +0,2 % (154,8 -> 155,1), code +3,2 % (154,5 -> 159,4), beides im Rauschen; die Notiz behaelt deshalb die v1.3.0-Zahlen.
-note = "Kate is Katy (Swift-1.5-Qwen3.8-27B) with the refusal direction removed from the weights, as an IQ4_XS quant in bartowski's tensor layout with our own importance matrix, healed block by block against its BF16 (v2, 15.48 GB). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. Decode with the DSpine draft through FLE Link (engine v1.4.0, this recipe's settings) on one 32 GB RTX PRO 4500: 163.6 tok/s on agent tasks (temperature 1.0, 23 tasks with 2 seeds each, 1 Dec 2026; 135.7 with FLE Link 0.1.18 and engine v1.3.1). From 20 GB of GPU memory all 66 layers fit on the card. With less, an earlier measurement (FLE v1.3.0 source, memory limit simulated on the 32 GB card): 111.9 at 18 GB, 37.3 at 16 GB, 22.8 at 14 GB, 14.1 at 12 GB. Licence: Swift Open License v1.0, the DSpine head Apache-2.0, see the model page."
+note = "Kate is Katy (Swift-1.5-Qwen3.8-27B) with the refusal direction removed from the weights, as an IQ4_XS quant in bartowski's tensor layout with our own importance matrix, healed block by block against its BF16 (v2, 15.48 GB). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. Decode with the DSpine draft through FLE Link (engine v1.4.1, this recipe's settings) on one 32 GB RTX PRO 4500: 164.8 tok/s on agent tasks (temperature 1.0, 23 tasks with 2 seeds each, 2 Dec 2026; 163.7 on engine v1.4.0, 135.7 with FLE Link 0.1.18 and engine v1.3.1). From 20 GB of GPU memory all 66 layers fit on the card. With less, an earlier measurement (FLE v1.3.0 source, memory limit simulated on the 32 GB card): 111.9 at 18 GB, 37.3 at 16 GB, 22.8 at 14 GB, 14.1 at 12 GB. Licence: Swift Open License v1.0, the DSpine head Apache-2.0, see the model page."
 
 [model]
 repo = "sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated"
@@ -26,7 +26,9 @@ prefer = ["fle"]
 strict = true
 # dense-Linie (FLE v1.3.x/v1.4.x): DSpine, Sampler-Schnellweg, Praefix-Anker (Nr. 1131)
 line = "dense"
-min_version = "v1.4.0"
+min_version = "v1.4.1"
+# v1.4.1 (02.12.2026, Regel Nr. 1546): v1.4.0 + FLE_RS_VIEW (Kates Produktion seit 02.12., Nr. 1548); mit diesem Rezept
+# 163,7 -> 164,8 t/s (+0,7 %, 95 % +0,6 bis +0,8, Ausgaben gleich, CI-Release-Pakete v1.4.0 gg. v1.4.1, agent, 2 Saaten, Nr. 1551)
 # v1.4.0 (01.12.2026, Nr. 1474/1480): dense-Linie auf upstream llama.cpp v1.1.0, Quelle wie Kates Produktion seit 01.12.;
 # gegen v1.3.1 mit diesem Rezept 152,5 -> 163,6 t/s (+7,2 %, 95 % -0,8 bis +17,0, CI-Release-Pakete, agent, 2 Saaten)
 
@@ -64,4 +66,8 @@ LLAMA_ATTN_ROT_DISABLE = "1"
 FLE_CKPT_PRAEFIX = "1"
 FLE_CKPT_PRAEFIX_MIN = "4096"
 FLE_CACHE_LOAD_PIN = "1"
+# v1.4.1, wie Kates Produktion seit 02.12.2026 (Nr. 1548): Faltungs- und SSM-Zustand der DeltaNet-Schichten als Sicht statt
+# Kopie, wenn nur eine Zelle da ist (--parallel 1); Produktion +1,0 % Decode, mit diesem Rezept +0,7 %, Ausgaben gleich.
+# Auf v1.4.0 ohne Wirkung.
+FLE_RS_VIEW = "1"
 
