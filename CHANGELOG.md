@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **One anonymous count per install.** The first time FLE Link starts with a data folder, it sends one request to
+  flelink.run with the version, the operating system, the processor family and whether the app or the terminal
+  program started; no ID, no cookie, and the server does not log the address. It goes out once per data folder (file
+  `first-start`), never with `DO_NOT_TRACK=1` or `FLE_NO_COUNT=1`, never in CI and never from a debug build. Until
+  now the only download numbers were GitHub's, and most of those are bots.
+
 ## 0.1.19 (2026-12-01)
 
 - **Kate: 135.7 → 163.6 tok/s.** Two changes, measured on one 32 GB RTX PRO 4500 on agent tasks (temperature 1.0,

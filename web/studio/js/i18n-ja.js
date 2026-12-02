@@ -255,7 +255,7 @@ export const T = {
   "Like the browser": "ブラウザーに合わせる",
   "Kept in settings.json on this computer and only sent to huggingface.co. FLE Link never shows it again.": "このコンピューターの settings.json に保存され、huggingface.co にだけ送られます。FLE Link が再び表示することはありません。",
   "Only needed for gated or private repos. Public models download without it.": "制限付き・非公開のリポジトリにだけ必要です。公開モデルはなしでダウンロードできます。",
-  "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat. No telemetry.": "FLE Link がインターネットに接続するのは、モデルやエンジンのダウンロード、Hugging Face の検索、アップデートの確認（1 日 1 回、上で無効化可）、またはチャットでウェブ検索やウェブ MCP サーバーを有効にしたときだけです。テレメトリーはありません。",
+  "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat, and once on its first start for an anonymous install count (no ID; DO_NOT_TRACK=1 switches it off). No tracking.": "FLE Link がインターネットに接続するのは、モデルやエンジンのダウンロード、Hugging Face の検索、アップデートの確認（1 日 1 回、上で無効化可）、チャットでウェブ検索やウェブ MCP サーバーを有効にしたとき、そして初回起動時の匿名のインストール数カウント 1 回（ID なし、DO_NOT_TRACK=1 で無効）だけです。トラッキングはありません。",
   // 10 Nov 2026: every page (settings, engine, agent, lab, forge, remote access, updates)
   "Allow": "許可",
   "It remembers this conversation across restarts and can plan its own follow-ups.": "再起動をまたいでこの会話を覚えており、続きの作業を自分で予定できます。",

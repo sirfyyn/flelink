@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Privacy – FLE Link</title>
-<meta name="description" content="How flelink.run and the program FLE Link handle data: a static site without cookies or trackers, a program without account or telemetry, and what it does with Google data.">
+<meta name="description" content="How flelink.run and the program FLE Link handle data: a static site without cookies or trackers, a program without account or tracking that counts each new install once, anonymously, and what it does with Google data.">
 <link rel="canonical" href="https://flelink.run/privacy.html">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="favicon-64.png?v=2" type="image/png" sizes="64x64">
 <link rel="stylesheet" href="style.css">
@@ -22,14 +22,15 @@
 <p><b>Model search on the start page:</b> under “What runs on your machine” you can search Hugging Face for models. Only when you press Search there does your browser send what you typed, and then the names of the repositories it found, straight to Hugging Face (Hugging Face, Inc., USA, huggingface.co) and get the file lists from there. Hugging Face processes technically necessary data such as your IP address; I learn nothing about the search. Nothing goes to Hugging Face before you press Search.</p>
 
 <h2>The program FLE Link</h2>
-<p>FLE Link runs on your own computer and sends nothing to me. It connects only to the services you use: GitHub (engine downloads and checksums), Hugging Face (model downloads), a search service if you switch on web search, and the accounts you connect yourself (below).</p>
+<p>FLE Link runs on your own computer. It connects to the services you use: GitHub (engine downloads and checksums, and once a day the update check, which you can switch off in Settings), Hugging Face (model downloads), a search service if you switch on web search, and the accounts you connect yourself (below). Apart from the one count below it sends nothing to me.</p>
+<p id="count"><b>One anonymous count.</b> The first time FLE Link starts with a data folder, it sends one request to flelink.run, for example <code>/c/first-start?v=0.1.20&amp;os=linux&amp;arch=x86_64&amp;app=cli</code>: the version, the operating system, the processor family and whether the desktop app or the terminal program started. No ID, no cookie, no user agent, no hardware, model or file names. My server counts these requests in a log without IP address and without user agent, so a count cannot be traced back to anyone; the counts are kept. It happens once per data folder (FLE Link notes it in the file <code>first-start</code> there) and never again. Set <code>DO_NOT_TRACK=1</code> or <code>FLE_NO_COUNT=1</code> before the first start and nothing is sent. Legal basis: Art. 6(1)(f) GDPR, my legitimate interest in knowing how many people use FLE Link.</p>
 
 <h2 id="google">Google user data</h2>
 <p>When you connect your Google account under Settings &gt; Accounts, FLE Link asks Google for read access to your calendar events. This is what happens with that data:</p>
 <ul>
   <li><b>What is accessed:</b> the events of your primary Google Calendar from one week back to 90 days ahead: title, description, location, start and end. Nothing else from your Google account.</li>
   <li><b>How it is used:</b> only to show your calendar on the Agent page of FLE Link and to let the agent that runs on your computer take your appointments into account. FLE Link reads them again every five minutes.</li>
-  <li><b>Where it is stored:</b> on your computer only. The events are kept in the agent's local database file, the sign-in token in a file that only your user account can read. No copy goes to me or to any server of mine; FLE Link has none.</li>
+  <li><b>Where it is stored:</b> on your computer only. The events are kept in the agent's local database file, the sign-in token in a file that only your user account can read. No copy goes to me or to any server of mine.</li>
   <li><b>Sharing:</b> FLE Link does not share, sell or transfer Google user data. The events are given only to the language model you run with FLE Link. If you point FLE Link at a model or tool on another computer yourself, the agent's input, which can contain your appointments, goes there; FLE Link does not do that on its own.</li>
   <li><b>No advertising, no training:</b> Google user data is not used for advertising, not used to train or improve AI models, and not read by any person.</li>
   <li><b>Deletion:</b> Disconnect in Settings &gt; Accounts. FLE Link then revokes the token at Google, deletes it, and removes the mirrored events from the agent. You can also remove the access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
