@@ -100,7 +100,7 @@ const PAGES = [
     more: [
       "Kate no longer refuses requests the original model refused for safety reasons. You are responsible for what you do with it.",
       "Kate v2 against v1 on the same build: ARC-Challenge 94.5 % (94.2), GSM8K 96.8 % (97.6), LiveCodeBench 49 (44); no difference is significant. v1 against Katy: ARC-Challenge 94.2 % (94.3), GSM8K 97.6 % (97.2).",
-      "The 32 GB number was measured with the recipe of FLE Link 0.1.20 on engine v1.4.1 (release package, agent tasks, temperature 1.0, 23 tasks with 2 seeds each, 2 Dec 2026), paired against v1.4.0 at 163.7; through FLE Link 0.1.19 it was 163.6, with 0.1.18 and engine v1.3.1 135.7. The 16 and 12 GB numbers are an earlier measurement (FLE v1.3.0 source) with the memory limit simulated on a 32 GB card, in a Ryzen 9 9950X3D with 128 GB RAM: below 20 GB the speed depends on the CPU and the RAM, and a slower machine will be slower.",
+      "The 32 GB number was measured with the recipe of FLE Link 0.1.20 on engine v1.4.1 (release package, agent tasks, temperature 1.0, 23 tasks with 2 seeds each, 2 Dec 2026), paired against v1.4.0 at 163.7; with the release before (engine v1.4.0) it was 163.6, with engine v1.3.1 135.7. The 16 and 12 GB numbers are an earlier measurement (FLE v1.3.0 source) with the memory limit simulated on a 32 GB card, in a Ryzen 9 9950X3D with 128 GB RAM: below 20 GB the speed depends on the CPU and the RAM, and a slower machine will be slower.",
       "Licence of the model: Swift Open License v1.0, the DSpine head Apache-2.0, see the model page.",
     ],
     links: [
