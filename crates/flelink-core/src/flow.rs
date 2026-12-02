@@ -54,6 +54,8 @@ pub fn ensure_and_start_recipe(
     emit: &mut dyn FnMut(Event),
 ) -> Result<Server> {
     let sys = system::detect(home);
+    // the recipe's start values for this GPU (`[[run.variant]]`)
+    let r = &r.for_gpu(sys.gpu_usable_bytes);
     // copies already on this machine first: the fit check then counts only what is really missing
     crate::locate::adopt(r, home, &home.join("models"), &mut |e| emit(e));
     if r.fit(&home.join("models"), &sys) == catalog::Fit::TooBig {

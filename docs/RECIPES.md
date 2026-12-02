@@ -61,6 +61,13 @@ unset_env = ["FLE_MOE_ADMIT_FREQ"]        # automatic values FLE Link would set 
 profile = "/data/profiles/measured.prof"   # a usage profile to start from (copied to {profile} the first time)
 ready_log = "[fle-store] warm start"       # ready only once the engine log shows this line (after the health check)
 
+[[run.variant]]        # optional, repeatable: start values for bigger GPUs; the largest vram_gib the GPU reaches wins
+vram_gib = 30          # GiB of GPU memory from which this variant applies; every smaller card keeps [run] as it is
+context = 65536        # replaces run.context
+args = ["-ctk", "f16", "-ctv", "f16"]      # a flag run.args has gets this value, any other flag is added
+env = { FLE_RS_VIEW = "1" }                # on top of run.env (the same names are allowed as there)
+drop_env = ["LLAMA_ATTN_ROT_DISABLE"]      # names from run.env this variant does not set
+
 [requires]             # what it was measured with; the fit check compares the machine with it (up to a fifth less: tight)
 ram_gib = 100
 vram_gib = 24

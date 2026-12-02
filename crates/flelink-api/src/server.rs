@@ -1726,7 +1726,9 @@ impl Studio {
     /// defaults. A recipe that prefers a plugin engine starts that engine (as `flelink run <id>` does).
     pub fn recipe_start(&self, id: &str) -> Result<Value, ApiError> {
         let r = flelink_core::recipe::find(&self.opts.home, id)
-            .map_err(|e| ApiError(404, e.to_string()))?;
+            .map_err(|e| ApiError(404, e.to_string()))?
+            // the recipe's start values for this GPU (`[[run.variant]]`)
+            .for_gpu(flelink_core::system::detect(&self.opts.home).gpu_usable_bytes);
         // copies already on this machine count as downloaded
         flelink_core::locate::adopt(&r, &self.opts.home, &self.models_dir(), &mut |_| {});
         if !self.recipe_on_disk(&r) {

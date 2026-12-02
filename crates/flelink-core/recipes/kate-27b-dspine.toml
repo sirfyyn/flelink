@@ -49,6 +49,16 @@ args = [
   "--temp", "1.0", "--top-p", "0.95", "--top-k", "20", "--min-p", "0",
 ]
 
+# ab 30 GiB (32-GB-Karten) wie Kates Produktion: KV-Cache f16 statt q8_0 (ohne LLAMA_ATTN_ROT_DISABLE, das nur q8_0 betrifft),
+# 64k Kontext. Gemessen 02.12.2026 (Nr. 1575, CI-Paket v1.4.1, Rezept-Befehlszeile, agent, 4 Saaten): 160,8 -> 174,0 t/s
+# (+8,2 %, 95 % +0,1 bis +20,3); 64k und 160k Kontext exakt gleich (gleiche Ausgaben), 64k laesst einer Karte mit Bildschirm
+# Platz. Draft-KV q8_0, 65k-Kopf und -fit aus brachten nichts Messbares (Weglass-Sieb Nr. 1572) und bleiben weg.
+[[run.variant]]
+vram_gib = 30
+context = 65536
+args = ["-ctk", "f16", "-ctv", "f16"]
+drop_env = ["LLAMA_ATTN_ROT_DISABLE"]
+
 # kleinste gemessene Karte 12 GB (14.1 tok/s), per -fitt auf der 32-GB-Karte simuliert wie bei Katy
 [requires]
 ram_gib = 24
