@@ -2,7 +2,9 @@
 //!
 //! The first time FLE Link starts with a data folder, it sends one request to flelink.run:
 //!
-//!     GET https://flelink.run/c/first-start?v=0.1.20&os=linux&arch=x86_64&app=cli
+//! ```text
+//! GET https://flelink.run/c/first-start?v=0.1.20&os=linux&arch=x86_64&app=cli
+//! ```
 //!
 //! No ID, no cookie, no user agent, no hardware, no model or file names. The server counts the line and does not log the
 //! address the request came from. The file `first-start` in the data folder is written before the request goes out, so it
