@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.1.21 (2026-12-02)
+
+- **Kate on a 32 GB card: 160.8 → 174.0 tok/s.** A recipe can now carry start values for bigger GPUs
+  (`[[run.variant]]`, see [docs/RECIPES.md](docs/RECIPES.md)): from the GPU memory the variant names, its context, flag
+  values and environment go over the base recipe, and every smaller card keeps the base as it was. `kate-27b-dspine` uses
+  it from 30 GiB on: an f16 KV cache instead of q8_0, as Kate's own production runs, and a 64k context instead of 32k.
+  Measured on one 32 GB RTX PRO 4500 with engine v1.4.1 on agent tasks (temperature 1.0, 23 tasks × 4 seeds, paired):
+  +8.2 % decode (95 % +0.1 to +20.3). A 160k context decodes exactly as fast, but 64k leaves room on a card that also
+  drives a screen. Cards below 30 GiB start Kate as in 0.1.20. A variant's environment is checked like the recipe's own.
+
 ## 0.1.20 (2026-12-02)
 
 - **Kate on FLE v1.4.1: 163.7 → 164.8 tok/s.** The recipe `kate-27b-dspine` needs engine v1.4.1 and turns on its new

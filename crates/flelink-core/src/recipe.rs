@@ -248,6 +248,31 @@ pub struct RunSpec {
     /// "[fle-store] warm start" when a RAM expert store fills after the server is up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ready_log: Option<String>,
+    /// Start values for bigger GPUs (`[[run.variant]]`): on a GPU with at least `vram_gib`, the variant with the
+    /// largest such floor goes over the values above. Every smaller card keeps them as they are.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variant: Vec<RunVariant>,
+}
+
+/// One `[[run.variant]]` of a recipe: what changes from the base `run` on a GPU with at least `vram_gib` (see
+/// [`Recipe::for_gpu`]).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RunVariant {
+    /// GPU memory in GiB from which the variant applies (the GPU's memory as FLE Link detects it).
+    pub vram_gib: u32,
+    /// Context in tokens instead of `run.context`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<u32>,
+    /// Flags with their value: a flag `run.args` already has gets this value, any other is added.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
+    /// Environment on top of `run.env`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub env: BTreeMap<String, String>,
+    /// Names from `run.env` this variant does not set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drop_env: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -444,10 +469,26 @@ impl Recipe {
                 self.id
             );
         }
-        for k in self.run.env.keys() {
+        // a variant's environment is checked like the recipe's own: it ends up in the same engine process
+        let variant_env = self.run.variant.iter().flat_map(|v| v.env.keys());
+        for k in self.run.env.keys().chain(variant_env) {
             if !env_allowed(k) {
                 bail!(
                     "recipe {}: environment name '{k}' is not allowed (only the engine's own: FLE_, GGML_, LLAMA_, CUDA_VISIBLE_DEVICES, CUDA_DEVICE_ORDER)",
+                    self.id
+                );
+            }
+        }
+        for v in &self.run.variant {
+            if self.draft.is_none() && v.args.iter().any(|a| a.contains("{draft}")) {
+                bail!(
+                    "recipe {}: a run.variant uses {{draft}}, but the recipe has no [draft]",
+                    self.id
+                );
+            }
+            if let Some(c) = v.context.filter(|c| !(512..=1_048_576).contains(c)) {
+                bail!(
+                    "recipe {}: run.variant context {c} is outside 512 to 1048576",
                     self.id
                 );
             }
@@ -610,6 +651,44 @@ impl Recipe {
             );
         }
         t
+    }
+
+    /// This recipe as it runs on a GPU with `gpu_bytes` of memory: the `[[run.variant]]` with the largest `vram_gib`
+    /// the GPU reaches goes over `run` (context, flag values, environment), and the result has no variants left. Without
+    /// a fitting variant it is the recipe unchanged.
+    pub fn for_gpu(&self, gpu_bytes: u64) -> Recipe {
+        let mut r = self.clone();
+        let variants = std::mem::take(&mut r.run.variant);
+        let Some(v) = variants
+            .iter()
+            .filter(|v| gpu_bytes >= u64::from(v.vram_gib) << 30)
+            .max_by_key(|v| v.vram_gib)
+        else {
+            return r;
+        };
+        if v.context.is_some() {
+            r.run.context = v.context;
+        }
+        let mut i = 0;
+        while i < v.args.len() {
+            let flag = &v.args[i];
+            let value = v
+                .args
+                .get(i + 1)
+                .filter(|x| !x.starts_with('-') || x.parse::<f64>().is_ok());
+            match (r.run.args.iter().position(|a| a == flag), value) {
+                (Some(p), Some(val)) if p + 1 < r.run.args.len() => r.run.args[p + 1] = val.clone(),
+                (Some(_), None) => {}
+                (_, Some(val)) => r.run.args.extend([flag.clone(), val.clone()]),
+                (None, None) => r.run.args.push(flag.clone()),
+            }
+            i += if value.is_some() { 2 } else { 1 };
+        }
+        for k in &v.drop_env {
+            r.run.env.remove(k);
+        }
+        r.run.env.extend(v.env.clone());
+        r
     }
 
     /// `run.args` with the placeholders filled in (see `fill`).
@@ -990,6 +1069,67 @@ mod tests {
         }
         assert_eq!(n, BUILTIN_TOML.len(), "BUILTIN_TOML and recipes/ differ");
         assert!(ids.contains("kate-27b-dspine"));
+    }
+
+    /// `[[run.variant]]`: the largest floor the GPU reaches wins, flags keep one value, smaller cards keep the base.
+    #[test]
+    fn for_gpu_takes_the_largest_variant_the_gpu_reaches() {
+        let kate = builtin()
+            .into_iter()
+            .find(|r| r.id == "kate-27b-dspine")
+            .unwrap();
+        assert!(!kate.run.variant.is_empty());
+        let small = kate.for_gpu(16 << 30);
+        assert_eq!(small.run.context, kate.run.context);
+        assert_eq!(small.run.args, kate.run.args);
+        assert_eq!(small.run.env, kate.run.env);
+        assert!(small.run.variant.is_empty());
+        let big = kate.for_gpu(32 << 30);
+        assert!(big.run.variant.is_empty());
+        assert!(big.run.context > kate.run.context);
+        for flag in ["-ctk", "-ctv"] {
+            let at: Vec<usize> = big
+                .run
+                .args
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| *a == flag)
+                .map(|(i, _)| i)
+                .collect();
+            assert_eq!(at.len(), 1, "{flag} once");
+            assert_eq!(big.run.args[at[0] + 1], "f16");
+        }
+        assert!(!big.run.env.contains_key("LLAMA_ATTN_ROT_DISABLE"));
+        assert_eq!(
+            big.run.env.get("FLE_RS_VIEW").map(String::as_str),
+            Some("1")
+        );
+
+        let mut r = kate.clone();
+        r.run.variant = vec![
+            RunVariant {
+                vram_gib: 20,
+                args: vec!["-ub".into(), "256".into(), "--no-mmap".into()],
+                ..Default::default()
+            },
+            RunVariant {
+                vram_gib: 40,
+                args: vec!["-ub".into(), "1024".into()],
+                ..Default::default()
+            },
+        ];
+        let mid = r.for_gpu(24 << 30);
+        assert!(mid.run.args.windows(2).any(|w| w == ["-ub", "256"]));
+        assert!(mid.run.args.iter().any(|a| a == "--no-mmap"));
+        let top = r.for_gpu(48 << 30);
+        assert!(top.run.args.windows(2).any(|w| w == ["-ub", "1024"]));
+        assert!(!top.run.args.iter().any(|a| a == "--no-mmap"));
+        // a variant's environment is checked like the recipe's own
+        let mut bad = kate.clone();
+        bad.run.variant[0]
+            .env
+            .insert("LD_PRELOAD".into(), "/tmp/x.so".into());
+        assert!(Recipe::parse(&bad.to_toml(), "test").is_err());
     }
 
     #[test]
