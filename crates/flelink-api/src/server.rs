@@ -1252,6 +1252,7 @@ impl Studio {
                 let have = self.recipe_on_disk(r);
                 json!({"id": r.id, "title": r.title, "note": r.note, "repo": r.model.repo, "files": r.model.files,
                     "draft": r.draft.as_ref().map(|d| json!({"file": d.file, "size": d.size})),
+                    "mmproj": r.mmproj.as_ref().map(|d| json!({"file": d.file, "size": d.size})),
                     "size": r.model.size, "source": r.source, "engine": r.engine.prefer, "strict": r.engine.strict,
                     "context": r.run.context, "chat": serde_json::to_value(&r.chat).unwrap_or(Value::Null),
                     "downloaded": have,

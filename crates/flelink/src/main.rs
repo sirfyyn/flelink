@@ -833,6 +833,9 @@ fn recipe_to_start(
     if let Some(d) = &r.draft {
         eprintln!("  draft: {} ({})", d.repo, d.file);
     }
+    if let Some(d) = &r.mmproj {
+        eprintln!("  vision: {} ({})", d.repo, d.file);
+    }
     eprintln!("  args:  {}", r.run.args.join(" "));
     for (k, v) in &r.run.env {
         eprintln!("  env:   {k}={v}");

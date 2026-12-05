@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Kate reads images.** A recipe can now bring the model's vision encoder (`[mmproj]`, same fields as `[draft]`, path
+  `{mmproj}` in `run.args`, see [docs/RECIPES.md](docs/RECIPES.md)); it is downloaded and checked with the model.
+  `kate-27b-dspine` uses it and starts with `-mm`: the encoder Kate's own production loads (931 MB, BF16). Measured on
+  900 public image questions (450 MMMU validation, 450 ChartQA test, temperature 0): 85.8 % at reasoning effort low,
+  87.0 % at medium.
+
 ## 0.1.21 (2026-12-02)
 
 - **Kate on a 32 GB card: 160.8 → 174.0 tok/s.** A recipe can now carry start values for bigger GPUs
