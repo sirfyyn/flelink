@@ -16,7 +16,7 @@
     { id: "llama-3.2-1b", title: "Llama 3.2 1B", what: "1B, a first try on any laptop", size: 807694464, fle: false },
     { id: "katy-27b-dflash", title: "Katy 27B + DFlash2", what: "dense 27B with a draft model", size: 15309039680, draft: 2056414112, fle: true,
       requires: { ram_gib: 24, vram_gib: 12, vram_is_minimum: true } },
-    { id: "kate-27b-dspine", title: "Kate 27B + DSpine", what: "Katy without the refusal direction, v2", size: 15475951648, draft: 1257892896, fle: true,
+    { id: "kate-27b-dspine", title: "Kate 27B + DSpine", what: "Katy without the refusal direction, v2", size: 15475951648, draft: 1257892896, mmproj: 931146400, fle: true,
       requires: { ram_gib: 24, vram_gib: 12, vram_is_minimum: true } },
     { id: "fle-iq3-m", title: "Qwen3.8-Flash-Next", what: "125B mixture of experts, 88.9 GB", size: 88872241728, fle: true, expertsInRam: true },
     { id: "deepseek-v41-ista-dspark", title: "DeepSeek V4.1 Flash + DSpark", what: "763B mixture of experts, 232 GiB", size: 248834257920, draft: 5216519072, fle: true,
@@ -38,11 +38,11 @@
     { id: "katy-27b-dflash", tok: 11.2, at: (m) => m.vendor === "nvidia" && m.gpu === 12 * GIB,
       note: "12 GB, 33 of 66 layers; one run, memory limited on a larger card to simulate the size" },
     // 2 Dec 2026: the recipe of FLE Link 0.1.21 (variant from 30 GiB: KV f16, 64k context) on engine v1.4.1 (release package),
-    // paired against the 0.1.20 recipe in the same run: 160.8 -> 174.0, 23 agent tasks x 4 seeds (164.8 with 0.1.20 and
-    // 2 seeds; 163.6 through 0.1.19, 135.7 with 0.1.18 and engine v1.3.1). Not measured
+    // paired against the 0.1.20 recipe in the same run: 160.8 -> 174.0, 23 agent tasks x 4 runs (all with seed 42; 164.8 with
+    // 0.1.20 and 2 runs; 163.6 through 0.1.19, 135.7 with 0.1.18 and engine v1.3.1). Not measured
     // again: 16 and 12 GB, an earlier measurement (FLE v1.3.0 source) with the memory limit simulated.
     { id: "kate-27b-dspine", tok: 174.0, at: (m) => m.vendor === "nvidia" && m.gpu >= 32 * GIB,
-      note: "with the recipe of FLE Link 0.1.21 (engine v1.4.1, KV f16, 64k context) on a 32 GB card with 128 GB RAM: agent tasks, temperature 1.0, 23 tasks with 4 seeds each, 2 Dec 2026" },
+      note: "with the recipe of FLE Link 0.1.21 (engine v1.4.1, KV f16, 64k context) on a 32 GB card with 128 GB RAM: agent tasks, temperature 1.0, 23 tasks, 4 runs each, 2 Dec 2026" },
     { id: "kate-27b-dspine", tok: 37.3, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
       note: "16 GB, 55 of 66 layers on the card; an earlier measurement (FLE v1.3.0 source, Nov 2026), simulated on a 32 GB card in a Ryzen 9 9950X3D with 128 GB RAM; a slower CPU will be slower" },
     { id: "kate-27b-dspine", tok: 14.1, at: (m) => m.vendor === "nvidia" && m.gpu === 12 * GIB,
@@ -107,7 +107,7 @@
     const ram = measured(req.ram_gib, m.ram);
     let vram = measured(req.vram_gib, m.gpu);
     if (vram === "tight" && req.vram_is_minimum) vram = "too big";
-    if (ram === null && vram === null) return fitSize(model.size + (model.draft || 0), !!model.expertsInRam, m);
+    if (ram === null && vram === null) return fitSize(model.size + (model.draft || 0) + (model.mmproj || 0), !!model.expertsInRam, m);
     const both = [ram, vram].filter((x) => x !== null);
     if (both.includes("too big")) return "too big";
     if (both.includes("tight")) return "tight";
