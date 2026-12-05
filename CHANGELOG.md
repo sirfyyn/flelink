@@ -14,7 +14,7 @@
   (`[[run.variant]]`, see [docs/RECIPES.md](docs/RECIPES.md)): from the GPU memory the variant names, its context, flag
   values and environment go over the base recipe, and every smaller card keeps the base as it was. `kate-27b-dspine` uses
   it from 30 GiB on: an f16 KV cache instead of q8_0, as Kate's own production runs, and a 64k context instead of 32k.
-  Measured on one 32 GB RTX PRO 4500 with engine v1.4.1 on agent tasks (temperature 1.0, 23 tasks × 4 seeds, paired):
+  Measured on one 32 GB RTX PRO 4500 with engine v1.4.1 on agent tasks (temperature 1.0, 23 tasks × 4 runs, paired):
   +8.2 % decode (95 % +0.1 to +20.3). A 160k context decodes exactly as fast, but 64k leaves room on a card that also
   drives a screen. Cards below 30 GiB start Kate as in 0.1.20. A variant's environment is checked like the recipe's own.
 
@@ -23,7 +23,7 @@
 - **Kate on FLE v1.4.1: 163.7 → 164.8 tok/s.** The recipe `kate-27b-dspine` needs engine v1.4.1 and turns on its new
   switch `FLE_RS_VIEW`: with one sequence (`--parallel 1`) the Gated DeltaNet layers read their convolution and recurrent
   state through a view instead of copying it, two kernels less per layer and step. Measured on one 32 GB RTX PRO 4500 on
-  agent tasks (temperature 1.0, 23 tasks × 2 seeds, paired, release packages v1.4.0 against v1.4.1): +0.7 % decode
+  agent tasks (temperature 1.0, 23 tasks × 2 runs, paired, release packages v1.4.0 against v1.4.1): +0.7 % decode
   (95 % +0.6 to +0.8), draft acceptance and tokens per run unchanged, the answers are the same. It is the change Kate's own
   production has run since 2 December 2026 (+1.0 % there). FLE Link installs v1.4.1 when Kate starts.
 - **One anonymous count per install.** The first time FLE Link starts with a data folder, it sends one request to
@@ -35,7 +35,7 @@
 ## 0.1.19 (2026-12-01)
 
 - **Kate: 135.7 → 163.6 tok/s.** Two changes, measured on one 32 GB RTX PRO 4500 on agent tasks (temperature 1.0,
-  23 tasks × 2 seeds, paired):
+  23 tasks × 2 runs, paired):
   - **Probabilistic drafting.** The recipe `kate-27b-dspine` took the draft head's argmax, while Kate's own production
     samples the draft and lets Kate verify it by rejection sampling. With `--spec-draft-sampling probabilistic` Kate
     decodes 12.2 % faster (135.7 → 152.2 tok/s on engine v1.3.1; 95 % interval +4.7 to +21.9 %), and 15.4 % more draft
