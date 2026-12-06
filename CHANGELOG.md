@@ -7,6 +7,11 @@
   `kate-27b-dspine` uses it and starts with `-mm`: the encoder Kate's own production loads (931 MB, BF16). Measured on
   900 public image questions (450 MMMU validation, 450 ChartQA test, temperature 0): 85.8 % at reasoning effort low,
   87.0 % at medium.
+  Below 20 GB of GPU memory the encoder runs on the CPU (`--no-mmproj-offload`), from 20 GB on the card: on a real 16 GB
+  card (RTX PRO 2000, engine v1.4.1, code tasks, temperature 1.0, paired) the encoder on the card cost 26.9 % decode
+  (32.9 → 24.1 tok/s), because the model has to leave layers in RAM for it; on the CPU it costs no decode speed, and an
+  image takes about 0.6 s longer (4.3 instead of 3.7 s for a chart, including the prompt). With 20 GB simulated on a
+  32 GB card the encoder on the card made no difference (160.0 against 159.9 tok/s).
 
 ## 0.1.21 (2026-12-02)
 

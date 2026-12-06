@@ -1737,6 +1737,22 @@ temperature = 0.2
             Path::new(&args[mm + 1]),
             models.join("sirfyyn__Kate-Qwen-27B-GGUF-SpedUp-Abliterated/mmproj-kate-BF16.gguf")
         );
+        // the encoder stays on the CPU below 20 GB (on a 16 GB card it cost -26.9 % decode on the GPU) and goes on the
+        // card from a 20 GB card on, which reports just under 20 GiB; the last of the two flags wins in the engine
+        let last_offload = |gpu_mib: u64| {
+            r.for_gpu(gpu_mib << 20)
+                .run
+                .args
+                .iter()
+                .rev()
+                .find(|a| a.ends_with("mmproj-offload"))
+                .cloned()
+                .unwrap()
+        };
+        assert_eq!(last_offload(16_311), "--no-mmproj-offload");
+        assert_eq!(last_offload(20_475), "--mmproj-offload");
+        assert_eq!(last_offload(24_564), "--mmproj-offload");
+        assert_eq!(last_offload(32_607), "--mmproj-offload");
     }
 
     #[test]
