@@ -191,14 +191,31 @@ fn start_with(
 ) -> Result<Server> {
     crate::orphans::wait_for_port(home, 8080, Duration::from_secs(12));
     let parts = r.model.files.len();
-    for (i, x) in r.fetches().iter().enumerate() {
+    let fetches = r.fetches();
+    let draft_local = r
+        .draft
+        .as_ref()
+        .map(|_| r.draft_path(Path::new("")).unwrap_or_default());
+    for (i, x) in fetches.iter().enumerate() {
         let path = home.join("models").join(&x.local);
         let f = &x.file;
         if path.exists() {
             continue;
         }
-        let what = if i >= parts {
+        // after the model's parts come the profile, the draft model, the vision encoder and the `[[extra]]` files: each is
+        // named by its file, only the draft model as such
+        let is_draft = i >= parts && draft_local.as_deref() == Some(x.local.as_path());
+        let what = if is_draft {
             format!("{} (draft model)", r.title)
+        } else if i >= parts {
+            format!(
+                "{} ({})",
+                r.title,
+                Path::new(f)
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+            )
         } else if parts > 1 {
             format!("{} (part {} of {parts})", r.title, i + 1)
         } else {

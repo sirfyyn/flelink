@@ -48,6 +48,13 @@ file = "mmproj-BF16.gguf"
 sha256 = "…"
 size = 931146400
 
+[[extra]]                              # optional, repeatable: further files the engine needs (a separate n-gram/PLE
+key = "ple"                            # table, a draft vocabulary); downloaded with the model into its folder (another
+file = "Model-PLE-BF16.gguf"           # repo: its own folder), any file type. The path is {extra:<key>} in run.args
+repo = ""                              # and run.env: args = ["--ple", "{extra:ple}"].
+sha256 = "…"                           # optional; a key no [[extra]] names is refused when the recipe loads
+size = 40960920384                     # optional, counted in the fit check
+
 [engine]
 prefer = ["fle"]       # engine ids in order; empty: the best for this machine
 strict = true          # only these may run it (the model needs FLE's expert offloading)

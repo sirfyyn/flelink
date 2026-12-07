@@ -12,6 +12,18 @@
   (32.9 → 24.1 tok/s), because the model has to leave layers in RAM for it; on the CPU it costs no decode speed, and an
   image takes about 0.6 s longer (4.3 instead of 3.7 s for a chart, including the prompt). With 20 GB simulated on a
   32 GB card the encoder on the card made no difference (160.0 against 159.9 tok/s).
+- **Tess: Qwen4-35B-A3B for 32, 24 and 16 GB cards.** Two new recipes, both need engine v1.5.0 (Qwen4 support):
+  `tess-35b-a3b` for 32 GB cards (239.5 tok/s decode on agent tasks on one RTX PRO 4500, +26.4 % over Qwen's own MTP
+  head, 95 % +20.1 to +32.2) and `tess-35b-a3b-24gb` for 24 GB cards (244.0 tok/s with the memory limit of a 24 GB card
+  simulated on the 32 GB card, +25.4 %) and 16 GB cards (76.1 tok/s on an RTX PRO 2000 with the routed experts in system
+  memory, +15.4 %). Measured with temperature 1.0 on 24 agent tasks, paired runs. Tess is abliterated and brings its own
+  MTP draft head; vision works on all sizes (87.6 % and 87.0 % on 900 MMMU/ChartQA questions).
+- **Recipes can name further files (`[[extra]]`).** A model that needs more than its GGUF, a draft and a vision
+  encoder, such as Qwen4's separate n-gram (PLE) table or a draft vocabulary, lists them with a key; FLE Link downloads and
+  checks them with the model and fills `{extra:<key>}` in the start arguments and environment with their path. A key no
+  `[[extra]]` names is refused when the recipe loads. See [docs/RECIPES.md](docs/RECIPES.md). Files already on the
+  machine are found for them too, also when they are not GGUF (a vocabulary list), and the download line names the file
+  instead of calling every file after the model a draft model (a vision encoder was shown as one too).
 
 ## 0.1.21 (2026-12-02)
 
