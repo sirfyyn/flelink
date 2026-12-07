@@ -1255,20 +1255,25 @@ mod tests {
         assert_eq!(f[3].size, 40960920384);
         let models = std::path::Path::new("/m");
         let args = tess.run_args(models);
+        // compared as paths: on Windows the joined path has backslashes
         let i = args.iter().position(|a| a == "--ple").unwrap();
         assert_eq!(
-            args[i + 1],
-            "/m/sirfyyn__Tess-Qwen4-35B-A3B-FLE-GGUF/Tess-Qwen4-35B-A3B-PLE-BF16.gguf"
+            std::path::Path::new(&args[i + 1]),
+            models.join("sirfyyn__Tess-Qwen4-35B-A3B-FLE-GGUF/Tess-Qwen4-35B-A3B-PLE-BF16.gguf")
         );
         let mm = args.iter().position(|a| a == "-mm").unwrap();
-        assert!(args[mm + 1].ends_with("/mmproj-Qwen4-35B-A3B-BF16.gguf"));
+        assert_eq!(
+            std::path::Path::new(&args[mm + 1]).file_name().unwrap(),
+            "mmproj-Qwen4-35B-A3B-BF16.gguf"
+        );
         assert!(args
             .iter()
             .all(|a| !a.contains("{extra:") && !a.contains("{mmproj}")));
         assert!(tess
             .run_env(models)
             .iter()
-            .any(|(k, v)| k == "FLE_MTP_VOCAB" && v.ends_with("/tess-mtp-vocab.txt")));
+            .any(|(k, v)| k == "FLE_MTP_VOCAB"
+                && std::path::Path::new(v).file_name().unwrap() == "tess-mtp-vocab.txt"));
         assert_eq!(
             tess.draft_path(models).unwrap().file_name().unwrap(),
             "Tess-Qwen4-35B-A3B-MTPv2-Q8_0.gguf"
