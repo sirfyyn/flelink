@@ -80,7 +80,7 @@ per card: [flelink.run/models](https://flelink.run/models/).
 
 | Model | Run it | Measured |
 |---|---|---|
-| [Tess - Qwen4 35B A3B - FLE](https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF) | `flelink run tess-35b-a3b` (32 GB), `flelink run tess-35b-a3b-24gb` (24 and 16 GB) | decode **239.5 / 244.0 / 76.1 tok/s** on 32 / 24 / 16 GB, +15 to +26 % over Qwen's own MTP head; closer to the original than unsloth's quants of the same size; vision on all sizes; abliterated; needs FLE v1.5.0 |
+| [Tess - Qwen4 35B A3B - FLE](https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF) | `flelink run tess-35b-a3b` (32 GB), `flelink run tess-35b-a3b-24gb` (24 and 16 GB) | decode **239.5 / 244.0 / 76.1 tok/s** on 32 / 24 / 16 GB, +15 to +26 % over Qwen's own MTP head; with its full-precision n-gram table 10 to 16 % closer to the original than unsloth's quants of the same size on the card (on par with the same 4-bit table); vision on all sizes; abliterated; needs FLE v1.5.0 |
 | [Kate - Qwen 27B - SpedUp - Abliterated](https://huggingface.co/sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated) | `flelink run kate-27b-dspine` | dense 27B, decode **174.0 tok/s** on one 32 GB card; all 66 layers on the card from 20 GB; abliterated |
 | [Rin - Deepseek V4.1 Flash 1017](https://huggingface.co/sirfyyn/Rin-Deepseek-V4.1-Flash-1017-FLE-GGUF) | `flelink run rin-deepseek-v41-dspark` | 763B MoE, 2-bit, hot half on the GPU and cold half in RAM: 53.4 tok/s with 128 GB RAM; lossy, see the model card |
 | [Qwen3.8-Flash-Next · FLE](https://huggingface.co/sirfyyn/Qwen3.8-Flash-Next-FLE-GGUF) | `flelink run fle-iq3-m` | 125B MoE, 88.9 GB: 91 tok/s (llama.cpp 36) |
