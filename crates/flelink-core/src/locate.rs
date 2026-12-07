@@ -50,11 +50,12 @@ fn ollama_blob(sha: &str) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
-/// Every `.gguf` below the roots by file name (symbolic links to files count; linked folders are not entered, so a
-/// cycle cannot trap the search).
-fn index(roots: &[PathBuf]) -> HashMap<String, Vec<PathBuf>> {
+/// Every `.gguf` below the roots by file name, and every file named in `wanted` (a recipe's `[[extra]]` files need not be
+/// GGUF: a vocabulary list, say). Symbolic links to files count; linked folders are not entered, so a cycle cannot trap
+/// the search.
+fn index(roots: &[PathBuf], wanted: &[String]) -> HashMap<String, Vec<PathBuf>> {
     let mut out: HashMap<String, Vec<PathBuf>> = HashMap::new();
-    fn walk(dir: &Path, depth: usize, out: &mut HashMap<String, Vec<PathBuf>>) {
+    fn walk(dir: &Path, depth: usize, wanted: &[String], out: &mut HashMap<String, Vec<PathBuf>>) {
         let Ok(rd) = std::fs::read_dir(dir) else {
             return;
         };
@@ -63,18 +64,18 @@ fn index(roots: &[PathBuf]) -> HashMap<String, Vec<PathBuf>> {
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() {
                 if depth < MAX_DEPTH {
-                    walk(&p, depth + 1, out);
+                    walk(&p, depth + 1, wanted, out);
                 }
                 continue;
             }
             let name = e.file_name().to_string_lossy().to_string();
-            if name.to_lowercase().ends_with(".gguf") && p.is_file() {
+            if (name.to_lowercase().ends_with(".gguf") || wanted.contains(&name)) && p.is_file() {
                 out.entry(name).or_default().push(p);
             }
         }
     }
     for r in roots {
-        walk(r, 0, &mut out);
+        walk(r, 0, wanted, &mut out);
     }
     out
 }
@@ -293,7 +294,8 @@ pub fn needs_reading(r: &Recipe, home: &Path, models: &Path) -> bool {
     if missing.is_empty() {
         return false;
     }
-    let idx = index(&search_roots(models));
+    let wanted: Vec<String> = missing.iter().flat_map(names_for).collect();
+    let idx = index(&search_roots(models), &wanted);
     let checked = Checked::open(home);
     missing.iter().any(|x| {
         let Some(sha) = &x.sha256 else { return false };
@@ -334,7 +336,8 @@ pub fn adopt_fetches(
         return vec![];
     }
     let roots = search_roots(models);
-    let idx = index(&roots);
+    let wanted: Vec<String> = missing.iter().flat_map(names_for).collect();
+    let idx = index(&roots, &wanted);
     let mut checked = Checked::open(home);
     let mut out = vec![];
     for x in missing {
@@ -395,6 +398,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
     use super::*;
+
+    #[test]
+    fn an_extra_file_that_is_not_gguf_is_found_too() {
+        // Tess v1 on Titan, 7 Dec 2026: the vocabulary list (a .txt) of an `[[extra]]` was looked for only as GGUF and
+        // then downloaded although it was in FLE_MODEL_DIRS
+        let tmp = std::env::temp_dir().join(format!("fle-locate-extra-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let (home, models) = (tmp.join("home"), tmp.join("models"));
+        std::fs::create_dir_all(models.join("from-before")).unwrap();
+        let words = b"the\nof\nand\n".to_vec();
+        let sha = hex::encode(Sha256::digest(&words));
+        std::fs::write(models.join("from-before/vocab.txt"), &words).unwrap();
+        std::fs::write(models.join("from-before/notes.txt"), b"not asked for").unwrap();
+        let text = format!(
+            "id = \"t\"\ntitle = \"t\"\n[model]\nrepo = \"a/b\"\nfiles = [\"m.gguf\"]\n\
+             [[extra]]\nkey = \"vocab\"\nfile = \"vocab.txt\"\nsha256 = \"{sha}\"\nsize = {}\n\
+             [run]\nenv = {{ FLE_MTP_VOCAB = \"{{extra:vocab}}\" }}\n",
+            words.len()
+        );
+        let r = Recipe::parse(&text, "t").unwrap();
+        let got = adopt(&r, &home, &models, &mut |_| {});
+        assert_eq!(got.len(), 1, "only the vocabulary, the model is nowhere");
+        assert_eq!(std::fs::read(models.join("a__b/vocab.txt")).unwrap(), words);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
     #[test]
     fn copies_elsewhere_are_linked_when_name_and_checksum_match() {
