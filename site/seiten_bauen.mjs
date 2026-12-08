@@ -100,7 +100,8 @@ const PAGES = [
     more: [
       "Kate no longer refuses requests the original model refused for safety reasons. You are responsible for what you do with it.",
       "Kate v2 against v1 on the same build: ARC-Challenge 94.5 % (94.2), GSM8K 96.8 % (97.6), LiveCodeBench 49 (44); no difference is significant. v1 against Katy: ARC-Challenge 94.2 % (94.3), GSM8K 97.6 % (97.2).",
-      "The 32 GB number was measured with the recipe of FLE Link 0.1.21 on engine v1.4.1 (release package; from 30 GiB of GPU memory the recipe keeps the KV cache in f16 with 64k context; agent tasks, temperature 1.0, 23 tasks with 4 seeds each, 2 Dec 2026), paired against the 0.1.20 recipe at 160.8 in the same run; earlier releases measured 164.8 (2 seeds), 163.6 and, with engine v1.3.1, 135.7. The 16 and 12 GB numbers are an earlier measurement (FLE v1.3.0 source) with the memory limit simulated on a 32 GB card, in a Ryzen 9 9950X3D with 128 GB RAM: below 20 GB the speed depends on the CPU and the RAM, and a slower machine will be slower.",
+      "The 32 GB number was measured with the recipe of FLE Link 0.1.21 on engine v1.4.1 (release package; from 30 GiB of GPU memory the recipe keeps the KV cache in f16 with 64k context; agent tasks, temperature 1.0, 23 tasks, 4 runs each, 2 Dec 2026), paired against the 0.1.20 recipe at 160.8 in the same run; earlier releases measured 164.8 (2 runs), 163.6 and, with engine v1.3.1, 135.7. The 16 and 12 GB numbers are an earlier measurement (FLE v1.3.0 source) with the memory limit simulated on a 32 GB card, in a Ryzen 9 9950X3D with 128 GB RAM: below 20 GB the speed depends on the CPU and the RAM, and a slower machine will be slower.",
+      "Kate reads images: the recipe downloads her vision encoder (931 MB) and starts her with it. On 900 public image questions (MMMU and ChartQA, temperature 0, 5 Dec 2026) she answered 85.8 % correctly at reasoning effort low and 87.0 % at medium. Below 20 GB of GPU memory the encoder runs on the CPU: on a 16 GB card it would cost 27 % of the speed on the GPU, on the CPU an image takes about 0.6 s longer (6 Dec 2026).",
       "Licence of the model: Swift Open License v1.0, the DSpine head Apache-2.0, see the model page.",
     ],
     links: [
@@ -196,7 +197,7 @@ function modelPage(p) {
     h += `<tr><th scope="row">Apple Silicon Mac</th>${RAMS.map((r) => `<td>${mark(verdict(m.id, "apple", 0, r))}</td>`).join("")}</tr>\n`;
     h += `<tr><th scope="row">No GPU</th>${RAMS.map((r) => `<td>${mark(verdict(m.id, "none", 0, r))}</td>`).join("")}</tr>\n`;
     h += `</tbody></table></div>\n`;
-    if (m.fle) h += `<p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size ${gib(m.size + (m.draft || 0))} GiB including the draft model.</p>\n`;
+    if (m.fle) h += `<p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size ${gib(m.size + (m.draft || 0) + (m.mmproj || 0))} GiB including the draft model${m.mmproj ? " and the vision encoder" : ""}.</p>\n`;
   }
   h += RULE + `\n${p.extra ? p.extra + "\n" : ""}<h2>Good to know</h2>\n<ul>${p.more.map((x) => `<li>${x}</li>`).join("")}</ul>\n`;
   h += `<h2>Sources</h2>\n<ul>${p.links.map(([u, t]) => `<li><a href="${u}">${esc(t)}</a></li>`).join("")}</ul>\n`;

@@ -42,6 +42,12 @@ file = "drafter.gguf"
 sha256 = "…"                           # optional
 size = 5216519072                      # optional, shown before the download
 
+[mmproj]                               # optional: the vision encoder for image input, downloaded with the model
+repo = "owner/model-GGUF"              # same fields as [draft]; empty repo: the model's repo
+file = "mmproj-BF16.gguf"
+sha256 = "…"
+size = 931146400
+
 [engine]
 prefer = ["fle"]       # engine ids in order; empty: the best for this machine
 strict = true          # only these may run it (the model needs FLE's expert offloading)
@@ -52,7 +58,8 @@ max_version = "v1.2.9" # optional emergency brake: newer releases are neither in
 [run]
 context = 65536                            # tokens; default: sized from free memory
 args = ["--cache-reuse", "256"]            # appended after the automatic arguments; the last value of a flag wins
-                                           # {draft}: path of the draft model; {physical_cores}: cores without SMT;
+                                           # {draft}: path of the draft model; {mmproj}: path of the vision
+                                           # encoder (["-mm", "{mmproj}"]); {physical_cores}: cores without SMT;
                                            # {physical_cores_up_to_8}: the same, at most 8
                                            # in args and env also {profile}: <models>/profiles/<id>.prof (a file the
                                            # engine keeps between starts), {hot_mlock_gb}: memory minus 60 GiB, at most 75

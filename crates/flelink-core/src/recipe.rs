@@ -22,6 +22,10 @@ pub struct Recipe {
     /// `{draft}` in `run.args` (`args = ["-md", "{draft}", ...]`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub draft: Option<DraftSpec>,
+    /// The model's vision encoder (mmproj) for image input; downloaded with the model, its path is `{mmproj}` in
+    /// `run.args` (`args = ["-mm", "{mmproj}", ...]`). Same fields as `[draft]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mmproj: Option<DraftSpec>,
     #[serde(default, skip_serializing_if = "EngineSpec::is_default")]
     pub engine: EngineSpec,
     #[serde(default, skip_serializing_if = "RunSpec::is_default")]
@@ -446,14 +450,15 @@ impl Recipe {
                 );
             }
         }
-        if let Some(d) = &self.draft {
+        for (name, side) in [("draft", &self.draft), ("mmproj", &self.mmproj)] {
+            let Some(d) = side else { continue };
             if !d.repo.is_empty()
                 && !d
                     .repo
                     .split_once('/')
                     .is_some_and(|(a, b)| slug(a) && slug(b))
             {
-                bail!("recipe {}: draft.repo must look like owner/name", self.id);
+                bail!("recipe {}: {name}.repo must look like owner/name", self.id);
             }
             if !gguf_path(&d.file) {
                 bail!(
@@ -463,11 +468,29 @@ impl Recipe {
                 );
             }
         }
-        if self.draft.is_none() && self.run.args.iter().any(|a| a.contains("{draft}")) {
-            bail!(
-                "recipe {}: run.args uses {{draft}}, but the recipe has no [draft]",
-                self.id
-            );
+        for (name, side) in [
+            ("draft", self.draft.is_some()),
+            ("mmproj", self.mmproj.is_some()),
+        ] {
+            let mark = format!("{{{name}}}");
+            if !side && self.run.args.iter().any(|a| a.contains(&mark)) {
+                bail!(
+                    "recipe {}: run.args uses {mark}, but the recipe has no [{name}]",
+                    self.id
+                );
+            }
+            if !side
+                && self
+                    .run
+                    .variant
+                    .iter()
+                    .any(|v| v.args.iter().any(|a| a.contains(&mark)))
+            {
+                bail!(
+                    "recipe {}: a run.variant uses {mark}, but the recipe has no [{name}]",
+                    self.id
+                );
+            }
         }
         // a variant's environment is checked like the recipe's own: it ends up in the same engine process
         let variant_env = self.run.variant.iter().flat_map(|v| v.env.keys());
@@ -480,12 +503,6 @@ impl Recipe {
             }
         }
         for v in &self.run.variant {
-            if self.draft.is_none() && v.args.iter().any(|a| a.contains("{draft}")) {
-                bail!(
-                    "recipe {}: a run.variant uses {{draft}}, but the recipe has no [draft]",
-                    self.id
-                );
-            }
             if let Some(c) = v.context.filter(|c| !(512..=1_048_576).contains(c)) {
                 bail!(
                     "recipe {}: run.variant context {c} is outside 512 to 1048576",
@@ -550,7 +567,32 @@ impl Recipe {
         }
     }
 
-    /// Every file to download, the model's parts first, then the draft model.
+    /// A side file (draft model or vision encoder) as a download: from its repo (empty: the model's), stored under
+    /// `<owner>__<name>/<file>`.
+    fn side_fetch(&self, d: &DraftSpec) -> Fetch {
+        let repo = if d.repo.is_empty() {
+            self.model.repo.clone()
+        } else {
+            d.repo.clone()
+        };
+        Fetch {
+            local: PathBuf::from(repo.replace('/', "__")).join(&d.file),
+            repo,
+            revision: d.revision.clone(),
+            file: d.file.clone(),
+            sha256: (!d.sha256.is_empty()).then(|| d.sha256.clone()),
+            size: d.size,
+        }
+    }
+
+    /// Bytes of the model, the draft model and the vision encoder together, as the recipe gives them.
+    fn total_size(&self) -> u64 {
+        self.model.size
+            + self.draft.as_ref().map_or(0, |d| d.size)
+            + self.mmproj.as_ref().map_or(0, |d| d.size)
+    }
+
+    /// Every file to download, the model's parts first, then the draft model, then the vision encoder.
     pub fn fetches(&self) -> Vec<Fetch> {
         let mut out: Vec<Fetch> = self
             .model
@@ -575,21 +617,8 @@ impl Recipe {
                 size: 0,
             });
         }
-        if let Some(d) = &self.draft {
-            let repo = if d.repo.is_empty() {
-                self.model.repo.clone()
-            } else {
-                d.repo.clone()
-            };
-            out.push(Fetch {
-                local: PathBuf::from(repo.replace('/', "__")).join(&d.file),
-                repo,
-                revision: d.revision.clone(),
-                file: d.file.clone(),
-                sha256: (!d.sha256.is_empty()).then(|| d.sha256.clone()),
-                size: d.size,
-            });
-        }
+        out.extend(self.draft.iter().map(|d| self.side_fetch(d)));
+        out.extend(self.mmproj.iter().map(|d| self.side_fetch(d)));
         out
     }
 
@@ -597,7 +626,14 @@ impl Recipe {
     pub fn draft_path(&self, models: &Path) -> Option<PathBuf> {
         self.draft
             .as_ref()
-            .map(|_| models.join(&self.fetches().last().unwrap().local))
+            .map(|d| models.join(self.side_fetch(d).local))
+    }
+
+    /// The vision encoder's path under `models`, when the recipe has one.
+    pub fn mmproj_path(&self, models: &Path) -> Option<PathBuf> {
+        self.mmproj
+            .as_ref()
+            .map(|d| models.join(self.side_fetch(d).local))
     }
 
     /// A file the engine keeps between starts for this recipe (an expert usage profile): `<models>/profiles/<id>.prof`.
@@ -605,9 +641,9 @@ impl Recipe {
         models.join("profiles").join(format!("{}.prof", self.id))
     }
 
-    /// Fill the placeholders of `run.args` and `run.env`: `{draft}` (the draft model's path), `{physical_cores}`,
-    /// `{physical_cores_up_to_8}`, `{profile}` (profile_path; its folder is created) and `{hot_mlock_gb}` (memory minus 60 GiB, at most 75, at least 0:
-    /// how much of the hot experts may be locked in RAM).
+    /// Fill the placeholders of `run.args` and `run.env`: `{draft}` (the draft model's path), `{mmproj}` (the vision
+    /// encoder's path), `{physical_cores}`, `{physical_cores_up_to_8}`, `{profile}` (profile_path; its folder is created)
+    /// and `{hot_mlock_gb}` (memory minus 60 GiB, at most 75, at least 0: how much of the hot experts may be locked in RAM).
     pub fn fill(&self, text: &str, models: &Path) -> String {
         let mut t = text.to_string();
         if t.contains("{draft}") {
@@ -616,6 +652,13 @@ impl Recipe {
                 .map(|p| p.to_string_lossy().to_string())
                 .unwrap_or_default();
             t = t.replace("{draft}", &draft);
+        }
+        if t.contains("{mmproj}") {
+            let mmproj = self
+                .mmproj_path(models)
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_default();
+            t = t.replace("{mmproj}", &mmproj);
         }
         if t.contains("{physical_cores}") {
             t = t.replace(
@@ -771,7 +814,7 @@ impl Recipe {
             }
         });
         if ram.is_none() && vram.is_none() {
-            let size = self.model.size + self.draft.as_ref().map_or(0, |d| d.size);
+            let size = self.total_size();
             if size == 0 {
                 return Fit::Fits;
             }
@@ -821,7 +864,7 @@ impl Recipe {
                 gib(sys.gpu_usable_bytes)
             ));
         }
-        let size = self.model.size + self.draft.as_ref().map_or(0, |d| d.size);
+        let size = self.total_size();
         Some(crate::catalog::size_reason(size, self.needs_fle(), sys))
     }
 
@@ -894,6 +937,7 @@ fn builtin_catalog() -> Vec<Recipe> {
                     save_as: BTreeMap::new(),
                 },
                 draft: None,
+                mmproj: None,
                 engine: EngineSpec {
                     prefer: if m.fle_only {
                         vec!["fle".into()]
@@ -1642,6 +1686,73 @@ temperature = 0.2
         assert!(format!("{e:#}").contains("not in model.files"), "{e:#}");
         let ok = Recipe::parse(&format!("{base}[draft]\nfile = \"d/x.gguf\"\n"), "t").unwrap();
         assert_eq!(ok.fetches()[1].local, PathBuf::from("a__b/d/x.gguf"));
+    }
+
+    #[test]
+    fn a_vision_encoder_is_fetched_after_the_draft_and_named_in_the_arguments() {
+        let base =
+            "id = \"x\"\ntitle = \"x\"\n[model]\nrepo = \"a/b\"\nfiles = [\"m.gguf\"]\nsize = 100\n";
+        let e = Recipe::parse(
+            &format!("{base}[run]\nargs = [\"-mm\", \"{{mmproj}}\"]\n"),
+            "t",
+        )
+        .unwrap_err();
+        assert!(format!("{e:#}").contains("no [mmproj]"), "{e:#}");
+        let e = Recipe::parse(&format!("{base}[mmproj]\nfile = \"v.txt\"\n"), "t").unwrap_err();
+        assert!(format!("{e:#}").contains("not a .gguf path"), "{e:#}");
+        let r = Recipe::parse(
+            &format!(
+                "{base}[draft]\nfile = \"d.gguf\"\nsize = 10\n[mmproj]\nrepo = \"c/v\"\nfile = \"mmproj.gguf\"\nsize = 5\n\
+                 [run]\nargs = [\"-md\", \"{{draft}}\", \"-mm\", \"{{mmproj}}\"]\n"
+            ),
+            "t",
+        )
+        .unwrap();
+        let f = r.fetches();
+        assert_eq!(f.len(), 3);
+        assert_eq!(f[2].local, PathBuf::from("c__v/mmproj.gguf"));
+        assert_eq!(f[2].size, 5);
+        assert_eq!(r.total_size(), 115);
+        let models = Path::new("/m");
+        let args = r.run_args(models);
+        // the draft keeps its own path although it is no longer the last download
+        assert_eq!(Path::new(&args[1]), models.join("a__b/d.gguf"));
+        assert_eq!(Path::new(&args[3]), models.join("c__v/mmproj.gguf"));
+        assert_eq!(Recipe::parse(&r.to_toml(), "t").unwrap(), r);
+    }
+
+    #[test]
+    fn kate_brings_her_vision_encoder() {
+        let r = builtin()
+            .into_iter()
+            .find(|r| r.id == "kate-27b-dspine")
+            .unwrap();
+        let m = r.mmproj.as_ref().unwrap();
+        assert_eq!(m.file, "mmproj-kate-BF16.gguf");
+        assert_eq!(m.sha256.len(), 64);
+        let models = Path::new("/m");
+        let args = r.run_args(models);
+        let mm = args.iter().position(|a| a == "-mm").unwrap();
+        assert_eq!(
+            Path::new(&args[mm + 1]),
+            models.join("sirfyyn__Kate-Qwen-27B-GGUF-SpedUp-Abliterated/mmproj-kate-BF16.gguf")
+        );
+        // the encoder stays on the CPU below 20 GB (on a 16 GB card it cost -26.9 % decode on the GPU) and goes on the
+        // card from a 20 GB card on, which reports just under 20 GiB; the last of the two flags wins in the engine
+        let last_offload = |gpu_mib: u64| {
+            r.for_gpu(gpu_mib << 20)
+                .run
+                .args
+                .iter()
+                .rev()
+                .find(|a| a.ends_with("mmproj-offload"))
+                .cloned()
+                .unwrap()
+        };
+        assert_eq!(last_offload(16_311), "--no-mmproj-offload");
+        assert_eq!(last_offload(20_475), "--mmproj-offload");
+        assert_eq!(last_offload(24_564), "--mmproj-offload");
+        assert_eq!(last_offload(32_607), "--mmproj-offload");
     }
 
     #[test]
