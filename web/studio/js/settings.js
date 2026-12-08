@@ -9,7 +9,7 @@ import { canPickFolder, pickFolder } from "./app-bridge.js";
 import { loopGuardOn, setLoopGuard } from "./loop-guard.js";
 
 // The names of the plugins that ship with FLE Link, for the list when one is off (its own title is not known then).
-const BUNDLED = { forge: "Forge", updater: "Updates", remote: "Remote access", recorder: "Recorder", switch: "Model switcher" };
+const BUNDLED = { updater: "Updates", remote: "Remote access", recorder: "Recorder", switch: "Model switcher" };
 
 export function mount(main) {
   const unsub = [];
@@ -308,7 +308,7 @@ export function mount(main) {
         p.summary ? h("div", { class: "small muted" }, p.summary) : null),
       p.error ? h("span", { class: "pill bad", title: p.error }, "did not load") : p.loaded ? h("span", { class: "pill good" }, "on") : null))
       : [h("span", { class: "small faint" }, "No plugins installed. A plugin is a folder in the data folder's plugins directory; see docs/PLUGINS.md.")];
-    return section("grid", "Plugins", "Forge, updates, remote access, the recorder and the model switcher come with FLE Link as plugins and are on; turn off what you do not use. Plugins you install yourself run inside FLE Link with its rights and start off: turn on only those you trust. The page reloads after you turn one of those on or off. Plugins belong to this machine; a paired client does not see them.",
+    return section("grid", "Plugins", "Updates, remote access, the recorder and the model switcher come with FLE Link as plugins and are on; turn off what you do not use. Plugins you install yourself run inside FLE Link with its rights and start off: turn on only those you trust. The page reloads after you turn one of those on or off. Plugins belong to this machine; a paired client does not see them.",
       ...rows);
   }
 

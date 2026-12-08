@@ -13,4 +13,4 @@ body:
     id: machine
     attributes:
       label: Machine and numbers
-      description: GPU, RAM, and `flelink bench` output if you have it.
+      description: GPU, RAM, and the speed the Engine page shows if you have it.

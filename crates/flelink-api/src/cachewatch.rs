@@ -18,6 +18,19 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Mutex, OnceLock};
 
+/// Python's `round(x, n)` for the values here (half to even on the decimal value).
+fn round_to(x: f64, n: i32) -> f64 {
+    let f = 10f64.powi(n);
+    let y = x * f;
+    let r = y.round();
+    let r = if (y - y.trunc()).abs() == 0.5 && r % 2.0 != 0.0 {
+        r - y.signum()
+    } else {
+        r
+    };
+    r / f
+}
+
 /// per series; older points drop out
 const MAX_POINTS: usize = 400;
 
@@ -49,10 +62,7 @@ fn rx() -> &'static Rx {
 fn rate(hits: i64, misses: i64) -> Value {
     let total = hits + misses;
     if total > 0 {
-        json!(crate::stats::round_to(
-            100.0 * hits as f64 / total as f64,
-            2
-        ))
+        json!(round_to(100.0 * hits as f64 / total as f64, 2))
     } else {
         Value::Null
     }
@@ -139,7 +149,7 @@ impl CacheWatch {
                 ),
                 None => json!(hr),
             };
-            let point = json!({"t": crate::stats::round_to(now, 2), "steps": steps, "hits": hits, "misses": misses,
+            let point = json!({"t": round_to(now, 2), "steps": steps, "hits": hits, "misses": misses,
                 "hit_rate": hr, "recent_rate": recent});
             push(&mut s.overall, point);
             s.steps = s.steps.max(steps);
@@ -166,7 +176,7 @@ impl CacheWatch {
             };
             push(
                 series,
-                json!({"t": crate::stats::round_to(now, 2), "steps": steps, "hits": hits, "misses": misses,
+                json!({"t": round_to(now, 2), "steps": steps, "hits": hits, "misses": misses,
                     "filled": filled, "slots": slots, "hit_rate": rate(hits, misses), "recent_rate": recent}),
             );
             s.steps = s.steps.max(steps);
@@ -242,7 +252,7 @@ impl CacheWatch {
                     .filter(|v| *v != 0)
                     .or(Some(s.slots_per_layer).filter(|v| *v != 0));
                 let fill = match (p["filled"].as_i64(), slots) {
-                    (Some(f), Some(sl)) => json!(crate::stats::round_to(f as f64 / sl as f64, 4)),
+                    (Some(f), Some(sl)) => json!(round_to(f as f64 / sl as f64, 4)),
                     _ => Value::Null,
                 };
                 json!({"layer": n, "hits": p["hits"], "misses": p["misses"], "hit_rate": p["hit_rate"],
@@ -290,7 +300,7 @@ impl CacheWatch {
                 let total: i64 = rows.iter().map(|r| r.1).sum();
                 let filled: i64 = rows.iter().map(|r| r.0).sum();
                 json!({"steps": steps, "t": rows.iter().map(|r| r.2).fold(f64::MIN, f64::max),
-                    "fill": crate::stats::round_to(filled as f64 / total as f64, 4), "layers": rows.len()})
+                    "fill": round_to(filled as f64 / total as f64, 4), "layers": rows.len()})
             })
             .collect();
         let skip = out.len().saturating_sub(MAX_POINTS);

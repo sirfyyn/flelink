@@ -157,8 +157,7 @@
         el("div", { class: "fit-scroll" }, el("table", { class: "fit-table hf-table" },
           el("thead", null, el("tr", null, el("th", { scope: "col" }, "On Hugging Face"), el("th", { scope: "col" }, "The file for this machine"), el("th", { scope: "col" }, "Every file"))), body)),
         el("p", { class: "hf-how" }, "To get one: run ", el("code", null, "flelink"), " and choose “Search Hugging Face”, or open ", el("code", null, "flelink studio"),
-          ", Models, “Any GGUF from Hugging Face”, and paste the name. Nobody has measured a speed for these on this page; ",
-          el("code", null, "flelink bench --task pagoda --share"), " posts yours."));
+          ", Models, “Any GGUF from Hugging Face”, and paste the name. Nobody has measured a speed for these on this page."));
     };
 
     const hfLoad = async (run, id, revision, hint) => {

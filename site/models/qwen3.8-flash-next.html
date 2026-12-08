@@ -45,7 +45,7 @@
 <tr><th scope="row">No GPU</th><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td></tr>
 </tbody></table></div>
 <p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size 83 GiB including the draft model.</p>
-<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on. A size nobody measured yet? <code>flelink bench --task pagoda --share</code> posts yours to the <a href="https://github.com/sirfyyn/flelink/discussions/categories/benchmarks">benchmarks board</a>.</p>
+<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on.</p>
 <h2>Good to know</h2>
 <ul><li>On the same file and the same 32 GB card the FLE engine decoded at 91 tokens/s, Strata at 74 and llama.cpp at 36 (median over six tasks, 6 Oct 2026).</li><li>The 91 tokens/s were measured with the engine's MTP draft head started by hand; <code>flelink run</code> starts the model without the head so far.</li></ul>
 <h2>Sources</h2>
