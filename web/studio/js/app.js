@@ -240,7 +240,7 @@ export function topbar(title, ...right) {
 
 // ----------------------------------------------------------------------------------------------- sidebar
 
-// The sidebar: chat, models, engine, the expert cache (how the server is doing), the agent page when its plugin is on, settings.
+// The sidebar: chat, models, engine, the expert cache (how the server is doing), settings. Everything frozen (the agent page, tools, remote access) is under Settings > Advanced.
 const NAV = [["/", "chat", "Chat"], ["/models", "models", "Models"], ["/engine", "engine", "Engine"], ["/cache", "grid", "Expert cache"]];
 const SETTINGS = ["/settings", "settings", "Settings"];
 
@@ -251,8 +251,9 @@ function renderNav() {
   const activeDl = store.downloads.filter((d) => ACTIVE_DL.has(d.state)).length;
   // The live poll calls this every few seconds on /models and /engine; rebuilding the links there
   // replaced the link under a pressed mouse button and the click got lost.
-  const pages = store.plugins.filter((p) => p.loaded && p.page && p.page.nav !== false).map((p) => [p.page.path || `/p/${p.id}`, p.page.icon, p.page.title]);
-  const main = [...NAV, ...pages.filter(([href]) => href === "/agent")];
+  // a plugin page appears here only when it asks for it (nav: true); the built-in ones are reached from Settings
+  const pages = store.plugins.filter((p) => p.loaded && p.page && p.page.nav === true).map((p) => [p.page.path || `/p/${p.id}`, p.page.icon, p.page.title]);
+  const main = [...NAV, ...pages];
   const isActive = (href) => (href === "/" ? path === "/" || path.startsWith("/c/") : path.startsWith(href));
   const key = `${path} ${activeDl} ${main.map((p) => p[0]).join(",")}`;
   if (key === navKey && nav.childElementCount) return;

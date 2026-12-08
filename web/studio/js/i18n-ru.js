@@ -827,6 +827,11 @@ export const T = {
   "Only while nothing is being answered: no model is loaded, or it has been quiet for 15 minutes and “Load this model when FLE Link starts” (Engine page) brings it back. Otherwise FLE Link waits.": "Только пока ничего не отвечается: модель не загружена либо уже 15 минут тихо и «Загружать эту модель при запуске FLE Link» (страница «Движок») вернёт её. Иначе FLE Link ждёт.",
   "Normal with a draft model that needs the main model (DFlash, DSpark): it cannot be measured on its own, so the engine fits the main model without it.": "Нормально для модели-черновика, которой нужна основная модель (DFlash, DSpark): отдельно её не измерить, поэтому движок размещает основную модель без неё.",
   "They wait for a model: the agent keeps them until one is loaded on the Engine page.": "Они ждут модель: агент хранит их, пока на странице «Движок» не будет загружена модель.",
+  // Settings > Advanced
+  "These features are frozen: they get no new work and may be removed in a later release.": "Эти функции заморожены: новой работы над ними нет, в одном из следующих выпусков они могут быть удалены.",
+  "FLE Durable next to your model: an always-on local agent that works from events.": "FLE Durable рядом с вашей моделью: всегда включённый локальный агент, который работает по событиям.",
+  "Open the agent page": "Открыть страницу агента",
+  "The agent plugin is off. Turn it on under Plugins to use it.": "Плагин агента выключен. Включите его в разделе «Плагины», чтобы пользоваться им.",
 };
 
 export const P = [

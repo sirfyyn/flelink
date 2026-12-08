@@ -9,6 +9,10 @@ import { canPickFolder, pickFolder } from "./app-bridge.js";
 import { loopGuardOn, setLoopGuard } from "./loop-guard.js";
 
 // The names of the plugins that ship with FLE Link, for the list when one is off (its own title is not known then).
+// What the Advanced section collects from plugins: the sections of these plugins are frozen.
+const FROZEN_PLUGINS = new Set(["agent", "remote"]);
+let advancedOpen = false;
+
 const BUNDLED = { updater: "Updates", remote: "Remote access", recorder: "Recorder", switch: "Model switcher" };
 
 export function mount(main) {
@@ -34,13 +38,19 @@ export function mount(main) {
     if (!force && page.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
     const ui = { section, field, toggle, save, render: () => render(true) };
     const parts = [
-      [10, look(s)], [20, models(s)], [30, chat(s)], [40, toolsSection(s, ui)], [44, mcpHub()], [45, accounts()], [46, github()],
+      [10, look(s)], [20, models(s)], [30, chat(s)],
       [60, hub(s)], [70, network(s)],
       [100, plugins()], [110, about()],
     ];
+    // frozen features: tools, hub, accounts, the agent, remote access; their sections sit together under "Advanced"
+    const frozen = [agentRow(), toolsSection(s, ui), mcpHub(), accounts(), github()];
     for (const extra of settingsSections) { // sections that plugins add (kit.settingsSection)
-      try { parts.push([extra.order, extra.build(s, ui)]); } catch (e) { console.error(`plugin ${extra.id}:`, e); }
+      try {
+        const built = extra.build(s, ui);
+        if (FROZEN_PLUGINS.has(extra.id)) frozen.push(built); else parts.push([extra.order, built]);
+      } catch (e) { console.error(`plugin ${extra.id}:`, e); }
     }
+    parts.push([105, advanced(frozen.filter(Boolean))]);
     clear(page,
       h("div", { class: "page-head" }, h("div", null, h("h2", null, "Settings"),
         h("p", null, `Stored in ${store.state.data_dir}. Start settings for the engine live on the Engine page.`))),
@@ -48,6 +58,27 @@ export function mount(main) {
   }
 
   // ------------------------------------------------------------------------------------------- sections
+
+  // "Advanced": what is frozen (no new work, may be removed in a later release). Closed until opened; it stays open across redraws.
+  function advanced(children) {
+    const d = h("details", { class: "advanced", id: "advanced", open: advancedOpen || location.hash === "#advanced" },
+      h("summary", null, icon("settings"), h("span", null, "Advanced")),
+      h("div", { class: "callout" }, icon("info", "sm"), h("div", { class: "small" },
+        "These features are frozen: they get no new work and may be removed in a later release.")),
+      ...children);
+    d.addEventListener("toggle", () => { advancedOpen = d.open; });
+    return d;
+  }
+
+  // The way to the agent page, which has no place in the sidebar any more.
+  function agentRow() {
+    const p = store.plugins.find((x) => x.id === "agent");
+    const path = p?.page?.path || "/agent";
+    return section("spark", "Agent", "FLE Durable next to your model: an always-on local agent that works from events.",
+      p?.loaded
+        ? h("div", null, h("a", { class: "btn", href: path, "data-link": true }, "Open the agent page"))
+        : h("span", { class: "small faint" }, "The agent plugin is off. Turn it on under Plugins to use it."));
+  }
 
   // The MCP hub: one address whose few meta tools stand for all its plugins, so many tools do not slow the model down.
   // The token is never shown again; leaving the field empty keeps the saved one.

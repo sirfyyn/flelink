@@ -827,6 +827,11 @@ export const T = {
   "Only while nothing is being answered: no model is loaded, or it has been quiet for 15 minutes and “Load this model when FLE Link starts” (Engine page) brings it back. Otherwise FLE Link waits.": "何も回答していないときだけ: モデルが読み込まれていないか、15 分間静かで「FLE Link の起動時にこのモデルを読み込む」（エンジンページ）によりモデルが戻る場合。それ以外は FLE Link が待ちます。",
   "Normal with a draft model that needs the main model (DFlash, DSpark): it cannot be measured on its own, so the engine fits the main model without it.": "メインモデルを必要とする下書きモデル（DFlash、DSpark）では正常です。単独では測定できないため、エンジンはそれを除いてメインモデルを収めます。",
   "They wait for a model: the agent keeps them until one is loaded on the Engine page.": "モデルを待っています。エンジンページでモデルが読み込まれるまで、エージェントが保持します。",
+  // Settings > Advanced
+  "These features are frozen: they get no new work and may be removed in a later release.": "これらの機能は凍結されています。新しい開発は行われず、将来のリリースで削除される可能性があります。",
+  "FLE Durable next to your model: an always-on local agent that works from events.": "モデルの隣で動く FLE Durable：常時稼働し、イベントに応じて動くローカルエージェントです。",
+  "Open the agent page": "エージェントのページを開く",
+  "The agent plugin is off. Turn it on under Plugins to use it.": "エージェントのプラグインはオフです。使うには「プラグイン」でオンにしてください。",
 };
 
 export const P = [
