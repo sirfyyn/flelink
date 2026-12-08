@@ -9,7 +9,6 @@ use flelink_core::{config, sidecars as sc, FleError};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
