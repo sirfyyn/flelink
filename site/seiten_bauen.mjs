@@ -112,6 +112,37 @@ const PAGES = [
       ["https://github.com/sirfyyn/FastLocalExperts", "The FLE engine"],
     ],
   },
+  // Tess (Qwen4-35B-A3B), Entwurf 07.12.2026 für den Release Fr 11.12. (Max „Ja, vorbereiten“, SEO-Auswertung: „qwen 4 16gb“
+  // wird gesucht). Zahlen [M] aus der Quant-Karte von „Model und Speedup“ (Stand 07.12. 09:50); vor dem Release auf den dann
+  // neuesten Stand bringen. {…}-Platzhalter: Rezept-Id, RAM (requires je Variante, Do abends), Video – pruefen.py bleibt rot, solange
+  // einer steht, und ohne das Rezept in fit.js baut das Skript die Seite gar nicht.
+  {
+    slug: "qwen4-35b", ids: ["tess-35b-a3b", "tess-35b-a3b-24gb"],
+    name: "Qwen 4 35B (Tess)",
+    title: "Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU",
+    desc: "Qwen 4 35B-A3B as Tess with FLE Link: 241.9 tokens/s on a 32 GB card, 244.0 on 24 GB, 76.1 on a 16 GB card. One command, every number measured.",
+    lead: "Qwen 4 35B-A3B is a mixture-of-experts model with 35 billion parameters, of which about 3 billion work on each token. Tess is our quant of it: the experts at four to five bits, the hyper-connections at sixteen, the refusal direction removed, plus our own draft head (MTP v2) that proposes three tokens at a time. On a 32 GB card that head makes Tess 26 % faster than Qwen's own head does (239.5 against 189.5 tokens/s). With the same head, Tess and unsloth's UD-Q4_K_XL of the same size are equally fast, so the speed comes from the head, not from the quant.",
+    // Dateien [M, Model und Speedup 07.12.]: Quant 32 GB 24.640.475.296 B, 24/16 GB 21.024.985.248 B; dazu n-Gramm/PLE-Tabelle
+    // 40.960.920.384 B (von der NVMe, nicht im VRAM), MTP-v2-Kopf 2.006.806.272 B, Bildteil 902.822.112 B → 65 bis 69 GB [R].
+    // Rezept-Id Arbeitsname tess-35b-a3b (noch kein Rezept), Engine FLE v1.5.0 (Tag Fr 11.12.); endgültige Zahlen Do abends.
+    needs: "One NVIDIA card from 16 GB, 32 GB of RAM and 65 to 69 GB on a fast NVMe: Qwen 4 brings a 41 GB n-gram table that is read from the disk, not held on the card. FLE Link installs the FLE engine v1.5.0 for this recipe. On 16 GB the experts that do not fit on the card stay in RAM.",
+    more: [
+      "Tess no longer refuses requests the original model refused for safety reasons. You are responsible for what you do with it.",
+      "How close to the original (mean KL divergence over four kinds of text against the original BF16, lower is closer): at the same 4-bit n-gram table, Tess is on par with unsloth's UD-Q4_K_XL (0.0433 against 0.0439). Tess ships with that table in full precision (38 GiB, in system memory or on disk, not in VRAM), which brings it to 0.0370, 16 % closer. The download also has the refusal direction removed, which on purpose moves it to 0.0480 against the original.",
+      "Benchmarks against unsloth's UD-Q4_K_XL on the same engine: GSM8K 242 against 247 of 250, LiveCodeBench 37 against 39 (50 against 51 with thinking), ARC-Challenge 94.0 against 94.3 %. None of these differences is significant (paired McNemar test, p 0.125 for GSM8K and higher for the rest; ARC compared by totals, three to four tasks apart).",
+      "The 16 and 24 GB recipe uses a smaller quant (19.6 GiB). At the same 4-bit n-gram table it is on par with unsloth's UD-IQ4_XS of the same size (0.0628 against 0.0643); with the full-precision table it ships with, 0.0576, 10 % closer. The benchmarks are not significantly different.",
+      "Speeds on agent tasks (24 tasks, 8 to 33k tokens of prompt, temperature 1.0), each paired A → B → B → A against Qwen's own draft head on the same card: 32 GB 239.5 against 189.5 tok/s (+26 %), 24 GB 244.0 against 194.5 (+25 %), 16 GB 76.1 against 66.0 (+15 %). On 16 GB the speed depends on the CPU and the RAM: a Ryzen 9 9950X3D with 128 GB RAM, a slower machine will be slower.",
+      "Vision works with both recipes: 87.6 % (32 GB) and 87.0 % (24 and 16 GB, vision projector on the CPU) on 900 MMMU and ChartQA questions.",
+      "Licence: Apache-2.0, like Qwen 4; the MTP v2 head is ours and started from beanscrack's CodeMTP (Apache-2.0). The training data and their credits are listed in the NOTICE file of the model.",
+    ],
+    links: [
+      ["https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF", "Tess on Hugging Face"],
+      ["https://youtu.be/ebNRToIBq8o", "How Tess was made and measured, as a video"],
+      ["https://youtu.be/koLnr6Ov_io", "Qwen 4 tested on day one: 16 GB GPU, public benchmarks, and 12 scenes it built"],
+      ["https://sirfyyn.de/en/blog/qwen4-35b/", "Qwen 4 on day one, the article"],
+      ["https://github.com/sirfyyn/FastLocalExperts", "The FLE engine"],
+    ],
+  },
   {
     slug: "llama-3.2-1b", ids: ["llama-3.2-1b"],
     name: "Llama 3.2 1B",
@@ -197,7 +228,7 @@ function modelPage(p) {
     h += `<tr><th scope="row">Apple Silicon Mac</th>${RAMS.map((r) => `<td>${mark(verdict(m.id, "apple", 0, r))}</td>`).join("")}</tr>\n`;
     h += `<tr><th scope="row">No GPU</th>${RAMS.map((r) => `<td>${mark(verdict(m.id, "none", 0, r))}</td>`).join("")}</tr>\n`;
     h += `</tbody></table></div>\n`;
-    if (m.fle) h += `<p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size ${gib(m.size + (m.draft || 0) + (m.mmproj || 0))} GiB including the draft model${m.mmproj ? " and the vision encoder" : ""}.</p>\n`;
+    if (m.fle) h += `<p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size ${gib(m.size + (m.draft || 0) + (m.mmproj || 0))} GiB including the draft model${m.mmproj ? " and the vision encoder" : ""}${m.extra ? `, plus ${gib(m.extra)} GiB that stay on the disk (the n-gram table) or go to the CPU (the vision projector)` : ""}.</p>\n`;
   }
   h += RULE + `\n${p.extra ? p.extra + "\n" : ""}<h2>Good to know</h2>\n<ul>${p.more.map((x) => `<li>${x}</li>`).join("")}</ul>\n`;
   h += `<h2>Sources</h2>\n<ul>${p.links.map(([u, t]) => `<li><a href="${u}">${esc(t)}</a></li>`).join("")}</ul>\n`;
@@ -312,7 +343,8 @@ function comparePage() {
 function allPages() {
   const out = PAGES.map(modelPage).concat(CARDS.map(gpuPage));
   out.push(comparePage());
-  out.push(indexPage("models", "Local AI models FLE Link runs in one command",
+  // Überschrift „Open Weights“ (Max 07.12., Nr. 1800), die Adresse bleibt /models/
+  out.push(indexPage("models", "Open Weights: local AI models FLE Link runs in one command",
     "The models in FLE Link's catalog, from a 1B model for any laptop to DeepSeek V4.1 Flash with 763 billion parameters on one 32 GB GPU: size, measured speed and the command for each.",
     "Models",
     `<p>FLE Link reads your machine, installs the engine that fits and downloads the model. These are the models of the built-in catalog and recipes; any other GGUF on Hugging Face can be searched, checked for fit and downloaded in the Studio (<code>flelink studio</code>), and the GGUF files you already have are found there too.</p>\n<ul class="doc-list">${PAGES.map((p) => `<li><a href="${p.slug}.html"><b>${esc(p.name)}</b></a> ${esc(p.ids.map((id) => model(id).what).join("; "))}</li>`).join("")}</ul>\n<p>Not sure what fits? <a href="../gpu/">Start from your card →</a></p>`));
