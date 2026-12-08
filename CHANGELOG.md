@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Smaller FLE Link: the Forge and the experiment tools are gone.** FLE Link is now the part everyone needs: pick a
+  model (recipes, the Hugging Face search, the models you already have), install, start and stop, chat, and the API.
+  Removed, not hidden: the **Forge** (hybrid quants, quantizing, expert pruning, KL checks, `/api/forge`), the **Lab**
+  (speed test, tuner "Best for my machine", A/B/A comparisons, quality probes, `/api/bench`,
+  `/api/tuning`, `/api/quality`), the start-plan chips above the command, the shareable result forms and
+  the `flelink bench` command (use the server's own timings, see CONTRIBUTING.md). The live panel (speed, accepted
+  drafts) and the expert-cache view stay: they show how the server is doing. Result folders an earlier version wrote (`bench/`, `tuning/`, `quality/`, `forge/` in the data folder, the Forge's output in `forge/` of the models folder)
+  are no longer read and can be deleted by hand. Why: less to carry, build and break, a smaller binary and a faster
+  start; the quants and measurements these tools made are done with our own tools now.
+
 - **Kate reads images.** A recipe can now bring the model's vision encoder (`[mmproj]`, same fields as `[draft]`, path
   `{mmproj}` in `run.args`, see [docs/RECIPES.md](docs/RECIPES.md)); it is downloaded and checked with the model.
   `kate-27b-dspine` uses it and starts with `-mm`: the encoder Kate's own production loads (931 MB, BF16). Measured on

@@ -20,7 +20,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod agent_routes;
-mod forge_routes;
 mod proxy;
 mod update_routes;
 use agent_routes::agent_stream;
@@ -51,10 +50,6 @@ pub struct Studio {
     pub engines: Engines,
     pub profiles: Mutex<Profiles>,
     pub engine: Engine,
-    pub bench: crate::bench::Bench,
-    pub tuner: crate::tuner::Tuner,
-    pub quality: crate::quality::Quality,
-    pub forge: crate::forge::Forge,
     pub updates: crate::updates::Updates,
     pub clients: crate::remote::Clients,
     pub hosts: crate::remote::Hosts,
@@ -276,10 +271,6 @@ pub fn new_studio_lan(opts: Options, lan: bool) -> Ctx {
         demo: crate::demo::Demo::new(false),
         checking: Mutex::new(std::collections::HashSet::new()),
         live: Live::new(engine.clone(), 1.0),
-        bench: crate::bench::Bench::new(engine.clone(), &home),
-        tuner: crate::tuner::Tuner::new(&home),
-        quality: crate::quality::Quality::new(&home),
-        forge: crate::forge::Forge::new(&home),
         updates: crate::updates::Updates::new(&home, &github_api),
         clients: crate::remote::Clients::new(&home),
         hosts: crate::remote::Hosts::new(&home),
@@ -1072,35 +1063,7 @@ impl Studio {
             }
             Ok(plan) => {
                 let public = plan.public();
-                let launch_cfg = self
-                    .config
-                    .lock()
-                    .unwrap()
-                    .get("launch")
-                    .cloned()
-                    .unwrap_or(json!({}));
-                let model = if model_ident.is_empty() {
-                    None
-                } else {
-                    self.library
-                        .lock()
-                        .unwrap()
-                        .get(&self.models_dir(), model_ident)
-                };
-                let spec = match launch_cfg.get("spec") {
-                    Some(v) if crate::settings::py_truthy(v) => crate::settings::py_str(v),
-                    _ => "auto".into(),
-                };
-                let chips = crate::planview::summary(
-                    &public,
-                    model.as_ref(),
-                    &spec,
-                    launch_cfg
-                        .get("mtp")
-                        .map(crate::settings::py_truthy)
-                        .unwrap_or(true),
-                );
-                json!({"ok": true, "plan": public, "fixes": fixes, "speculation": self.speculation_view(profile_ident, Some(&plan)), "summary": chips})
+                json!({"ok": true, "plan": public, "fixes": fixes, "speculation": self.speculation_view(profile_ident, Some(&plan))})
             }
         }
     }
@@ -1438,46 +1401,6 @@ impl Studio {
         Ok(plan)
     }
 
-    /// The model a tuning run or comparison measures: the one named, else the last one started.
-    fn tuning_model(&self, body: &Value) -> Result<String, ApiError> {
-        let ident = if py_truthy(&body["model"]) {
-            py_str(&body["model"])
-        } else {
-            self.config
-                .lock()
-                .unwrap()
-                .get("last_model")
-                .filter(|v| py_truthy(v))
-                .map(py_str)
-                .unwrap_or_default()
-        };
-        let m = self.library.lock().unwrap().get(&self.models_dir(), &ident);
-        m.map(|m| py_str(&m["id"]))
-            .ok_or_else(|| ApiError(400, "Choose a model first".into()))
-    }
-
-    fn clamp_int(v: &Value, default: i64, low: i64, high: i64) -> i64 {
-        let n = v
-            .as_i64()
-            .or_else(|| v.as_f64().map(|f| f as i64))
-            .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()));
-        n.map_or(default, |n| n.clamp(low, high))
-    }
-
-    /// A library model by id or path, or 400 "Choose a model first".
-    fn library_model(&self, ident: &Value) -> Result<Value, ApiError> {
-        let ident = if py_truthy(ident) {
-            py_str(ident)
-        } else {
-            String::new()
-        };
-        self.library
-            .lock()
-            .unwrap()
-            .get(&self.models_dir(), &ident)
-            .ok_or_else(|| ApiError(400, "Choose a model first".into()))
-    }
-
     /// The name this machine shows to the others (`remote.name` in the settings, else the machine's name).
     pub fn host_name(&self) -> String {
         let n = self
@@ -1513,214 +1436,6 @@ impl Studio {
             "listening": {"host": listen["host"].as_str().unwrap_or(""), "port": listen["port"].as_u64().unwrap_or(0), "tls": listen["tls"] == true},
             "fingerprint": fp, "fingerprint_pretty": crate::remote::pretty_fp(&fp), "addresses": addresses,
             "code": self.clients.code_state(), "clients": self.clients.list()})
-    }
-
-    /// `POST /api/quality/kld`: KL divergence of a candidate against a reference, with the engine's llama-perplexity.
-    pub fn quality_kld(&self, body: &Value) -> Result<Value, ApiError> {
-        let reference = self.library_model(&body["reference"])?;
-        let candidate = self.library_model(&body["candidate"])?;
-        let engine = self.engine_for("auto", &self.sysinfo())?;
-        self.quality
-            .start_kld(
-                &json!({"name": reference["name"], "path": reference["path"]}),
-                &json!({"name": candidate["name"], "path": candidate["path"]}),
-                engine["path"].as_str().unwrap_or(""),
-                &if py_truthy(&body["text"]) {
-                    py_str(&body["text"])
-                } else {
-                    String::new()
-                },
-                Self::clamp_int(&body["ctx"], crate::quality::KLD_CTX, 64, 8192),
-                Self::clamp_int(&body["chunks"], 0, 0, 1000),
-                Self::clamp_int(&body["threads"], 0, 0, 512),
-            )
-            .map_err(|(c, m)| ApiError(c, m))
-    }
-
-    /// `POST /api/quality/probe`: the knowledge questions to the running engine.
-    pub fn quality_probe(&self, body: &Value) -> Result<Value, ApiError> {
-        let (state, base, key) = self.engine.target();
-        if !matches!(state.as_str(), "ready" | "attached") || base.is_empty() {
-            return Err(ApiError(
-                400,
-                "Load a model first: the knowledge probe asks the running engine".into(),
-            ));
-        }
-        let name = self.engine.status()["model"]["name"]
-            .as_str()
-            .unwrap_or("")
-            .to_string();
-        let g = |k: &str| {
-            if py_truthy(&body[k]) {
-                py_str(&body[k])
-            } else {
-                String::new()
-            }
-        };
-        let source = if g("source").is_empty() {
-            crate::quality::BUILTIN.to_string()
-        } else {
-            g("source")
-        };
-        self.quality
-            .start_probe(
-                &base,
-                &key,
-                &name,
-                &source,
-                &g("lang"),
-                Self::clamp_int(&body["limit"], 0, 0, 1000) as usize,
-                &g("label"),
-            )
-            .map_err(|(c, m)| ApiError(c, m))
-    }
-
-    /// `GET /api/tuning`
-    pub fn tuning_state(self: &Arc<Self>, model: &str) -> Value {
-        use crate::tuner::*;
-        let best = if model.is_empty() {
-            Value::Null
-        } else {
-            Tuner::tuned_profile(self, model)
-        };
-        json!({"current": self.tuner.status(), "results": self.tuner.results(), "best": best,
-            "params": PARAM_LABELS.iter().map(|(k, l)| json!({"key": k, "label": l})).collect::<Vec<_>>(),
-            "defaults": {"params": DEFAULT_PARAMS, "runs": 3, "budget_min": 20}})
-    }
-
-    /// `POST /api/tuning/start`
-    pub fn tuning_start(self: &Arc<Self>, body: &Value) -> Result<Value, ApiError> {
-        use crate::tuner::*;
-        let model = self.tuning_model(body)?;
-        let params: Vec<String> = match body["params"].as_array().filter(|a| !a.is_empty()) {
-            Some(a) => a.iter().map(py_str).collect(),
-            None => DEFAULT_PARAMS.iter().map(|s| s.to_string()).collect(),
-        };
-        let state = self.engine.status()["state"].clone();
-        if state != "stopped" && state != "crashed" {
-            return Err(ApiError(409, "Stop the engine first: the tuner starts it itself, once for every setting it tries.".into()));
-        }
-        let profile = if py_truthy(&body["profile"]) {
-            py_str(&body["profile"])
-        } else {
-            "auto".into()
-        };
-        let screen = body.get("screen").is_none_or(py_truthy);
-        Tuner::start_tune(
-            self,
-            &model,
-            &profile,
-            Self::clamp_int(&body["budget_min"], 20, 1, 1440) * 60,
-            Self::clamp_int(&body["runs"], 3, MIN_RUNS, MAX_RUNS),
-            params,
-            screen,
-        )
-    }
-
-    /// `POST /api/tuning/aba`
-    pub fn tuning_aba(self: &Arc<Self>, body: &Value) -> Result<Value, ApiError> {
-        use crate::tuner::*;
-        let model = self.tuning_model(body)?;
-        let get = |k: &str| {
-            if py_truthy(&body[k]) {
-                py_str(&body[k])
-            } else {
-                String::new()
-            }
-        };
-        let (a, b) = (get("a"), get("b"));
-        if a.is_empty() || b.is_empty() {
-            return Err(ApiError(
-                400,
-                "Pick the two settings to compare (launch profiles, or Automatic)".into(),
-            ));
-        }
-        Tuner::start_aba(
-            self,
-            &model,
-            &a,
-            &b,
-            Self::clamp_int(&body["runs"], 3, MIN_RUNS, MAX_RUNS),
-            &get("label"),
-        )
-    }
-
-    /// `POST /api/bench/start`: what is running (model, profile, engine, command, machine) goes with the result, so runs
-    /// of different settings can be told apart. With `knowledge` the knowledge probe runs after the speed requests.
-    pub fn bench_start(&self, body: &Value) -> Result<Value, ApiError> {
-        let st = self.engine.status();
-        let info = self.sysinfo();
-        let gib = |v: &Value| v.as_f64().unwrap_or(0.0) / 1024f64.powi(3);
-        let gpu = info["gpus"]
-            .as_array()
-            .map(|g| {
-                g.iter()
-                    .map(|g| {
-                        format!(
-                            "{} {:.0} GB",
-                            crate::settings::py_str(&g["name"]),
-                            gib(&g["memory_total"])
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            })
-            .unwrap_or_default();
-        let svc = st["service"].as_object().cloned().unwrap_or_default();
-        let plan = &st["plan"];
-        let truthy = crate::settings::py_truthy;
-        let profile = if truthy(&plan["profile"]) {
-            plan["profile"].clone()
-        } else if !svc.is_empty() {
-            json!(format!("service {}", crate::settings::py_str(&svc["unit"])))
-        } else if truthy(&st["attached"]) {
-            json!("attached")
-        } else {
-            json!("")
-        };
-        let command = if truthy(&plan["command"]) {
-            plan["command"].clone()
-        } else {
-            svc.get("command").cloned().unwrap_or(Value::Null)
-        };
-        let machine = format!(
-            "{}, {:.0} GB RAM{}",
-            crate::settings::py_str(&info["cpu"]["name"]),
-            gib(&info["memory"]["total"]),
-            if gpu.is_empty() {
-                String::new()
-            } else {
-                format!(", {gpu}")
-            }
-        );
-        let context = json!({"model": st["model"].get("name").cloned().unwrap_or(Value::Null), "profile": profile,
-            "engine": if truthy(&plan["engine"]) { plan["engine"].clone() } else { json!("") },
-            "build": st.get("build").cloned().unwrap_or(Value::Null), "n_ctx": st.get("n_ctx").cloned().unwrap_or(Value::Null),
-            "machine": machine, "command": command});
-        let mut context = context;
-        let probe = if truthy(&body["knowledge"]) {
-            let source = if truthy(&body["knowledge_set"]) {
-                py_str(&body["knowledge_set"])
-            } else {
-                crate::quality::BUILTIN.to_string()
-            };
-            // fail now, not after the speed requests
-            crate::quality::load_questions(&source, &self.opts.home, "", 0)
-                .map_err(|e| ApiError(400, e))?;
-            context["knowledge_set"] = json!(source);
-            Some((source, self.opts.home.clone()))
-        } else {
-            None
-        };
-        let runs = body["runs"].as_i64().filter(|r| *r != 0).unwrap_or(1);
-        let label = if truthy(&body["label"]) {
-            crate::settings::py_str(&body["label"])
-        } else {
-            String::new()
-        };
-        self.bench
-            .start(runs, &label, context, probe)
-            .map_err(|e| ApiError(409, e))
     }
 
     /// `POST /api/recipes/<id>/start`: start the engine with the recipe's model and start values, and use its chat
@@ -2092,16 +1807,6 @@ fn remote_err(e: crate::remote::RemoteError) -> ApiError {
 /// `<prefix><id><suffix>` -> the id when it is `[0-9a-f]+`
 fn hex_id<'a>(p: &'a str, prefix: &str, suffix: &str) -> Option<&'a str> {
     let id = p.strip_prefix(prefix)?.strip_suffix(suffix)?;
-    (!id.is_empty()
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
-    .then_some(id)
-}
-
-/// `/api/bench/<id>/delete` -> the result id (`[0-9a-f]+`)
-fn bench_delete_id(p: &str) -> Option<&str> {
-    let id = p.strip_prefix("/api/bench/")?.strip_suffix("/delete")?;
     (!id.is_empty()
         && id
             .bytes()
@@ -2754,72 +2459,6 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
                 .action(id, what)
                 .ok_or(ApiError(404, "Not found".into()))
         }
-        ("GET", "/api/bench") => Ok(
-            json!({"current": st.bench.status(), "results": st.bench.results(),
-            "tests": crate::bench::Bench::test_names()}),
-        ),
-        ("POST", "/api/bench/start") => r
-            .json(MAX_JSON)
-            .and_then(|body| st.bench_start(&Value::Object(body))),
-        ("POST", "/api/bench/cancel") => {
-            st.bench.cancel();
-            Ok(json!({"ok": true}))
-        }
-        ("POST", _) if bench_delete_id(p).is_some() => {
-            st.bench.delete(bench_delete_id(p).unwrap());
-            Ok(json!({"ok": true}))
-        }
-        ("GET", "/api/quality") => {
-            let builtin = crate::quality::load_questions(crate::quality::BUILTIN, &st.opts.home, "", 0)
-                .map(|(m, _)| m)
-                .unwrap_or(Value::Null);
-            Ok(json!({"current": st.quality.status(), "results": st.quality.results(),
-                "kld_by_model": st.quality.latest_kld_by_model(), "builtin": builtin,
-                "mkqa_license": crate::quality::MKQA_LICENSE, "kld_ctx": crate::quality::KLD_CTX}))
-        }
-        ("POST", "/api/quality/kld") => r.json(MAX_JSON).and_then(|body| st.quality_kld(&Value::Object(body))),
-        ("POST", "/api/quality/probe") => r.json(MAX_JSON).and_then(|body| st.quality_probe(&Value::Object(body))),
-        ("POST", "/api/quality/mkqa") => r.json(MAX_JSON).and_then(|body| {
-            let body = Value::Object(body);
-            let lang = if py_truthy(&body["lang"]) { py_str(&body["lang"]) } else { "en".into() };
-            crate::quality::import_mkqa(
-                &st.opts.home,
-                &lang,
-                Studio::clamp_int(&body["count"], 48, 1, 500) as usize,
-                Studio::clamp_int(&body["offset"], 0, 0, 100_000) as usize,
-            )
-            .map_err(|e| ApiError(400, e))
-        }),
-        ("POST", "/api/quality/cancel") => {
-            st.quality.cancel();
-            Ok(json!({"ok": true}))
-        }
-        ("POST", _) if hex_id(p, "/api/quality/", "/delete").is_some() => {
-            st.quality.delete(hex_id(p, "/api/quality/", "/delete").unwrap());
-            Ok(json!({"ok": true}))
-        }
-        ("GET", "/api/tuning") => {
-            Ok(st.tuning_state(r.query.get("model").and_then(|v| v.as_str()).unwrap_or("")))
-        }
-        ("GET", "/api/tuning/best") => Ok(json!({"profile": crate::tuner::Tuner::tuned_profile(
-            st,
-            r.query.get("model").and_then(|v| v.as_str()).unwrap_or(""),
-        )})),
-        ("POST", "/api/tuning/start") => r
-            .json(MAX_JSON)
-            .and_then(|body| st.tuning_start(&Value::Object(body))),
-        ("POST", "/api/tuning/aba") => r
-            .json(MAX_JSON)
-            .and_then(|body| st.tuning_aba(&Value::Object(body))),
-        ("POST", "/api/tuning/cancel") => {
-            st.tuner.cancel();
-            Ok(json!({"ok": true}))
-        }
-        ("POST", _) if hex_id(p, "/api/tuning/", "/delete").is_some() => {
-            st.tuner
-                .delete(hex_id(p, "/api/tuning/", "/delete").unwrap());
-            Ok(json!({"ok": true}))
-        }
         ("GET", "/api/cache") => {
             let layer = r
                 .query
@@ -2888,18 +2527,6 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
                 Some(had) => Ok(json!({"signed_out": true, "had_token": had})),
             }
         }),
-        (m, _) if p == "/api/forge" || p.starts_with("/api/forge/") => {
-            let body = if m == "POST" {
-                match r.json(MAX_JSON) {
-                    Ok(b) => Some(Value::Object(b)),
-                    Err(e) => return Some(Err(e)),
-                }
-            } else {
-                None
-            };
-            let q: Map<String, Value> = r.query.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-            return st.forge_route(m, p, body, &q);
-        }
         ("GET", "/api/flags") => Ok(crate::flaghelp::table()),
         ("POST", "/api/flags/explain") => r.json(MAX_JSON).map(|body| {
             let args: Vec<String> = body
@@ -2983,16 +2610,11 @@ const STATIC_TYPES: [(&str, &str); 12] = [
 
 /// The built web page: a folder when one is given (tests, development), else the copy inside the binary.
 /// The plugins that are part of FLE Link (their pages live in web/plugins/<id>/): (id, title, summary).
-const BUILTIN_PLUGINS: [(&str, &str, &str); 4] = [
+const BUILTIN_PLUGINS: [(&str, &str, &str); 3] = [
     (
         "agent",
         "Agent",
         "FLE Durable next to your model: an always-on local agent that works from events and plans its own follow-ups.",
-    ),
-    (
-        "forge",
-        "Forge",
-        "Build your own FLE quant: hybrid builds, expert pruning, KL checks.",
     ),
     (
         "remote",
@@ -3014,10 +2636,8 @@ fn builtin_plugins() -> Vec<Value> {
     BUILTIN_PLUGINS
         .iter()
         .map(|(id, title, summary)| {
-            // the Forge is a page of its own and has nothing to start with the page; the others are boot scripts
-            let (page, boot) = if *id == "forge" {
-                (json!({"title": "Forge", "icon": "forge", "script": "forge.js", "path": "/forge", "nav": true}), Value::Null)
-            } else if *id == "agent" {
+            // the agent is a page of its own and has nothing to start with the page; the others are boot scripts
+            let (page, boot) = if *id == "agent" {
                 (json!({"title": "Agent", "icon": "spark", "script": "agent.js", "path": "/agent", "nav": true}), Value::Null)
             } else {
                 (Value::Null, json!("boot.js"))

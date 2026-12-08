@@ -4,7 +4,6 @@
 
 import { get } from "./api.js";
 import { engineUp, navigate, store, topbar } from "./app.js";
-import { loadStyle } from "./tuner.js";
 import { clear, fmt, h, icon } from "./ui.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -43,7 +42,6 @@ function line(series, key, { cls = "ln", w = 600, ht = 150, pad = 22 } = {}) {
 const heat = (rate) => (rate === null || rate === undefined ? "var(--soft-2)" : `hsl(${Math.round(Math.max(0, Math.min(100, rate)) * 1.2)}, 70%, 60%)`);
 
 export function mount(main) {
-  loadStyle();
   const box = h("div", { class: "stack" });
   main.replaceChildren(topbar("Expert cache"), h("div", { class: "page" }, h("div", { class: "page-inner" },
     h("div", { class: "page-head" }, h("div", null, h("h2", null, "Expert cache"),

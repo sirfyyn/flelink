@@ -177,7 +177,7 @@ const article = (title, desc, path) => ({
 });
 const ld = (title, desc, path, trail) => ({ "@context": "https://schema.org", "@graph": [article(title, desc, path), crumbs(trail)] });
 
-const RULE = `<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on. A size nobody measured yet? <code>flelink bench --task pagoda --share</code> posts yours to the <a href="https://github.com/sirfyyn/flelink/discussions/categories/benchmarks">benchmarks board</a>.</p>`;
+const RULE = `<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on.</p>`;
 
 function modelPage(p) {
   const path = `models/${p.slug}.html`;
@@ -267,7 +267,7 @@ const COMPARE_ROWS = [
   ["Fitting your memory",
     "<code>--fit</code>, on by default, fits the options you did not set to the device memory",
     "Picks the context length by VRAM (4k, 32k or 256k) and splits the model across CPU and GPU",
-    "Checks the fit before the download, sizes the context to the free memory; the tuner tries settings on your machine"],
+    "Checks the fit before the download, sizes the context to the free memory"],
   ["Interface",
     "A built-in web chat (Llama Chat)",
     "A desktop app for macOS and Windows; web interfaces come from other projects",

@@ -4,7 +4,6 @@
 
 pub mod adapter;
 pub mod assets;
-pub mod bench;
 pub mod catalog;
 pub mod chat;
 pub mod config;
@@ -20,13 +19,11 @@ pub mod orphans;
 pub mod plan;
 pub mod plugin;
 pub mod policy;
-pub mod praxis;
 pub mod recipe;
 pub mod report;
 pub mod serve;
 pub mod server;
 pub mod service;
-pub mod share;
 pub mod sidecars;
 pub mod signature;
 pub mod system;

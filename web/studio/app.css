@@ -206,15 +206,6 @@ svg.i.lg { width: 22px; height: 22px; }
 .nav a:hover { background: var(--soft); color: var(--text); }
 .nav a.active { background: var(--soft-2); color: var(--text); }
 .nav a .badge { margin-left: auto; }
-/* "Lab": the pages for measuring and building, folded until opened */
-.nav .nav-group {
-  display: flex; align-items: center; gap: 10px; width: 100%;
-  padding: 8px 10px; border: 0; border-radius: 9px; background: none; cursor: pointer;
-  color: var(--muted); font: inherit; font-weight: 500; text-align: left;
-}
-.nav .nav-group:hover { background: var(--soft); color: var(--text); }
-.nav .nav-group .grow { flex: 1; }
-.nav a.sub { padding-left: 26px; }
 
 .side-section { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 0;
   font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
@@ -618,14 +609,37 @@ table.t tr.click:hover td { background: var(--soft); }
 .variant b { display: block; }
 .variant span { font-size: 12.5px; color: var(--muted); }
 
-/* ------------------------------------------------------------------------------------------- lab (bench) */
+/* ------------------------------------------------------------------------------------------- flag explanations, engine view switch */
 
-.bench-bars { display: grid; gap: 8px; }
-.bench-bar { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) 70px; gap: 10px; align-items: center; font-size: 12.5px; }
-.bench-bar .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.bench-bar .track { height: 18px; background: var(--soft); border-radius: 4px; position: relative; }
-.bench-bar .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: var(--accent); }
-.bench-bar .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.explain { margin-top: 12px; }
+.explain summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.explain-list { display: grid; gap: 6px; margin-top: 10px; }
+.explain-row { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; font-size: 13px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.explain-row .txt { grid-column: 1 / -1; color: var(--muted); }
+.explain-row code { overflow-wrap: anywhere; }
+.explain-row .env { color: var(--cyan); }
+.explain-row .val { color: var(--muted); }
+.explain-row.unknown .txt { color: var(--faint); }
+.explain-row .val { overflow-wrap: anywhere; }
+
+.mode-switch { display: inline-flex; border: 1px solid var(--line-2); border-radius: 9px; overflow: hidden; }
+.mode-switch button { background: transparent; color: var(--muted); border: 0; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.mode-switch button.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+
+/* expert cache view (cache.js) */
+.cache-top { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.layer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
+.layer-cell { aspect-ratio: 1; border-radius: 6px; display: grid; place-items: center; font-size: 11px; color: #0b0e14;
+  border: 2px solid transparent; cursor: pointer; background: var(--soft-2); }
+.layer-cell.sel { border-color: var(--text); }
+.hot-grid { display: flex; flex-wrap: wrap; gap: 3px; }
+.hot-cell { width: 26px; height: 26px; border-radius: 5px; display: grid; place-items: center; font-size: 10px; color: #0b0e14; background: var(--soft-2); }
+.chart-svg { width: 100%; height: 150px; display: block; }
+.chart-svg .grid { stroke: var(--line); stroke-width: 1; }
+.chart-svg .ln { fill: none; stroke: var(--accent); stroke-width: 2; }
+.chart-svg .ln.b { stroke: var(--cyan); }
+.chart-svg text { fill: var(--faint); font-size: 10px; }
+.legend-note { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 
 /* ------------------------------------------------------------------------------------------- overlays */
 
@@ -745,23 +759,12 @@ svg.i.flip { transform: scaleX(-1); }
 
 .sticky-side .cmd { max-height: none; overflow-y: visible; }
 
-/* Decode-speed history of one setting (Experiments): a line, its dots, grey ticks for runs without a value. */
+/* Decode-speed history of one setting (live panel): a line, its dots, grey ticks for runs without a value. */
 .spark-box { flex: none; align-self: center; display: inline-flex; }
 .spark .line { stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .spark .dot { fill: var(--accent); opacity: 0.55; }
 .spark .now { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
 .spark .gap { stroke: var(--faint); stroke-width: 1.6; stroke-linecap: round; }
-
-/* The facts of the planned start in one row above the command: label small and muted, value bold, tone as a tint. */
-.sum-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.sum-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
-  background: var(--soft); border: 1px solid var(--line); max-width: 100%; }
-.sum-chip small { color: var(--faint); font-size: 11px; }
-.sum-chip b { font-weight: 600; overflow-wrap: anywhere; }
-.sum-chip.ok { background: var(--good-soft); border-color: transparent; }
-.sum-chip.ok b { color: var(--good); }
-.sum-chip.warn { background: var(--warn-soft); border-color: transparent; }
-.sum-chip.warn b { color: var(--warn); }  /* one scroll area (the card), not one inside another */
 
 @media (max-width: 960px) {
   .sticky-side { position: static; max-height: none; overflow-y: visible; }
@@ -781,7 +784,6 @@ svg.i.flip { transform: scaleX(-1); }
   .model-card .facts { gap: 6px; }
   .model-card .fact { padding: 7px 8px; }
   .status-hero, .profiles-grid { grid-template-columns: minmax(0, 1fr); }
-  .bench-bar { grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 60px; }
   .live-panel { width: min(312px, 92vw); }
 }
 @media (max-width: 520px) {

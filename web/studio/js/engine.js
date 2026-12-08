@@ -4,7 +4,6 @@
 import { get, post } from "./api.js";
 import { emit, on, refreshState, store, topbar, withEngine } from "./app.js";
 import { explainBlock, flagTitle, loadFlagTable } from "./flags.js";
-import { loadStyle, mountBest } from "./tuner.js";
 import { clear, confirmDialog, copyButton, copyText, debounce, fmt, h, icon, patch, stateBadge, toast } from "./ui.js";
 import { tr } from "./i18n.js";
 
@@ -28,9 +27,8 @@ try { savedMode = localStorage.getItem("fle-engine-mode") === "advanced" ? "adva
 
 export function mount(main) {
   const unsub = [];
-  loadStyle();
   loadFlagTable().then(() => { if (preview) renderPreview(); });
-  let mode = savedMode; // simple: model, Best for my machine, Start; advanced: every setting and profile
+  let mode = savedMode; // simple: model, Start; advanced: every setting and profile
   const modeSwitch = h("div", { class: "mode-switch", role: "group", "aria-label": "Settings view" });
   function renderMode() {
     clear(modeSwitch, [["simple", "Simple"], ["advanced", "Advanced"]].map(([m, label]) => h("button", {
@@ -53,7 +51,6 @@ export function mount(main) {
     fle: h("div", { class: "card" }),
     connect: h("div", { class: "card" }),
     requests: h("div", { class: "card" }),
-    best: h("div", { class: "card" }),
     launch: h("div", { class: "card" }),
     preview: h("div", { class: "card sticky-side" }),
     profiles: h("div", { class: "card" }),
@@ -69,7 +66,6 @@ export function mount(main) {
     boxes.fle,
     boxes.connect,
     boxes.requests,
-    boxes.best,
     h("div", { class: "grid two" }, boxes.launch, boxes.preview),
     boxes.profiles,
     h("div", { class: "grid two" }, boxes.engines, boxes.attach),
@@ -81,7 +77,6 @@ export function mount(main) {
   let preview = null;
   let previewError = "";
   let previewFixes = [];
-  let previewChips = []; // [{label, value, tone}] from the plan answer: the facts in one row above the command
   let previewSpec = null; // {applies, reason} from the plan answer; null = not known yet, the menu stays usable
   let checkResult = null;
   let moreOpen = false; // "More: expert cache ..." stays open when the form is rebuilt (for example by a plan answer)
@@ -146,7 +141,6 @@ export function mount(main) {
     preview = answer.ok ? answer.plan : null;
     previewError = answer.ok ? "" : answer.error;
     previewFixes = answer.fixes || [];
-    previewChips = answer.ok ? answer.summary || [] : [];
     const wasOff = previewSpec?.applies === false;
     previewSpec = answer.speculation || null;
     renderPreview();
@@ -335,8 +329,6 @@ export function mount(main) {
   // ------------------------------------------------------------------------------------------- start settings
 
   function renderLaunch(force = false) {
-    // the tuner measures a model; with none chosen yet it only adds a card to read past
-    if (boxes.best) boxes.best.hidden = !sel.model;
     if (!force && typingIn(boxes.launch)) return; // do not rebuild the form under the cursor
     const st = settings();
     const L = st.launch || {};
@@ -497,7 +489,6 @@ export function mount(main) {
       h("p", null, "What Start runs. Paste it into a terminal to run the engine without FLE Link.")),
     preview ? copyButton(() => preview.command, "Copy the command") : null);
     if (!preview) {
-      previewChips = [];
       clear(boxes.preview, head, previewError ? h("div", { class: "callout warn" }, icon("alert", "sm"), h("div", null, previewError)) : null,
         fixButtons());
       return;
@@ -505,8 +496,6 @@ export function mount(main) {
     const notes = (preview.notes || []).filter((n) => n !== preview.fallback); // the fallback has a callout of its own
     clear(boxes.preview, head,
       preview.fallback ? h("div", { class: "callout warn", style: { marginBottom: "10px" } }, icon("alert", "sm"), h("div", null, preview.fallback)) : null,
-      previewChips.length ? h("div", { class: "sum-chips", "aria-label": "Summary of this start" }, previewChips.map((c) => h("span",
-        { class: `sum-chip ${["ok", "warn", "info"].includes(c.tone) ? c.tone : "info"}` }, h("small", null, c.label), h("b", null, c.value)))) : null,
       h("div", { class: "cmd" }, highlightCommand(preview.command)),
       fixButtons(),
       explainBlock(preview, { open: mode === "simple" }),
@@ -992,25 +981,12 @@ export function mount(main) {
     setMode("advanced");
     requestAnimationFrame(() => boxes.attach.scrollIntoView({ block: "center" }));
   }
-  const bestCard = mountBest(boxes.best, {
-    model: () => sel.model,
-    profile: () => sel.profile,
-    engineRunning: () => !["stopped", "crashed"].includes(store.engine?.state) || !!store.engine?.service,
-    onUse: async (profileId) => {
-      sel.profile = profileId;
-      save({ launch: { profile: profileId } });
-      await start();
-      renderLaunch(true);
-      refreshPreview();
-    },
-  });
-  unsub.push(on("engine", () => bestCard.reload()));
   renderLogCard();
   if (store.state) renderAll();
   fetchLog();
   refreshState().catch(() => {});
 
-  return { unmount() { unsub.forEach((u) => u()); bestCard.unmount(); } };
+  return { unmount() { unsub.forEach((u) => u()); } };
 }
 
 // --------------------------------------------------------------------------------------------- helpers
