@@ -827,6 +827,11 @@ export const T = {
   "Only while nothing is being answered: no model is loaded, or it has been quiet for 15 minutes and “Load this model when FLE Link starts” (Engine page) brings it back. Otherwise FLE Link waits.": "仅在没有任何回答进行时：未加载模型，或已空闲 15 分钟且“FLE Link 启动时加载此模型”（引擎页面）会把模型重新加载。否则 FLE Link 会等待。",
   "Normal with a draft model that needs the main model (DFlash, DSpark): it cannot be measured on its own, so the engine fits the main model without it.": "对于依赖主模型的草稿模型（DFlash、DSpark）这是正常的：它无法单独测量，因此引擎在不计入它的情况下安排主模型。",
   "They wait for a model: the agent keeps them until one is loaded on the Engine page.": "它们在等待模型：智能体会保留这些事件，直到在“引擎”页面加载模型。",
+  // Settings > Advanced
+  "These features are frozen: they get no new work and may be removed in a later release.": "这些功能已冻结：不再有新的开发，并可能在以后的版本中移除。",
+  "FLE Durable next to your model: an always-on local agent that works from events.": "与你的模型并行运行的 FLE Durable：始终在线、由事件驱动的本地智能体。",
+  "Open the agent page": "打开智能体页面",
+  "The agent plugin is off. Turn it on under Plugins to use it.": "智能体插件已关闭。请在“插件”中开启后使用。",
 };
 
 export const P = [

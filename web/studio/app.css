@@ -842,3 +842,9 @@ table.t tr.bad td { color: var(--bad); }
 .fle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; padding: 4px 2px 2px; }
 .fle-cell { min-width: 0; }
 .fle-num { font-size: 22px; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
+
+/* Settings > Advanced: the frozen features, folded until opened */
+.advanced { margin: 18px 0; }
+.advanced > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 600; padding: 10px 2px; }
+.advanced[open] > summary { margin-bottom: 8px; }
+.advanced > .card, .advanced > .callout { margin-bottom: 14px; }

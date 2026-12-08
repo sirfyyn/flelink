@@ -1,5 +1,9 @@
 # Agent
 
+> **Frozen.** The Agent page and `flelink code` get no new work and may be removed in a later release. They are no longer
+> in the sidebar: open the page from Settings > **Advanced** (`/agent` in the Studio). `flelink code` still works but is not
+> listed in `flelink --help`.
+
 The Agent page runs **[FLE Durable](https://github.com/sirfyyn/fle-durable)** next to your model: a local agent that is always on and works from events instead of
 waiting for you to type. It uses the model on the Engine page through FLE Link's own `/v1`, so it follows whatever model
 you run.

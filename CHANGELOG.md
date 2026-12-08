@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Frozen: the agent, tools, accounts and remote access move to Settings > Advanced.** They stay in the program and keep
+  working, but get no new work and may be removed in a later release (the Studio says so). The sidebar now shows Chat,
+  Models, Engine and Settings; the Agent page (FLE Durable) is opened from Settings > Advanced, as are the chat's
+  tools and MCP servers, the MCP hub, the GitHub, iCloud and Google accounts and Remote access. `flelink code` and
+  `flelink mcp` are no longer in the `flelink --help` overview (they still work). FLE Durable is no longer on the front page of flelink.run.
 - **Smaller FLE Link: the Forge and the experiment tools are gone.** FLE Link is now the part everyone needs: pick a
   model (recipes, the Hugging Face search, the models you already have), install, start and stop, chat, and the API.
   Removed, not hidden: the **Forge** (hybrid quants, quantizing, expert pruning, KL checks, `/api/forge`), the **Lab**

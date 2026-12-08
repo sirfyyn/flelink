@@ -90,15 +90,15 @@ enum Cmd {
         #[arg(long)]
         yes: bool,
     },
-    /// An MCP server on stdin/stdout: lets a coding agent list, download, load and stop models, read the log and change settings
-    #[command(display_order = 15)]
+    /// An MCP server on stdin/stdout: lets a coding agent list, download, load and stop models, read the log and change settings (frozen, not in the overview)
+    #[command(display_order = 15, hide = true)]
     Mcp {
         /// the data folder of the Studio to drive (default: per-user app data)
         #[arg(long, value_name = "DIR")]
         home: Option<std::path::PathBuf>,
     },
-    /// Work on the project in this folder with FLE Durable (it stays its own program; each folder keeps its conversation)
-    #[command(display_order = 4)]
+    /// Work on the project in this folder with FLE Durable (frozen, not in the overview; it stays its own program, each folder keeps its conversation)
+    #[command(display_order = 4, hide = true)]
     Code {
         /// a recipe to load for the session; without one, the model already running
         model: Option<String>,
