@@ -26,6 +26,11 @@ pub struct Recipe {
     /// `run.args` (`args = ["-mm", "{mmproj}", ...]`). Same fields as `[draft]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mmproj: Option<DraftSpec>,
+    /// Further files the engine needs next to the model (`[[extra]]`): a separate n-gram/PLE table, a draft vocabulary
+    /// (the vision encoder has `[mmproj]`). Downloaded with the model; the path of one is `{extra:<key>}` in `run.args` and
+    /// `run.env`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra: Vec<ExtraFile>,
     #[serde(default, skip_serializing_if = "EngineSpec::is_default")]
     pub engine: EngineSpec,
     #[serde(default, skip_serializing_if = "RunSpec::is_default")]
@@ -73,6 +78,25 @@ pub struct DraftSpec {
     #[serde(default = "main_rev", skip_serializing_if = "is_main")]
     pub revision: String,
     /// The `.gguf` path inside the repo.
+    pub file: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sha256: String,
+    #[serde(default)]
+    pub size: u64,
+}
+
+/// One `[[extra]]` file: downloaded with the model into the same folder, its path is `{extra:<key>}`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ExtraFile {
+    /// Name for the placeholder `{extra:<key>}`: letters, digits, `_`, `-`.
+    pub key: String,
+    /// Hugging Face repo, `owner/name`; empty: the model's repo.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub repo: String,
+    #[serde(default = "main_rev", skip_serializing_if = "is_main")]
+    pub revision: String,
+    /// The path inside the repo (any file type: `.gguf`, `.txt`).
     pub file: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub sha256: String,
@@ -492,6 +516,67 @@ impl Recipe {
                 );
             }
         }
+        let mut keys = std::collections::BTreeSet::new();
+        for x in &self.extra {
+            if x.key.is_empty()
+                || !x
+                    .key
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            {
+                bail!(
+                    "recipe {}: extra key '{}' must be letters, digits, _ or -",
+                    self.id,
+                    x.key
+                );
+            }
+            if !keys.insert(x.key.as_str()) {
+                bail!("recipe {}: extra key '{}' is used twice", self.id, x.key);
+            }
+            if !x.repo.is_empty()
+                && !x
+                    .repo
+                    .split_once('/')
+                    .is_some_and(|(a, b)| slug(a) && slug(b))
+            {
+                bail!("recipe {}: extra.repo must look like owner/name", self.id);
+            }
+            if x.file.is_empty()
+                || !Path::new(&x.file)
+                    .components()
+                    .all(|c| matches!(c, std::path::Component::Normal(_)))
+            {
+                bail!(
+                    "recipe {}: extra file '{}' must be a path inside the repo",
+                    self.id,
+                    x.file
+                );
+            }
+        }
+        // every {extra:<key>} must name a listed file, in the base run and in every variant
+        let texte = self.run.args.iter().chain(self.run.env.values()).chain(
+            self.run
+                .variant
+                .iter()
+                .flat_map(|v| v.args.iter().chain(v.env.values())),
+        );
+        for t in texte {
+            let mut rest = t.as_str();
+            while let Some(i) = rest.find("{extra:") {
+                let nach = &rest[i + 7..];
+                let Some(j) = nach.find('}') else {
+                    bail!("recipe {}: '{t}' has an unclosed {{extra:", self.id);
+                };
+                if !keys.contains(&nach[..j]) {
+                    bail!(
+                        "recipe {}: '{t}' uses {{extra:{}}}, but no [[extra]] has that key",
+                        self.id,
+                        &nach[..j]
+                    );
+                }
+                rest = &nach[j..];
+            }
+        }
         // a variant's environment is checked like the recipe's own: it ends up in the same engine process
         let variant_env = self.run.variant.iter().flat_map(|v| v.env.keys());
         for k in self.run.env.keys().chain(variant_env) {
@@ -585,14 +670,15 @@ impl Recipe {
         }
     }
 
-    /// Bytes of the model, the draft model and the vision encoder together, as the recipe gives them.
+    /// Bytes of the model, the draft model, the vision encoder and the `[[extra]]` files together, as the recipe gives them.
     fn total_size(&self) -> u64 {
         self.model.size
             + self.draft.as_ref().map_or(0, |d| d.size)
             + self.mmproj.as_ref().map_or(0, |d| d.size)
+            + self.extra.iter().map(|x| x.size).sum::<u64>()
     }
 
-    /// Every file to download, the model's parts first, then the draft model, then the vision encoder.
+    /// Every file to download, the model's parts first, then the draft model, the vision encoder and the `[[extra]]` files.
     pub fn fetches(&self) -> Vec<Fetch> {
         let mut out: Vec<Fetch> = self
             .model
@@ -619,7 +705,31 @@ impl Recipe {
         }
         out.extend(self.draft.iter().map(|d| self.side_fetch(d)));
         out.extend(self.mmproj.iter().map(|d| self.side_fetch(d)));
+        for x in &self.extra {
+            out.push(Fetch {
+                local: self.extra_local(x),
+                repo: if x.repo.is_empty() {
+                    self.model.repo.clone()
+                } else {
+                    x.repo.clone()
+                },
+                revision: x.revision.clone(),
+                file: x.file.clone(),
+                sha256: (!x.sha256.is_empty()).then(|| x.sha256.clone()),
+                size: x.size,
+            });
+        }
         out
+    }
+
+    /// Where an `[[extra]]` file goes under the models folder: next to the model when it comes from the model's repo,
+    /// else in `<owner>__<name>/` of its own repo.
+    pub fn extra_local(&self, x: &ExtraFile) -> PathBuf {
+        if x.repo.is_empty() || x.repo == self.model.repo {
+            self.local_path(&x.file)
+        } else {
+            PathBuf::from(x.repo.replace('/', "__")).join(&x.file)
+        }
     }
 
     /// The draft model's path under `models`, when the recipe has one.
@@ -646,6 +756,12 @@ impl Recipe {
     /// and `{hot_mlock_gb}` (memory minus 60 GiB, at most 75, at least 0: how much of the hot experts may be locked in RAM).
     pub fn fill(&self, text: &str, models: &Path) -> String {
         let mut t = text.to_string();
+        for x in &self.extra {
+            let ph = format!("{{extra:{}}}", x.key);
+            if t.contains(&ph) {
+                t = t.replace(&ph, &models.join(self.extra_local(x)).to_string_lossy());
+            }
+        }
         if t.contains("{draft}") {
             let draft = self
                 .draft_path(models)
@@ -895,13 +1011,15 @@ impl Recipe {
 }
 
 /// Recipes that ship as TOML because the catalog's fields do not cover them (a draft model, engine flags).
-const BUILTIN_TOML: [&str; 6] = [
+const BUILTIN_TOML: [&str; 8] = [
     include_str!("../recipes/deepseek-v41-ista.toml"),
     include_str!("../recipes/deepseek-v41-ista-dspark.toml"),
     include_str!("../recipes/deepseek-v41-ista-iq1m.toml"),
     include_str!("../recipes/rin-deepseek-v41-dspark.toml"),
     include_str!("../recipes/katy-27b-dflash.toml"),
     include_str!("../recipes/kate-27b-dspine.toml"),
+    include_str!("../recipes/tess-35b-a3b.toml"),
+    include_str!("../recipes/tess-35b-a3b-24gb.toml"),
 ];
 
 /// The built-in catalog as recipes, then the built-in TOML recipes.
@@ -938,6 +1056,7 @@ fn builtin_catalog() -> Vec<Recipe> {
                 },
                 draft: None,
                 mmproj: None,
+                extra: Vec::new(),
                 engine: EngineSpec {
                     prefer: if m.fle_only {
                         vec!["fle".into()]
@@ -1113,6 +1232,65 @@ mod tests {
         }
         assert_eq!(n, BUILTIN_TOML.len(), "BUILTIN_TOML and recipes/ differ");
         assert!(ids.contains("kate-27b-dspine"));
+    }
+
+    /// `[[extra]]`: downloaded after the draft and the vision encoder, `{extra:<key>}` becomes the file's path, and
+    /// Tess' 24/16 GB recipe keeps the experts in RAM on 16 GB but on the card from 23 GiB.
+    #[test]
+    fn extra_files_and_tess_variants() {
+        let all = builtin();
+        let tess = all.iter().find(|r| r.id == "tess-35b-a3b").unwrap();
+        let f = tess.fetches();
+        let files: Vec<&str> = f.iter().map(|x| x.file.as_str()).collect();
+        assert_eq!(
+            files,
+            [
+                "Tess-Qwen4-35B-A3B-32GB.gguf",
+                "Tess-Qwen4-35B-A3B-MTPv2-Q8_0.gguf",
+                "mmproj-Qwen4-35B-A3B-BF16.gguf",
+                "Tess-Qwen4-35B-A3B-PLE-BF16.gguf",
+                "tess-mtp-vocab.txt"
+            ]
+        );
+        assert_eq!(f[3].size, 40960920384);
+        let models = std::path::Path::new("/m");
+        let args = tess.run_args(models);
+        // compared as paths: on Windows the joined path has backslashes
+        let i = args.iter().position(|a| a == "--ple").unwrap();
+        assert_eq!(
+            std::path::Path::new(&args[i + 1]),
+            models.join("sirfyyn__Tess-Qwen4-35B-A3B-FLE-GGUF/Tess-Qwen4-35B-A3B-PLE-BF16.gguf")
+        );
+        let mm = args.iter().position(|a| a == "-mm").unwrap();
+        assert_eq!(
+            std::path::Path::new(&args[mm + 1]).file_name().unwrap(),
+            "mmproj-Qwen4-35B-A3B-BF16.gguf"
+        );
+        assert!(args
+            .iter()
+            .all(|a| !a.contains("{extra:") && !a.contains("{mmproj}")));
+        assert!(tess
+            .run_env(models)
+            .iter()
+            .any(|(k, v)| k == "FLE_MTP_VOCAB"
+                && std::path::Path::new(v).file_name().unwrap() == "tess-mtp-vocab.txt"));
+        assert_eq!(
+            tess.draft_path(models).unwrap().file_name().unwrap(),
+            "Tess-Qwen4-35B-A3B-MTPv2-Q8_0.gguf"
+        );
+        let klein = all.iter().find(|r| r.id == "tess-35b-a3b-24gb").unwrap();
+        let ncmoe = |r: &Recipe| {
+            let a = &r.run.args;
+            a[a.iter().position(|x| x == "-ncmoe").unwrap() + 1].clone()
+        };
+        assert_eq!(ncmoe(&klein.for_gpu(16 << 30)), "41");
+        let g24 = klein.for_gpu(24 << 30);
+        assert_eq!(ncmoe(&g24), "0");
+        assert_eq!(g24.run.context, Some(65536));
+        // a placeholder without a matching [[extra]] is refused
+        let mut bad = tess.clone();
+        bad.run.args.push("{extra:fehlt}".into());
+        assert!(bad.check().is_err());
     }
 
     /// `[[run.variant]]`: the largest floor the GPU reaches wins, flags keep one value, smaller cards keep the base.

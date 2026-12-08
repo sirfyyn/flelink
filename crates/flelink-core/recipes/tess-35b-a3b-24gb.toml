@@ -1,0 +1,83 @@
+id = "tess-35b-a3b-24gb"
+title = "Tess - Qwen4 35B A3B - FLE - GGUF (24 GB and 16 GB, abliterated, MTP v2)"
+# Tess v1 fuer 24- und 16-GB-Karten (Max Nr. 1765/1788): abliterierter Quant mix-iq4xs-hc16 (Experten IQ4_XS, Rest Q8_0,
+# Hyper-Connections F16) + MTP v2 n3. Gemessen 07.12.2026 [M], Agent-Satz, T 1,0, A-B-B-A, FLE v1.5.0:
+#  - 24 GB (auf der 32-GB-Karte mit 8 GB Ballast nachgebildet, 24.564 MiB frei wie RTX 4090), 64k, ub512, Bildteil auf der CPU:
+#    194,5 -> 244,0 tok/s gegen Original-MTP n1 (+25,4 %, +19,0 bis +33,0); Server-Spitze 23,7 GB; Bildtest 87,0 % (900 Fragen)
+#  - 16 GB (RTX PRO 2000 echt), Experten im RAM mit 9.500 MiB Cache, 40k: 66,0 -> 76,1 tok/s (+15,4 %, +10,5 bis +20,2)
+# KLD gegen das abliterierte BF16 0,0581. Ohne Abliteration gegen das Original (fairer Vergleich 07.12.): mit BF16-Tabelle
+# 0,0576 gegen unsloth UD-IQ4_XS 0,0643 (10 % naeher), mit unsloths 4-Bit-Tabelle 0,0628 (gleichauf, Text K schlechter).
+# Benchmarks gepaart nicht signifikant verschieden.
+note = "Tess for 24 GB and 16 GB cards: Qwen4-35B-A3B with the refusal direction removed from the weights, as our own mixed quant (routed experts IQ4_XS, hyper-connections F16, everything else Q8_0, importance matrix) with our own MTP draft head (MTP v2). With 24 GB everything runs on the card: 244.0 tok/s decode on agent tasks (24 GB memory limit simulated on a 32 GB card), +25 % over Qwen's own MTP head. With 16 GB the routed experts stay in system memory with a 9.5 GB expert cache on the card: 76.1 tok/s on an RTX PRO 2000 (+15 %). The vision projector runs on the CPU (vision works, 87.0 % on 900 MMMU/ChartQA questions). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. The separate n-gram (PLE) table is read from your disk, so put the models folder on a fast NVMe. Needs FLE v1.5.0 or newer. Licence: Apache-2.0, see the model page."
+
+[model]
+repo = "sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF"
+files = ["Tess-Qwen4-35B-A3B-24GB-16GB.gguf"]
+size = 21024985248
+
+[model.sha256]
+"Tess-Qwen4-35B-A3B-24GB-16GB.gguf" = "054ab9f20a459dc6cad6552778a8ad79142a4d1d1ba5ca2b620551ad161d5cd9"
+
+[draft]
+file = "Tess-Qwen4-35B-A3B-MTPv2-Q8_0.gguf"
+sha256 = "cf955d249ef844cc5e654a98ba88f8479be4f8be500320efcb9ffc5dcef37f2b"
+size = 2006806272
+
+[mmproj]
+file = "mmproj-Qwen4-35B-A3B-BF16.gguf"
+sha256 = "fa3362663e3f003bf4b5af85b263beab3f9ca2deb1375b4237445cba3e159b2e"
+size = 902822112
+
+[[extra]]
+key = "ple"
+file = "Tess-Qwen4-35B-A3B-PLE-BF16.gguf"
+sha256 = "d63e4a872574f6d4154392f41d77d3ec28d350681bf92b1860396824df48166f"
+size = 40960920384
+
+[[extra]]
+key = "vocab"
+file = "tess-mtp-vocab.txt"
+sha256 = "523116cf2fa9405961a6a641741a361b87cf1e1b91b7a739e907bee261667061"
+size = 404594
+
+[engine]
+prefer = ["fle"]
+strict = true
+line = "dense"
+min_version = "v1.5.0"
+
+[run]
+# Grundform 16 GB (wie gemessen): Experten aller 40 Schichten und des MTP-Blocks im RAM (-ncmoe 41 statt --cpu-moe, damit die
+# 24-GB-Variante sie mit -ncmoe 0 wieder auf die Karte holt), 9.500 MiB Expertencache auf der Karte, 40k Kontext
+context = 40960
+args = [
+  "--jinja", "-ngl", "99", "-ncmoe", "41", "--moe-cache-mib", "9500", "-t", "{physical_cores_up_to_8}", "-fa", "on",
+  "--parallel", "1", "-ctk", "f16", "-ctv", "f16", "-fit", "off",
+  "--ple", "{extra:ple}", "-mm", "{mmproj}", "--no-mmproj-offload",
+  "--spec-type", "draft-mtp", "-md", "{draft}", "-ngld", "99", "--spec-draft-n-max", "3",
+  "--temp", "1.0", "--top-p", "0.95", "--top-k", "20", "--min-p", "0", "--presence-penalty", "0", "--repeat-penalty", "1.0",
+]
+# FLE Link setzt fuer MoE-Modelle die Schalter der moe-Linie; gemessen wurde ohne sie (FLE_PREFILL_LEAN wirkt in v1.5.0 auf den
+# MTP-Kontext, die anderen kennt v1.5.0 nicht). Test 07.12. auf Titan.
+unset_env = ["FLE_MOE_CACHE_BUDGET_FIT", "FLE_MOE_PROFILE_SAVE_SEC", "FLE_MOE_ADMIT_FREQ", "FLE_MOE_EVICT_OLDEST",
+  "FLE_MOE_OBS_MAXTOK", "FLE_MC_OVERLAP", "FLE_HC_FUSED", "FLE_CKPT_TAIL", "FLE_PREFILL_LEAN", "FLE_SLOT_EARLY_SAVE",
+  "FLE_CACHE_GUARD_SLOT", "FLE_UBATCH_LEND", "FLE_UBATCH_PREFETCH", "FLE_UBATCH_PREFETCH_SLOTS"]
+
+[run.env]
+FLE_MTP_VOCAB = "{extra:vocab}"
+FLE_MTP_VOCAB_N = "32768"
+FLE_SAMPLE_TOPK = "1"
+
+# ab 23 GiB (24-GB-Karten): alles auf der Karte, 64k, Batch 512 (sonst knapp ueber 24 GB), kein Expertencache noetig
+[[run.variant]]
+vram_gib = 23
+context = 65536
+args = ["-ncmoe", "0", "--moe-cache-mib", "0", "-b", "512", "-ub", "512"]
+
+[requires]
+# 16 GB ueber FLE Link auf Titan 07.12. [M]: Server-Spitze 20,4 GB beim Laden, im Lauf 15,0 GB resident + 9,3 GB, die unter
+# fremdem Speicherdruck im Swap lagen (also ~24 GB echter Bedarf), dazu bis 8 GB Prompt-Cache im RAM (Vorgabe) -> 32.
+# {{PENDING: im ruhigen Lauf (rezept_abend.sh, a16) bestaetigen}}
+ram_gib = 32
+vram_gib = 16
+vram_is_minimum = true
