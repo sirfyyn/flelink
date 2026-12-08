@@ -18,6 +18,12 @@
       requires: { ram_gib: 24, vram_gib: 12, vram_is_minimum: true } },
     { id: "kate-27b-dspine", title: "Kate 27B + DSpine", what: "Katy without the refusal direction, v2", size: 15475951648, draft: 1257892896, mmproj: 931146400, fle: true,
       requires: { ram_gib: 24, vram_gib: 12, vram_is_minimum: true } },
+    // Tess (Qwen4-35B-A3B), Rezepte tess-35b-a3b und tess-35b-a3b-24gb (flelink PR #120). `extra`: die n-Gramm-Tabelle
+    // (41 GB, per mmap von der Platte) und der Bildteil, die zum Herunterladen dazukommen, aber nicht in den Grafikspeicher.
+    { id: "tess-35b-a3b", title: "Tess 35B-A3B (Qwen 4)", what: "Qwen 4 mixture of experts, abliterated, own draft head", size: 24640475296,
+      draft: 2006806272, extra: 41863742496, fle: true, requires: { ram_gib: 32, vram_gib: 30, vram_is_minimum: true } },
+    { id: "tess-35b-a3b-24gb", title: "Tess 35B-A3B (Qwen 4), 24 and 16 GB", what: "smaller quant; on 16 GB the experts stay in RAM",
+      size: 21024985248, draft: 2006806272, extra: 41863742496, fle: true, requires: { ram_gib: 32, vram_gib: 16, vram_is_minimum: true } },
     { id: "fle-iq3-m", title: "Qwen3.8-Flash-Next", what: "125B mixture of experts, 88.9 GB", size: 88872241728, fle: true, expertsInRam: true },
     { id: "deepseek-v41-ista-dspark", title: "DeepSeek V4.1 Flash + DSpark", what: "763B mixture of experts, 232 GiB", size: 248834257920, draft: 5216519072, fle: true,
       requires: { ram_gib: 120, vram_gib: 32 } },
@@ -47,6 +53,13 @@
       note: "16 GB, 55 of 66 layers on the card; an earlier measurement (FLE v1.3.0 source, Nov 2026), simulated on a 32 GB card in a Ryzen 9 9950X3D with 128 GB RAM; a slower CPU will be slower" },
     { id: "kate-27b-dspine", tok: 14.1, at: (m) => m.vendor === "nvidia" && m.gpu === 12 * GIB,
       note: "12 GB, 37 of 66 layers; an earlier measurement (FLE v1.3.0 source, Nov 2026), memory limited on a larger card to simulate the size" },
+    // Tess, 7 Dec 2026, recipe notes (PR #116), engine v1.5.0, agent tasks, temperature 1.0, A-B-B-A against Qwen's own MTP head.
+    { id: "tess-35b-a3b", tok: 239.5, at: (m) => m.vendor === "nvidia" && m.gpu >= 30 * GIB,
+      note: "through this recipe (engine v1.5.0, 64k context) on one 32 GB RTX PRO 4500 with 128 GB RAM: agent tasks, temperature 1.0, A → B → B → A, 7 Dec 2026; 189.5 with Qwen's own draft head" },
+    { id: "tess-35b-a3b-24gb", tok: 244.0, at: (m) => m.vendor === "nvidia" && m.gpu >= 23 * GIB && m.gpu < 30 * GIB,
+      note: "24 GB simulated on a 32 GB card (memory of an RTX 4090; we have no real 24 GB card), 64k context, vision on the CPU, 7 Dec 2026; 194.5 with Qwen's own draft head" },
+    { id: "tess-35b-a3b-24gb", tok: 76.1, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
+      note: "16 GB RTX PRO 2000, experts in RAM with a 9.5 GB cache on the card, 40k context, Ryzen 9 9950X3D with 128 GB RAM, 7 Dec 2026; 66.0 with Qwen's own draft head; a slower CPU will be slower" },
     { id: "fle-iq3-m", tok: 91, at: (m) => m.vendor === "nvidia" && m.gpu >= 32 * GIB && m.ram >= 120 * GIB,
       note: "32 GB card, 128 GB RAM, with the engine's MTP draft head started by hand; flelink run starts it without the head so far" },
     { id: "fle-iq3-m", tok: 15, about: true, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB && m.ram === 64 * GIB,
