@@ -69,6 +69,15 @@ test("FLE recipes need an NVIDIA card; measured speeds only on the measured mach
   assert.equal(speed("deepseek-v41-ista-dspark", nvidia(32, 128)).tok, 49.9);
   assert.equal(speed("deepseek-v41-ista-dspark", nvidia(32, 64)), null);
   assert.equal(speed("fle-iq3-m", nvidia(16, 64)).tok, 15);
+  // Qwen 4 entirely on a 16 GB card: 16 GB is the floor (vram_is_minimum), the speeds were measured on 16 GB only
+  for (const id of ["qwen4-35b-a3b-ista", "swift-qwen4-35b-a3b"]) {
+    assert.equal(fitRecipe(model(id), nvidia(16, 32)), "fits");
+    assert.equal(fitRecipe(model(id), nvidia(12, 128)), "too big");
+    assert.equal(verdict(model(id), machine("apple", 0, 128)).fit, "no engine");
+    assert.equal(speed(id, nvidia(32, 128)), null);
+  }
+  assert.equal(speed("qwen4-35b-a3b-ista", nvidia(16, 32)).tok, 123.5);
+  assert.equal(speed("swift-qwen4-35b-a3b", nvidia(16, 128)).tok, 120.0);
 });
 
 test("any GGUF: the Studio's rule (crates/flelink-api/src/catalog.rs fit_tests)", () => {

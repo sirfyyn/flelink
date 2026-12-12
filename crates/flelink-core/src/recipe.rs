@@ -1011,7 +1011,7 @@ impl Recipe {
 }
 
 /// Recipes that ship as TOML because the catalog's fields do not cover them (a draft model, engine flags).
-const BUILTIN_TOML: [&str; 8] = [
+const BUILTIN_TOML: [&str; 10] = [
     include_str!("../recipes/deepseek-v41-ista.toml"),
     include_str!("../recipes/deepseek-v41-ista-dspark.toml"),
     include_str!("../recipes/deepseek-v41-ista-iq1m.toml"),
@@ -1020,6 +1020,8 @@ const BUILTIN_TOML: [&str; 8] = [
     include_str!("../recipes/kate-27b-dspine.toml"),
     include_str!("../recipes/tess-35b-a3b.toml"),
     include_str!("../recipes/tess-35b-a3b-24gb.toml"),
+    include_str!("../recipes/qwen4-35b-a3b-ista.toml"),
+    include_str!("../recipes/swift-qwen4-35b-a3b.toml"),
 ];
 
 /// The built-in catalog as recipes, then the built-in TOML recipes.
@@ -1291,6 +1293,41 @@ mod tests {
         let mut bad = tess.clone();
         bad.run.args.push("{extra:fehlt}".into());
         assert!(bad.check().is_err());
+    }
+
+    /// Qwen 4 entirely on a 16 GB card (ISTA's IQ3_XXS, and UkisAI's Swift in the same layout): the MTP layer in the model
+    /// file drafts (no `[draft]`, no `-md`), and the n-gram table and the draft vocabulary are Tess' files, as measured, so
+    /// the Qwen 4 recipes keep one copy of the 41 GB table.
+    #[test]
+    fn qwen4_on_16gb_drafts_from_the_model_file_and_shares_tess_tables() {
+        let all = builtin();
+        let models = std::path::Path::new("/m");
+        let after = |args: &[String], flag: &str| {
+            args[args.iter().position(|a| a == flag).unwrap() + 1].clone()
+        };
+        let tess = all.iter().find(|r| r.id == "tess-35b-a3b").unwrap();
+        let tess_args = tess.run_args(models);
+        for id in ["qwen4-35b-a3b-ista", "swift-qwen4-35b-a3b"] {
+            let r = all.iter().find(|r| r.id == id).unwrap();
+            assert!(r.draft.is_none() && r.mmproj.is_none(), "{id}");
+            let args = r.run_args(models);
+            assert_eq!(after(&args, "--spec-type"), "draft-mtp", "{id}");
+            assert!(!args.iter().any(|a| a == "-md"), "{id}");
+            assert_eq!(after(&args, "-ngl"), "99", "{id}");
+            assert_eq!(
+                after(&args, "--ple"),
+                after(&tess_args, "--ple"),
+                "{id}: Tess' n-gram table"
+            );
+            assert_eq!(r.run_env(models), tess.run_env(models), "{id}");
+            assert_eq!(r.run.context, Some(32768));
+            assert_eq!(r.requires.vram_gib, Some(16));
+            assert!(r.requires.vram_is_minimum);
+            let f = r.fetches();
+            assert_eq!(f.len(), 3, "{id}: model, n-gram table, vocabulary");
+            assert_eq!(f[1].repo, "sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF");
+            assert_eq!(f[1].size, 40960920384);
+        }
     }
 
     /// `[[run.variant]]`: the largest floor the GPU reaches wins, flags keep one value, smaller cards keep the base.

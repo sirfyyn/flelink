@@ -24,6 +24,15 @@
       draft: 2006806272, extra: 41863742496, fle: true, requires: { ram_gib: 32, vram_gib: 30, vram_is_minimum: true } },
     { id: "tess-35b-a3b-24gb", title: "Tess 35B-A3B (Qwen 4), 24 and 16 GB", what: "smaller quant; on 16 GB the experts stay in RAM",
       size: 21024985248, draft: 2006806272, extra: 41863742496, fle: true, requires: { ram_gib: 32, vram_gib: 16, vram_is_minimum: true } },
+    // Qwen 4 ganz auf einer 16-GB-Karte (Newsticker #2, 12.12.2026): ISTAs GSQ-RCO IQ3_XXS und UkisAIs Swift in derselben
+    // Dateiform, Rezepte qwen4-35b-a3b-ista und swift-qwen4-35b-a3b. Der Entwurfskopf (MTP) steckt in der Modelldatei
+    // (`draftInFile`); `extra`: n-Gramm-Tabelle und Vokabelliste von Tess (40.960.920.384 + 404.594 Byte, von der Platte).
+    { id: "qwen4-35b-a3b-ista", title: "Qwen 4 35B-A3B, ISTA 3-bit", what: "Qwen 4 entirely on a 16 GB card, draft head in the file",
+      size: 15537914144, extra: 40961324978, extraWhat: "that stay on the disk (the n-gram table)", draftInFile: true, fle: true,
+      requires: { ram_gib: 16, vram_gib: 16, vram_is_minimum: true } },
+    { id: "swift-qwen4-35b-a3b", title: "Swift Qwen 4 35B-A3B (UkisAI), 3-bit", what: "Qwen 4 retrained to think less, the same file layout",
+      size: 15537914080, extra: 40961324978, extraWhat: "that stay on the disk (the n-gram table)", draftInFile: true, fle: true,
+      requires: { ram_gib: 16, vram_gib: 16, vram_is_minimum: true } },
     { id: "fle-iq3-m", title: "Qwen3.8-Flash-Next", what: "125B mixture of experts, 88.9 GB", size: 88872241728, fle: true, expertsInRam: true },
     { id: "deepseek-v41-ista-dspark", title: "DeepSeek V4.1 Flash + DSpark", what: "763B mixture of experts, 232 GiB", size: 248834257920, draft: 5216519072, fle: true,
       requires: { ram_gib: 120, vram_gib: 32 } },
@@ -60,6 +69,12 @@
       note: "24 GB simulated on a 32 GB card (memory of an RTX 4090; we have no real 24 GB card), 64k context, vision on the CPU, 7 Dec 2026; 194.5 with Qwen's own draft head" },
     { id: "tess-35b-a3b-24gb", tok: 76.1, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
       note: "16 GB RTX PRO 2000, experts in RAM with a 9.5 GB cache on the card, 40k context, Ryzen 9 9950X3D with 128 GB RAM, 7 Dec 2026; 66.0 with Qwen's own draft head; a slower CPU will be slower" },
+    // Qwen 4 ganz auf 16 GB, recipe notes (qwen4-35b-a3b-ista, swift-qwen4-35b-a3b): FLE v1.5.0, 12 agent tasks without
+    // thinking, temperature 1.0, 4 runs each, A-B-B-A ISTA against Swift on 12 Dec; ISTA 124.6 against Tess on 11 Dec.
+    { id: "qwen4-35b-a3b-ista", tok: 123.5, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
+      note: "16 GB RTX PRO 2000, all 40 layers and the draft head on the card, engine v1.5.0, Ryzen 9 9950X3D with 128 GB RAM: agent tasks without thinking, temperature 1.0, A → B → B → A against Swift, 12 Dec 2026; 124.6 paired against Tess on 11 Dec" },
+    { id: "swift-qwen4-35b-a3b", tok: 120.0, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
+      note: "the same card and settings, paired A → B → B → A against the ISTA quant (123.5): −2.9 %, within the noise (95 % −12.2 to +4.9), 12 Dec 2026" },
     { id: "fle-iq3-m", tok: 91, at: (m) => m.vendor === "nvidia" && m.gpu >= 32 * GIB && m.ram >= 120 * GIB,
       note: "32 GB card, 128 GB RAM, with the engine's MTP draft head started by hand; flelink run starts it without the head so far" },
     { id: "fle-iq3-m", tok: 15, about: true, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB && m.ram === 64 * GIB,

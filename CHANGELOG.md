@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Qwen 4 entirely on a 16 GB card: 123.5 tok/s.** Two new recipes for 16 GB cards, both on engine v1.5.0:
+  `qwen4-35b-a3b-ista` runs ISTA DASLab's 3-bit GSQ-RCO quant of Qwen4-35B-A3B (IQ3_XXS, 15.5 GB) with all 40 layers on
+  the card and drafts with the MTP layer inside the model file (three tokens ahead, no separate draft model);
+  `swift-qwen4-35b-a3b` runs UkisAI's Swift Qwen4-35B-A3B, retrained to think less, in the same layout. Measured on one
+  16 GB RTX PRO 2000 on 12 agent tasks without thinking (temperature 1.0, four runs each, paired A-B-B-A): 123.5 tok/s
+  decode for ISTA and 120.0 for Swift (−2.9 %, 95 % −12.2 to +4.9, within the noise); paired against Tess with its experts
+  in RAM on the same card, ISTA made 124.6 against 76.1. With thinking on the same tasks Swift thought for a median of 396
+  tokens against 822 (one run, one seed). Both use Tess' n-gram table and draft vocabulary, as they were measured, so the
+  Qwen 4 recipes share one 41 GB download. The model, its 32k context and the draft head take about 15,600 of the card's
+  16,311 MiB; a card that also drives a screen may need other GPU programs closed. The setup of
+  [Newsticker #2](https://youtu.be/HCzIV8wGINM).
+- **flelink.run:** the 16 GB page and the Qwen 4 page show both recipes with their measurements, the video and
+  [the article](https://sirfyyn.de/en/blog/newsticker-2/). The Qwen 4 page's description said 241.9 tok/s for 32 GB,
+  which nothing in the repo backs; it now says 239.5 like the page itself.
+
 ## 0.1.22 (2026-12-08)
 
 - **Kate reads images.** A recipe can now bring the model's vision encoder (`[mmproj]`, same fields as `[draft]`, path

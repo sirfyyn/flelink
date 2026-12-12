@@ -25,6 +25,8 @@ const model = (id) => fit.MODELS.find((m) => m.id === id);
 const gib = (bytes) => (bytes / fit.GIB).toFixed(bytes < 10 * fit.GIB ? 1 : 0);
 const verdict = (id, vendor, gpu, ram) => fit.verdict(model(id), fit.machine(vendor, gpu, ram)).fit;
 const mark = (v) => `<span class="v ${VCLASS[v]}">${v}</span>`;
+// a measured speed on a 16 GB card with 128 GB RAM, from MEASURED (written like the tables write it: 120, not 120.0)
+const tok16 = (id) => fit.MEASURED.find((x) => x.id === id && x.at(fit.machine("nvidia", 16, 128))).tok;
 
 // What the pages say beyond the rule. Sources: the recipe notes, the catalog notes and the main page.
 const PAGES = [
@@ -116,26 +118,46 @@ const PAGES = [
   // wird gesucht). Zahlen [M] aus der Quant-Karte von „Model und Speedup“ (Stand 07.12. 09:50); vor dem Release auf den dann
   // neuesten Stand bringen. {…}-Platzhalter: Rezept-Id, RAM (requires je Variante, Do abends), Video – pruefen.py bleibt rot, solange
   // einer steht, und ohne das Rezept in fit.js baut das Skript die Seite gar nicht.
+  // 12.12.2026 (Newsticker #2, Max „1-4“, Punkt 4): ISTAs GSQ-RCO IQ3_XXS und UkisAIs Swift ganz auf 16 GB dazu. Zahlen [M] aus den
+  // Rezeptnotizen (qwen4-35b-a3b-ista, swift-qwen4-35b-a3b); die Beschreibung nannte 241,9 für 32 GB, wofür es im Repo keine
+  // Quelle gibt, jetzt 239,5 wie Einleitung, MEASURED und README.
   {
-    slug: "qwen4-35b", ids: ["tess-35b-a3b", "tess-35b-a3b-24gb"],
-    name: "Qwen 4 35B (Tess)",
+    slug: "qwen4-35b", ids: ["tess-35b-a3b", "tess-35b-a3b-24gb", "qwen4-35b-a3b-ista", "swift-qwen4-35b-a3b"],
+    name: "Qwen 4 35B (Tess, ISTA, Swift)",
     title: "Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU",
-    desc: "Qwen 4 35B-A3B as Tess with FLE Link: 241.9 tokens/s on a 32 GB card, 244.0 on 24 GB, 76.1 on a 16 GB card. One command, every number measured.",
-    lead: "Qwen 4 35B-A3B is a mixture-of-experts model with 35 billion parameters, of which about 3 billion work on each token. Tess is our quant of it: the experts at four to five bits, the hyper-connections at sixteen, the refusal direction removed, plus our own draft head (MTP v2) that proposes three tokens at a time. On a 32 GB card that head makes Tess 26 % faster than Qwen's own head does (239.5 against 189.5 tokens/s). With the same head, Tess and unsloth's UD-Q4_K_XL of the same size are equally fast, so the speed comes from the head, not from the quant.",
+    desc: "Qwen 4 35B-A3B with FLE Link: 123.5 tokens/s entirely on a 16 GB card with ISTA's 3-bit quant, Tess at 239.5 on 32 GB and 244.0 on 24 GB. One command, every number measured.",
+    lead: "Qwen 4 35B-A3B is a mixture-of-experts model with 35 billion parameters, of which about 3 billion work on each token. Tess is our quant of it: the experts at four to five bits, the hyper-connections at sixteen, the refusal direction removed, plus our own draft head (MTP v2) that proposes three tokens at a time. On a 32 GB card that head makes Tess 26 % faster than Qwen's own head does (239.5 against 189.5 tokens/s). With the same head, Tess and unsloth's UD-Q4_K_XL of the same size are equally fast, so the speed comes from the head, not from the quant. On a 16 GB card a 3-bit quant fits entirely on the card instead: ISTA DASLab's, and UkisAI's Swift Qwen 4 in the same layout (<a href=\"#on-16gb\">below</a>).",
     // Dateien [M, Model und Speedup 07.12.]: Quant 32 GB 24.640.475.296 B, 24/16 GB 21.024.985.248 B; dazu n-Gramm/PLE-Tabelle
     // 40.960.920.384 B (von der NVMe, nicht im VRAM), MTP-v2-Kopf 2.006.806.272 B, Bildteil 902.822.112 B → 65 bis 69 GB [R].
     // Rezept-Id Arbeitsname tess-35b-a3b (noch kein Rezept), Engine FLE v1.5.0 (Tag Fr 11.12.); endgültige Zahlen Do abends.
-    needs: "One NVIDIA card from 16 GB, 32 GB of RAM and 65 to 69 GB on a fast NVMe: Qwen 4 brings a 41 GB n-gram table that is read from the disk, not held on the card. FLE Link installs the FLE engine v1.5.0 for this recipe. On 16 GB the experts that do not fit on the card stay in RAM.",
+    needs: "For Tess one NVIDIA card from 16 GB, 32 GB of RAM and 65 to 69 GB on a fast NVMe: Qwen 4 brings a 41 GB n-gram table that is read from the disk, not held on the card. FLE Link installs the FLE engine v1.5.0 for this recipe. On 16 GB the experts that do not fit on the card stay in RAM. The 3-bit recipes (ISTA, Swift) need one NVIDIA card from 16 GB and about 57 GB on a fast NVMe; they share the n-gram table with Tess, and their RAM use was not measured.",
     more: [
       "Tess no longer refuses requests the original model refused for safety reasons. You are responsible for what you do with it.",
       "How close to the original (mean KL divergence over four kinds of text against the original BF16, lower is closer): at the same 4-bit n-gram table, Tess is on par with unsloth's UD-Q4_K_XL (0.0433 against 0.0439). Tess ships with that table in full precision (38 GiB, in system memory or on disk, not in VRAM), which brings it to 0.0370, 16 % closer. The download also has the refusal direction removed, which on purpose moves it to 0.0480 against the original.",
       "Benchmarks against unsloth's UD-Q4_K_XL on the same engine: GSM8K 242 against 247 of 250, LiveCodeBench 37 against 39 (50 against 51 with thinking), ARC-Challenge 94.0 against 94.3 %. None of these differences is significant (paired McNemar test, p 0.125 for GSM8K and higher for the rest; ARC compared by totals, three to four tasks apart).",
       "The 16 and 24 GB recipe uses a smaller quant (19.6 GiB). At the same 4-bit n-gram table it is on par with unsloth's UD-IQ4_XS of the same size (0.0628 against 0.0643); with the full-precision table it ships with, 0.0576, 10 % closer. The benchmarks are not significantly different.",
       "Speeds on agent tasks (24 tasks, 8 to 33k tokens of prompt, temperature 1.0), each paired A → B → B → A against Qwen's own draft head on the same card: 32 GB 239.5 against 189.5 tok/s (+26 %), 24 GB 244.0 against 194.5 (+25 %), 16 GB 76.1 against 66.0 (+15 %). On 16 GB the speed depends on the CPU and the RAM: a Ryzen 9 9950X3D with 128 GB RAM, a slower machine will be slower.",
-      "Vision works with both recipes: 87.6 % (32 GB) and 87.0 % (24 and 16 GB, vision projector on the CPU) on 900 MMMU and ChartQA questions.",
+      "Vision works with both Tess recipes: 87.6 % (32 GB) and 87.0 % (24 and 16 GB, vision projector on the CPU) on 900 MMMU and ChartQA questions. The 3-bit recipes start without the vision projector, as they were measured.",
       "Licence: Apache-2.0, like Qwen 4; the MTP v2 head is ours and started from beanscrack's CodeMTP (Apache-2.0). The training data and their credits are listed in the NOTICE file of the model.",
+      "The 3-bit recipes run other people's files unchanged: <code>qwen4-35b-a3b-ista</code> ISTA DASLab's GSQ-RCO IQ3_XXS of Qwen 4, <code>swift-qwen4-35b-a3b</code> UkisAI's Swift Qwen 4 in the same layout. Both are Apache-2.0 (Swift: see the NOTICE in its repo). They draft with the MTP layer inside the model file and use Tess' n-gram table and draft vocabulary, as they were measured; it is the same table, unchanged from Qwen's checkpoint, so the Qwen 4 recipes share one 41 GB download.",
+      "If <code>flelink run qwen4-35b-a3b-ista</code> answers \"no recipe\", your FLE Link is older than the recipe: update it (<code>flelink update</code>) or start the recipe from its file, <code>flelink run https://raw.githubusercontent.com/sirfyyn/flelink/main/crates/flelink-core/recipes/qwen4-35b-a3b-ista.toml</code> (the same with <code>swift-qwen4-35b-a3b.toml</code>).",
     ],
+    // Messungen [M] 10.–12.12.2026 auf Titan GPU1 (Rezeptnotizen): Tempo abba-swift/abba-ista-2, Denken denk/ista|swift.out,
+    // KLD kld.log/swift-kld.log (Mittel aus E/W/K/Agent), Grafikspeicher Titan-Telemetrie.
+    extra: `<h2 id="on-16gb">Qwen 4 entirely on a 16 GB card</h2>
+<p>Tess keeps its experts in RAM on a 16 GB card. ISTA DASLab's 3-bit quant (GSQ-RCO IQ3_XXS, 15.5 GB) is small enough to put all 40 layers on the card, and it carries Qwen's MTP layer as its own draft head, which proposes three tokens at a time. UkisAI's Swift Qwen 4, Qwen 4 retrained to think less, comes in the same layout. This is the setup of <a href="https://youtu.be/HCzIV8wGINM">Newsticker #2</a> (<a href="https://sirfyyn.de/en/blog/newsticker-2/">the article</a>).</p>
+<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">On one 16 GB card</th><th scope="col">Decode, no thinking</th><th scope="col">Thinking per agent task, median</th><th scope="col">Drift from the original</th></tr></thead><tbody>
+<tr><th scope="row">ISTA IQ3_XXS<small><code>flelink run qwen4-35b-a3b-ista</code></small></th><td><b>${tok16("qwen4-35b-a3b-ista")}</b> tok/s</td><td>822 tokens</td><td>0.140</td></tr>
+<tr><th scope="row">Swift IQ3_XXS (UkisAI)<small><code>flelink run swift-qwen4-35b-a3b</code></small></th><td><b>${tok16("swift-qwen4-35b-a3b")}</b> tok/s</td><td>396 tokens</td><td>0.143</td></tr>
+<tr><th scope="row">Tess, experts in RAM<small><code>flelink run tess-35b-a3b-24gb</code></small></th><td><b>${tok16("tess-35b-a3b-24gb")}</b> tok/s</td><td>not measured</td><td>not comparable: abliterated</td></tr>
+</tbody></table></div>
+<p class="fine">One RTX PRO 2000 (16 GB, no screen attached) in a Ryzen 9 9950X3D with 128 GB RAM, FLE engine v1.5.0, 10 to 12 Dec 2026. Decode: 12 agent tasks without thinking, temperature 1.0, four runs each, paired A → B → B → A, 24k context. ISTA against Swift: −2.9 % for Swift, within the noise (95 % −12.2 to +4.9). ISTA against Tess (11 Dec): 124.6 against 76.1 tok/s, +63.6 %. Thinking: the same 12 tasks with thinking at the default effort, one run with one seed, so a hint, not a verdict; the means were 2,128 and 1,609 tokens. Drift: mean KL divergence over four kinds of text against Qwen's original BF16, lower is closer; for Swift it includes the changes its retraining made on purpose. Both recipes start with the 32k context of the video: model, context and draft head then took about 15,600 of the card's 16,311 MiB. On a card that also drives your screen, close other programs that use the GPU first.</p>
+<p>At 3 bits the quant drifts further from the original than Tess' 4-bit quants (above). ISTA's model card reports this build at 100.2 % of the original's average over five benchmarks (AIME25, GPQA-Diamond, LiveCodeBench v6, Terminal-Bench 2.1, DeepSWE 1.1); UkisAI's card reports 54 % fewer thinking tokens for Swift on Terminal-Bench 2.1 (median). We did not repeat those benchmarks.</p>`,
     links: [
+      ["https://youtu.be/HCzIV8wGINM", "Qwen 4 entirely on a 16 GB card and Swift Qwen 4 tested: Newsticker #2 as a video"],
+      ["https://sirfyyn.de/en/blog/newsticker-2/", "Newsticker #2, the article"],
+      ["https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", "ISTA DASLab's GSQ-RCO quants of Qwen 4"],
+      ["https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF", "Swift Qwen 4 by UkisAI, GSQ-RCO layout"],
       ["https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF", "Tess on Hugging Face"],
       ["https://youtu.be/ebNRToIBq8o", "How Tess was made and measured, as a video"],
       ["https://youtu.be/koLnr6Ov_io", "Qwen 4 tested on day one: 16 GB GPU, public benchmarks, and 12 scenes it built"],
@@ -228,12 +250,19 @@ function modelPage(p) {
     h += `<tr><th scope="row">Apple Silicon Mac</th>${RAMS.map((r) => `<td>${mark(verdict(m.id, "apple", 0, r))}</td>`).join("")}</tr>\n`;
     h += `<tr><th scope="row">No GPU</th>${RAMS.map((r) => `<td>${mark(verdict(m.id, "none", 0, r))}</td>`).join("")}</tr>\n`;
     h += `</tbody></table></div>\n`;
-    if (m.fle) h += `<p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size ${gib(m.size + (m.draft || 0) + (m.mmproj || 0))} GiB including the draft model${m.mmproj ? " and the vision encoder" : ""}${m.extra ? `, plus ${gib(m.extra)} GiB that stay on the disk (the n-gram table) or go to the CPU (the vision projector)` : ""}.</p>\n`;
+    if (m.fle) h += `<p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size ${gib(m.size + (m.draft || 0) + (m.mmproj || 0))} GiB including the draft ${m.draftInFile ? "head, which is part of the model file" : "model"}${m.mmproj ? " and the vision encoder" : ""}${m.extra ? `, plus ${gib(m.extra)} GiB ${m.extraWhat || "that stay on the disk (the n-gram table) or go to the CPU (the vision projector)"}` : ""}.</p>\n`;
   }
   h += RULE + `\n${p.extra ? p.extra + "\n" : ""}<h2>Good to know</h2>\n<ul>${p.more.map((x) => `<li>${x}</li>`).join("")}</ul>\n`;
   h += `<h2>Sources</h2>\n<ul>${p.links.map(([u, t]) => `<li><a href="${u}">${esc(t)}</a></li>`).join("")}</ul>\n`;
   return [path, h + foot];
 }
+
+// What a card page says beyond the rule. 16 GB: Qwen 4 entirely on the card, as in Newsticker #2 (12 Dec 2026); the speeds
+// come from MEASURED like everywhere else.
+const CARD_NOTE = {
+  16: () =>
+    `<p>Qwen 4 35B-A3B fits entirely on a 16 GB card in 3 bits: ISTA DASLab's GSQ-RCO quant puts all 40 layers and its own draft head on the card and writes <b>${tok16("qwen4-35b-a3b-ista")}</b> tokens/s (<code>flelink run qwen4-35b-a3b-ista</code>), against ${tok16("tess-35b-a3b-24gb")} for Tess with its experts in RAM. UkisAI's Swift Qwen 4 in the same layout was as fast within the noise and, in one run, thought about half as long (<code>flelink run swift-qwen4-35b-a3b</code>). Shown in <a href="https://youtu.be/HCzIV8wGINM">Newsticker #2</a> (<a href="https://sirfyyn.de/en/blog/newsticker-2/">the article</a>); <a href="../models/qwen4-35b.html#on-16gb">how both were measured →</a></p>`,
+};
 
 function gpuPage(c) {
   const path = `gpu/${c}gb.html`;
@@ -243,6 +272,7 @@ function gpuPage(c) {
   let h = head(title, desc, path, ld(title, desc, path, [["FLE Link", ""], ["Your card", "gpu/"], [`${c} GB`, path]]));
   h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a> / <a href="./">Your card</a></p>\n<h1>${esc(title)}</h1>\n`;
   h += `<p>A ${c} GB NVIDIA card runs more than its memory suggests. For mixture-of-experts models the FLE engine keeps the experts in RAM and only the busiest ones on the GPU, so the RAM decides which model fits. With 128 GB of RAM the biggest model in the catalog that fits a ${c} GB card is <a href="../models/${PAGES.find((p) => p.ids.includes(best.id)).slug}.html">${esc(best.title)}</a>.</p>\n`;
+  if (CARD_NOTE[c]) h += CARD_NOTE[c]() + "\n";
   for (const r of RAMS) {
     h += `<h2>${c} GB card with ${r} GB of RAM</h2>\n<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">Model</th><th scope="col">Does it fit?</th><th scope="col">Measured on this hardware</th><th scope="col">One command</th></tr></thead><tbody>\n`;
     for (const m of fit.MODELS) {
