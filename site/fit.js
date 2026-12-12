@@ -36,7 +36,7 @@
   // the README, and the first-run recording on this page.
   const MEASURED = [
     { id: "llama-3.2-1b", tok: 91.0, at: (m) => m.vendor === "apple" && m.ram === 8 * GIB,
-      note: "MacBook Air M2, 8 GB: the recording at the top of this page (3 Nov 2026)" },
+      note: "MacBook Air M2, 8 GB, llama.cpp b11540 (Metal): the first-run recording on the main page (3 Nov 2026)" },
     { id: "katy-27b-dflash", tok: 104, at: (m) => m.vendor === "nvidia" && m.gpu >= 20 * GIB,
       note: "from 20 GB up all 66 layers are on the card; one run, engine direct, context 32768, in a machine with 128 GB RAM" },
     { id: "katy-27b-dflash", tok: 19.4, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
@@ -48,7 +48,7 @@
     // 0.1.20 and 2 runs; 163.6 through 0.1.19, 135.7 with 0.1.18 and engine v1.3.1). Not measured
     // again: 16 and 12 GB, an earlier measurement (FLE v1.3.0 source) with the memory limit simulated.
     { id: "kate-27b-dspine", tok: 174.0, at: (m) => m.vendor === "nvidia" && m.gpu >= 32 * GIB,
-      note: "with the recipe of FLE Link 0.1.21 (engine v1.4.1, KV f16, 64k context) on a 32 GB card with 128 GB RAM: agent tasks, temperature 1.0, 23 tasks, 4 runs each, 2 Dec 2026" },
+      note: "on engine FLE v1.4.1 with the recipe of 2 Dec 2026 (KV f16, 64k context), a 32 GB card and 128 GB RAM: agent tasks, temperature 1.0, 23 tasks, 4 runs each" },
     { id: "kate-27b-dspine", tok: 37.3, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
       note: "16 GB, 55 of 66 layers on the card; an earlier measurement (FLE v1.3.0 source, Nov 2026), simulated on a 32 GB card in a Ryzen 9 9950X3D with 128 GB RAM; a slower CPU will be slower" },
     { id: "kate-27b-dspine", tok: 14.1, at: (m) => m.vendor === "nvidia" && m.gpu === 12 * GIB,
@@ -61,11 +61,11 @@
     { id: "tess-35b-a3b-24gb", tok: 76.1, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
       note: "16 GB RTX PRO 2000, experts in RAM with a 9.5 GB cache on the card, 40k context, Ryzen 9 9950X3D with 128 GB RAM, 7 Dec 2026; 66.0 with Qwen's own draft head; a slower CPU will be slower" },
     { id: "fle-iq3-m", tok: 91, at: (m) => m.vendor === "nvidia" && m.gpu >= 32 * GIB && m.ram >= 120 * GIB,
-      note: "32 GB card, 128 GB RAM, with the engine's MTP draft head started by hand; flelink run starts it without the head so far" },
+      note: "32 GB card, 128 GB RAM, with the engine's MTP draft head started by hand; fle run starts it without the head so far" },
     { id: "fle-iq3-m", tok: 15, about: true, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB && m.ram === 64 * GIB,
       note: "16 GB card, 64 GB RAM (8 Nov 2026)" },
     { id: "deepseek-v41-ista-dspark", tok: 49.9, at: (m) => m.vendor === "nvidia" && m.gpu >= 32 * GIB && m.ram >= 120 * GIB,
-      note: "32 GB card, 128 GB RAM (120 GB for the model, 8 GB left to the system), through FLE Link, median of three (5 Nov 2026); 37.2 without the draft" },
+      note: "32 GB card, 128 GB RAM (120 GB for the model, 8 GB left to the system), FLE v1.2.5 through FLE Link, median of three (5 Nov 2026); 37.2 without the draft" },
     { id: "rin-deepseek-v41-dspark", tok: 53.4, at: (m) => m.vendor === "nvidia" && m.gpu >= 32 * GIB && m.ram >= 120 * GIB,
       note: "32 GB card, 128 GB RAM, FLE v1.2.6; lossy, see the model card" },
   ];

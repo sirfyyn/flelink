@@ -1,36 +1,48 @@
-# FLE Link
+# FLE 2.0
 
-> FLE Link runs big local AI models in one command. It reads your machine, installs the inference engine that fits,
-> downloads a model that fits, picks the settings and serves an OpenAI- and Anthropic-compatible API, a browser Studio
-> and a desktop app. Open source (MIT), no account, no tracking
-> (one anonymous count per install, off with DO_NOT_TRACK=1). macOS, Linux, Windows.
+> FLE runs big local AI models in one command. Version 2.0 ships the FLE engine (a llama.cpp fork), the FLE Link app
+> (terminal interface, browser interface, desktop app) and a status monitor as one package. It reads your machine,
+> downloads a model that fits, picks the settings and serves an OpenAI- and Anthropic-compatible API. Open source (MIT),
+> no account, no tracking (one anonymous count per install, off with DO_NOT_TRACK=1). macOS, Linux, Windows.
+> The FLE engine needs an NVIDIA card; on a Mac (Metal) and without a GPU, FLE runs llama.cpp.
 
-With the FLE engine (FastLocalExperts, a llama.cpp fork for mixture-of-experts models) FLE Link runs DeepSeek V4.1 Flash
-(763 billion parameters, 2-bit GGUF) at about 50 tokens per second on one 32 GB GPU with 128 GB RAM
-(120 GB of it for the model, 8 GB left to the system). The measurements and
-how they were taken are on https://sirfyyn.de/en/fle/.
+Measured on one 32 GB GPU with 128 GB RAM: Tess (Qwen 4 35B-A3B) at 239.5 tokens per second with FLE v1.5.0,
+Kate 27B at 174.0 with FLE v1.4.1, and DeepSeek V4.1 Flash (763 billion parameters, 2-bit GGUF) at about 50 tokens
+per second with FLE v1.2.5 (120 GB of the RAM for the model, 8 GB left to the system). DeepSeek V4.1 Flash and Rin run
+on the 1.2 line of the engine, which FLE 2.0 brings along. The measurements and how they were taken are on
+https://flelink.run/models/ and https://sirfyyn.de/en/fle/.
 
 Install:
 
     curl -fsSL https://flelink.run/install.sh | sh        (macOS, Linux)
     irm https://flelink.run/install.ps1 | iex             (Windows)
 
+Run a recipe:
+
+    fle run tess-35b-a3b
+
+`flelink` still works as a second name for `fle`.
+
 ## Pages
 
-- [FLE Link](https://flelink.run/): the first run uncut, which model fits which card, the speed comparison, what happens when things break
+- [FLE](https://flelink.run/): the first run uncut, which model fits which card, the speed comparison, what happens when things break
+- [Open Weights](https://flelink.run/models/): every model in the catalog with its size, measured speed and command
+- [Your card](https://flelink.run/gpu/): which models fit a 12, 16, 24 or 32 GB NVIDIA card
+- [llama.cpp vs Ollama vs FLE](https://flelink.run/compare/llama-cpp-vs-ollama.html): the three compared from their own docs
 - [Privacy](https://flelink.run/privacy.html): what the site and the program do with data
 - [Terms of use](https://flelink.run/terms.html)
 
 ## Source and documentation
 
-- [FLE Link on GitHub](https://github.com/sirfyyn/flelink): source, releases, README
+- [FLE on GitHub (FastLocalExperts)](https://github.com/sirfyyn/FastLocalExperts): the engine and, from 2.0, the whole package
+- [FLE Link 0.1.x and this website](https://github.com/sirfyyn/flelink): source, README
 - [How it works](https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md): every rule and number
 - [Recipes](https://github.com/sirfyyn/flelink/blob/main/docs/RECIPES.md): model, engine and settings in one file
-- [FLE engine (FastLocalExperts)](https://github.com/sirfyyn/FastLocalExperts): the llama.cpp fork FLE Link installs for mixture-of-experts models
-- [FLE Durable](https://github.com/sirfyyn/fle-durable): an always-on local agent that runs next to the model
 
 ## Models
 
+- [Tess: Qwen 4 35B-A3B, our quant with our own draft head](https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF)
+- [Kate: a dense 27B with the DSpine draft head](https://huggingface.co/sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated)
 - [Rin: DeepSeek V4.1 Flash 1017, 2-bit GGUF](https://huggingface.co/sirfyyn/Rin-Deepseek-V4.1-Flash-1017-FLE-GGUF)
 - [DSpark draft model for DeepSeek V4.1 Flash](https://huggingface.co/sirfyyn/DeepSeek-V4.1-Flash-1017-DSpark-FLE-GGUF)
 - [All models on Hugging Face](https://huggingface.co/sirfyyn)

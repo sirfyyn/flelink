@@ -2,35 +2,35 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU · FLE Link</title>
-<meta name="description" content="Qwen 4 35B-A3B as Tess with FLE Link: 241.9 tokens/s on a 32 GB card, 244.0 on 24 GB, 76.1 on a 16 GB card. One command, every number measured.">
+<title>Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU · FLE</title>
+<meta name="description" content="Qwen 4 35B-A3B as Tess with FLE v1.5.0: 239.5 tokens/s on a 32 GB card, 244.0 on 24 GB, 76.1 on a 16 GB card. One command, every number measured.">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://flelink.run/models/qwen4-35b.html">
 <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="../favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="../favicon-64.png?v=2" type="image/png" sizes="64x64">
-<meta property="og:title" content="Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU · FLE Link">
-<meta property="og:description" content="Qwen 4 35B-A3B as Tess with FLE Link: 241.9 tokens/s on a 32 GB card, 244.0 on 24 GB, 76.1 on a 16 GB card. One command, every number measured.">
+<meta property="og:title" content="Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU · FLE">
+<meta property="og:description" content="Qwen 4 35B-A3B as Tess with FLE v1.5.0: 239.5 tokens/s on a 32 GB card, 244.0 on 24 GB, 76.1 on a 16 GB card. One command, every number measured.">
 <meta property="og:url" content="https://flelink.run/models/qwen4-35b.html">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="FLE Link">
+<meta property="og:site_name" content="FLE">
 <meta property="og:image" content="https://flelink.run/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://flelink.run/og.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU","description":"Qwen 4 35B-A3B as Tess with FLE Link: 241.9 tokens/s on a 32 GB card, 244.0 on 24 GB, 76.1 on a 16 GB card. One command, every number measured.","url":"https://flelink.run/models/qwen4-35b.html","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE Link","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE Link","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Models","item":"https://flelink.run/models/"},{"@type":"ListItem","position":3,"name":"Qwen 4 35B (Tess)","item":"https://flelink.run/models/qwen4-35b.html"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU","description":"Qwen 4 35B-A3B as Tess with FLE v1.5.0: 239.5 tokens/s on a 32 GB card, 244.0 on 24 GB, 76.1 on a 16 GB card. One command, every number measured.","url":"https://flelink.run/models/qwen4-35b.html","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Models","item":"https://flelink.run/models/"},{"@type":"ListItem","position":3,"name":"Qwen 4 35B (Tess)","item":"https://flelink.run/models/qwen4-35b.html"}]}]}</script>
 <link rel="stylesheet" href="../style.css?v=14">
 </head>
 <body>
 <header class="top"><div class="wrap top-in">
-  <a class="brand" href="../" aria-label="FLE Link home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> Link</span></a>
+  <a class="brand" href="../" aria-label="FLE home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> 2.0</span></a>
   <nav class="top-nav" aria-label="Main"><a href="../models/">Models</a><a href="../gpu/">Your card</a><a class="btn ghost" href="../#install">Install</a></nav>
 </div></header>
-<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a> / <a href="./">Models</a></p>
+<main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a> / <a href="./">Models</a></p>
 <h1>Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU</h1>
 <p>Qwen 4 35B-A3B is a mixture-of-experts model with 35 billion parameters, of which about 3 billion work on each token. Tess is our quant of it: the experts at four to five bits, the hyper-connections at sixteen, the refusal direction removed, plus our own draft head (MTP v2) that proposes three tokens at a time. On a 32 GB card that head makes Tess 26 % faster than Qwen's own head does (239.5 against 189.5 tokens/s). With the same head, Tess and unsloth's UD-Q4_K_XL of the same size are equally fast, so the speed comes from the head, not from the quant.</p>
-<div class="cmd"><code>flelink run tess-35b-a3b</code></div>
-<div class="cmd"><code>flelink run tess-35b-a3b-24gb</code></div>
+<div class="cmd"><code>fle run tess-35b-a3b</code></div>
+<div class="cmd"><code>fle run tess-35b-a3b-24gb</code></div>
 <h2>What you need</h2>
-<p>One NVIDIA card from 16 GB, 32 GB of RAM and 65 to 69 GB on a fast NVMe: Qwen 4 brings a 41 GB n-gram table that is read from the disk, not held on the card. FLE Link installs the FLE engine v1.5.0 for this recipe. On 16 GB the experts that do not fit on the card stay in RAM.</p>
+<p>One NVIDIA card from 16 GB, 32 GB of RAM and 65 to 69 GB on a fast NVMe: Qwen 4 brings a 41 GB n-gram table that is read from the disk, not held on the card. The recipe needs FLE v1.5.0 or newer, which FLE 2.0 includes. On 16 GB the experts that do not fit on the card stay in RAM.</p>
 <h2>Measured speed</h2>
 <div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">Recipe</th><th scope="col">Decode</th><th scope="col">Measured on</th></tr></thead><tbody>
 <tr><th scope="row">Tess 35B-A3B (Qwen 4)<small>Qwen 4 mixture of experts, abliterated, own draft head</small></th><td><b>239.5</b> tok/s</td><td>through this recipe (engine v1.5.0, 64k context) on one 32 GB RTX PRO 4500 with 128 GB RAM: agent tasks, temperature 1.0, A → B → B → A, 7 Dec 2026; 189.5 with Qwen's own draft head</td></tr>
@@ -57,18 +57,18 @@
 <tr><th scope="row">No GPU</th><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td></tr>
 </tbody></table></div>
 <p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size 21 GiB including the draft model, plus 39 GiB that stay on the disk (the n-gram table) or go to the CPU (the vision projector).</p>
-<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on. A size nobody measured yet? <code>flelink bench --task pagoda --share</code> posts yours to the <a href="https://github.com/sirfyyn/flelink/discussions/categories/benchmarks">benchmarks board</a>.</p>
+<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on.</p>
 <h2>Good to know</h2>
 <ul><li>Tess no longer refuses requests the original model refused for safety reasons. You are responsible for what you do with it.</li><li>How close to the original (mean KL divergence over four kinds of text against the original BF16, lower is closer): at the same 4-bit n-gram table, Tess is on par with unsloth's UD-Q4_K_XL (0.0433 against 0.0439). Tess ships with that table in full precision (38 GiB, in system memory or on disk, not in VRAM), which brings it to 0.0370, 16 % closer. The download also has the refusal direction removed, which on purpose moves it to 0.0480 against the original.</li><li>Benchmarks against unsloth's UD-Q4_K_XL on the same engine: GSM8K 242 against 247 of 250, LiveCodeBench 37 against 39 (50 against 51 with thinking), ARC-Challenge 94.0 against 94.3 %. None of these differences is significant (paired McNemar test, p 0.125 for GSM8K and higher for the rest; ARC compared by totals, three to four tasks apart).</li><li>The 16 and 24 GB recipe uses a smaller quant (19.6 GiB). At the same 4-bit n-gram table it is on par with unsloth's UD-IQ4_XS of the same size (0.0628 against 0.0643); with the full-precision table it ships with, 0.0576, 10 % closer. The benchmarks are not significantly different.</li><li>Speeds on agent tasks (24 tasks, 8 to 33k tokens of prompt, temperature 1.0), each paired A → B → B → A against Qwen's own draft head on the same card: 32 GB 239.5 against 189.5 tok/s (+26 %), 24 GB 244.0 against 194.5 (+25 %), 16 GB 76.1 against 66.0 (+15 %). On 16 GB the speed depends on the CPU and the RAM: a Ryzen 9 9950X3D with 128 GB RAM, a slower machine will be slower.</li><li>Vision works with both recipes: 87.6 % (32 GB) and 87.0 % (24 and 16 GB, vision projector on the CPU) on 900 MMMU and ChartQA questions.</li><li>Licence: Apache-2.0, like Qwen 4; the MTP v2 head is ours and started from beanscrack's CodeMTP (Apache-2.0). The training data and their credits are listed in the NOTICE file of the model.</li></ul>
 <h2>Sources</h2>
 <ul><li><a href="https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF">Tess on Hugging Face</a></li><li><a href="https://youtu.be/ebNRToIBq8o">How Tess was made and measured, as a video</a></li><li><a href="https://youtu.be/koLnr6Ov_io">Qwen 4 tested on day one: 16 GB GPU, public benchmarks, and 12 scenes it built</a></li><li><a href="https://sirfyyn.de/en/blog/qwen4-35b/">Qwen 4 on day one, the article</a></li><li><a href="https://github.com/sirfyyn/FastLocalExperts">The FLE engine</a></li></ul>
-<h2>Install FLE Link</h2>
+<h2>Install FLE 2.0</h2>
 <div class="cmd"><code>curl -fsSL https://flelink.run/install.sh | sh</code></div>
-<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. Open source, MIT. No account, no tracking: one anonymous count per install. <a href="../">What FLE Link does →</a></p>
+<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. One package: the engine, the FLE Link app and a status monitor. Open source, MIT. No account, no tracking: one anonymous count per install. <a href="../">What FLE does →</a></p>
 </main>
 <footer class="foot"><div class="wrap foot-in">
-  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> Link</span></div>
-  <nav aria-label="Links"><a href="../">FLE Link</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/flelink">Source</a><a href="https://github.com/sirfyyn/FastLocalExperts">FLE engine</a><a href="https://sirfyyn.de/en/#newsletter">Weekly email</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
+  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> 2.0</span></div>
+  <nav aria-label="Links"><a href="../">FLE</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/flelink">Source</a><a href="https://github.com/sirfyyn/FastLocalExperts">FLE engine</a><a href="https://sirfyyn.de/en/#newsletter">Weekly email</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
   <nav aria-label="Legal"><a href="../impressum.html">Impressum</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../datenschutz.html">Datenschutz</a></nav>
   <p class="fine">MIT licence · no cookies, no third-party trackers · © 2026 Max Bitzer</p>
 </div></footer>

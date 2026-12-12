@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- Banners for READMEs and model cards that point to FLE Link, in the look of flelink.run.
-     Open with ?v=engine|model|agent|rin|kate|any; render 2560×640 from a server in site/ (python3 -m http.server 8779), e.g.
+<!-- Banners for READMEs and model cards that point to FLE, in the look of flelink.run.
+     Open with ?v=engine|model|rin|kate|any (the agent variant was dropped for FLE 2.0); render 2560×640 from a server in site/ (python3 -m http.server 8779), e.g.
      chrome --headless --hide-scrollbars --window-size=2560,640 --screenshot=media/banner-any.png "http://127.0.0.1:8779/banner/banner.html?v=any"
      then sips -s format jpeg -s formatOptions 92 (media/banner-*.jpg are what READMEs and model cards show). -->
 <meta charset="utf-8">
-<title>FLE Link banner</title>
+<title>FLE banner</title>
 <style>
 @font-face{font-family:"DM Sans";font-weight:400 700;src:url("../fonts/dm-sans-latin-1.woff2") format("woff2")}
 @font-face{font-family:"JetBrains Mono";font-weight:400 500;src:url("../fonts/jetbrains-mono-latin-5.woff2") format("woff2")}
@@ -42,7 +42,7 @@ h1{margin:0;font-weight:700;font-size:44px;line-height:1.08;letter-spacing:-.02e
 <div class="wrap">
   <img class="logo" src="../logo.svg" alt="">
   <div class="text">
-    <div class="eyebrow"><b>FLE Link</b> · big models, one command</div>
+    <div class="eyebrow"><b>FLE 2.0</b> · big models, one command</div>
     <h1 id="h"></h1>
     <p class="sub" id="s"></p>
     <div class="cmd"><span class="p">$</span><span id="c"></span></div>
@@ -55,25 +55,22 @@ h1{margin:0;font-weight:700;font-size:44px;line-height:1.08;letter-spacing:-.02e
 <script>
 const V = {
   engine: ["Run FLE in <span class=grad>one command</span>",
-           "FLE Link installs the engine that fits your GPU, checks a model fits before it downloads, and serves it.",
+           "The engine and the FLE Link app in one package. It checks a model fits before it downloads, and serves it.",
            "curl -fsSL https://flelink.run/install.sh | sh"],
   model:  ["Run this model in <span class=grad>one command</span>",
-           "Installs the FLE engine, checks the model fits your machine, serves an OpenAI-compatible API.",
-           "flelink run fle-iq3-m"],
-  agent:  ["Run an agent <span class=grad>next to your model</span>",
-           "FLE Link starts FLE Durable on its Agent page with the model you run: always on, works from events.",
-           "curl -fsSL https://flelink.run/install.sh | sh"],
+           "The engine comes in the package. FLE checks the model fits your machine and serves an OpenAI-compatible API.",
+           "fle run fle-iq3-m"],
   rin:    ["Run Rin in <span class=grad>one command</span>",
-           "DeepSeek V4.1 Flash, 763B, at about 53 tokens/s on one 32 GB GPU. FLE Link installs the engine and fetches the model.",
-           "flelink run rin-deepseek-v41-dspark"],
+           "DeepSeek V4.1 Flash, 763B, at 53.4 tokens/s on one 32 GB GPU with FLE v1.2.6. FLE 2.0 brings that engine line and fetches the model.",
+           "fle run rin-deepseek-v41-dspark"],
   kate:   ["Run Kate in <span class=grad>one command</span>",
-           "Swift 1.5 27B without the refusal direction, as a healed IQ4_XS quant for one GPU. FLE Link installs the engine and fetches the model.",
-           "flelink run kate-27b-dspine"],
+           "Swift 1.5 27B without the refusal direction, as a healed IQ4_XS quant for one GPU. The engine comes with FLE 2.0, the model is fetched for you.",
+           "fle run kate-27b-dspine"],
   any:    ["Run local models in <span class=grad>one command</span>",
-           "Find this model in the Studio, see whether it fits before you download, and serve it.",
+           "Find this model in FLE Link, see whether it fits before you download, and serve it.",
            "curl -fsSL https://flelink.run/install.sh | sh"],
 };
-const [h, s, c] = V[new URLSearchParams(location.search).get("v") || "any"];
+const [h, s, c] = V[new URLSearchParams(location.search).get("v")] || V.any;
 document.getElementById("h").innerHTML = h;
 document.getElementById("s").textContent = s;
 document.getElementById("c").textContent = c;
