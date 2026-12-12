@@ -21,6 +21,9 @@ struct Cli {
     /// Keep engines, models and logs in this folder (default: per-user app data)
     #[arg(long, global = true)]
     home: Option<std::path::PathBuf>,
+    /// Without a command: open the chat and live numbers of a server that already runs (it keeps running on quit)
+    #[arg(long, value_name = "URL")]
+    attach: Option<String>,
     #[command(subcommand)]
     cmd: Option<Cmd>,
 }
@@ -666,7 +669,7 @@ fn run() -> Result<()> {
     // one anonymous count per data folder, never again after (flelink_core::count says what it sends and how to stop it)
     flelink_core::count::first_start(&home, "cli");
     match cli.cmd {
-        None => tui::run(&home),
+        None => tui::run(&home, cli.attach.as_deref()),
         Some(Cmd::Config {
             config,
             json,
