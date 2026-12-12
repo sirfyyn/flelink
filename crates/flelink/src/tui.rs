@@ -812,12 +812,11 @@ impl App {
 
     /// Download what is missing, start the engine, open the chat: the same for a recipe and a found model.
     fn begin_load(&mut self, r: Recipe) {
-        if self.ready.as_ref().is_some_and(|x| x.owned) || self.server.is_some() {
-            // one engine at a time: the running one stops first
-            self.live_gen.fetch_add(1, Ordering::SeqCst);
-            drop(self.server.take());
-            self.ready = None;
-        }
+        // one engine at a time: one started here stops first; one that was already running is only let go of
+        self.live_gen.fetch_add(1, Ordering::SeqCst);
+        drop(self.server.take());
+        self.ready = None;
+        self.turns.clear();
         self.err = None;
         self.info = None;
         self.load = Some(loading::Load::new(&r, &self.home.join("models")));
