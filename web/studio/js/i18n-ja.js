@@ -54,6 +54,7 @@ export const T = {
   "What should": "何を",
   "work on?": "してもらいますか？",
   "Explain mixture-of-experts": "mixture-of-experts を説明して",
+  "just now": "たった今",
   "Installing the engine": "エンジンをインストール中",
   "Unpacking the engine": "エンジンを展開中",
   "Loading the model": "モデルを読み込み中",
@@ -860,6 +861,7 @@ export const T = {
 };
 
 export const P = [
+  [/^(\d+) min ago$/, "$1 分前"], [/^(\d+) h ago$/, "$1 時間前"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "$1 GB RAM と $2 GB GPU で計測。このコンピューターは GPU と共有の $3 GB RAM です。"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "$1 GB RAM と $2 GB GPU で計測。このコンピューターは $3 GB RAM と $4 GB GPU です。"],
   [/^Download (\d[\d.,]* [KMGT]?B)$/, "ダウンロード（$1）"],

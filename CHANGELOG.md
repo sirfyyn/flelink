@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The time on a message and the notes under an answer follow your language.** "just now", "3 min ago" and notes like
+  "Answered without tools" stayed English in every language, because the chat's messages are left out of the page's
+  translation on purpose; they are translated where they are drawn now.
+
 ## 0.1.23 (2026-12-12)
 
 - **You see how far a start is.** While FLE Link installs the engine for a first start, and while the model loads, the
