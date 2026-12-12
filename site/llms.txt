@@ -25,7 +25,7 @@ Run a recipe:
 
 ## Pages
 
-- [FLE](https://flelink.run/): the first run uncut, which model fits which card, the speed comparison, what happens when things break
+- [FLE](https://flelink.run/): FLE 2.0 in one package (engine, FLE Link, monitor), the install command, the first run uncut, which model fits which card, the speed comparison, what happens when things break
 - [Open Weights](https://flelink.run/models/): every model in the catalog with its size, measured speed and command
 - [Your card](https://flelink.run/gpu/): which models fit a 12, 16, 24 or 32 GB NVIDIA card
 - [llama.cpp vs Ollama vs FLE](https://flelink.run/compare/llama-cpp-vs-ollama.html): the three compared from their own docs
