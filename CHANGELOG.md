@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.23 (2026-12-12)
+
 - **You see how far a start is.** While FLE Link installs the engine for a first start, and while the model loads, the
   card at the bottom left shows what is happening, a bar, the percentage, megabytes done of the total and the speed
   ("Installing the engine · 60 % · 351 MB / 590 MB · 3.6 MB/s"). On a phone, where the sidebar is hidden, the same shows
