@@ -848,3 +848,60 @@ table.t tr.bad td { color: var(--bad); }
 .advanced > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 600; padding: 10px 2px; }
 .advanced[open] > summary { margin-bottom: 8px; }
 .advanced > .card, .advanced > .callout { margin-bottom: 14px; }
+
+/* The cockpit on the Engine page (decision 2056): what the engine does now, the same picture as fle-status in the
+   terminal. Pink only for what is running right now, cyan while the prompt is read, grey at rest. */
+.cockpit { display: grid; gap: 14px; padding: 18px 20px; }
+.cockpit .faint { color: var(--faint); }
+.cockpit .num { font-variant-numeric: tabular-nums; }
+.ck-now { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; font-size: 13px; min-width: 0; }
+.ck-now b { font-weight: 600; }
+.ck-word { color: var(--faint); font-family: var(--mono); font-size: 12.5px; }
+.ck-word.on { color: var(--text); font-weight: 500; }
+.ck-word.on.reading { color: var(--cyan); }
+.ck-word.on.writing { color: var(--accent); }
+.ck-word.warn { color: var(--warn); }
+.ck-slot { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+.ck-strip { display: flex; height: 6px; border-radius: 3px; background: var(--soft-2); overflow: hidden; }
+.ck-strip i { display: block; height: 100%; transition: width 0.4s ease; }
+.ck-strip .p.reading { background: var(--cyan); }
+.ck-strip .p.held { background: var(--cyan); opacity: 0.45; }
+.ck-strip .r.writing { background: var(--accent); }
+.ck-strip .rest { background: var(--line-2); }
+.ck-main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
+.ck-decode, .ck-tile { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.ck-k { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12.5px; }
+.ck-hero { display: flex; align-items: flex-end; gap: 12px; margin: 6px 0 4px; }
+.ck-big { font-family: var(--mono); font-size: 56px; line-height: 1; font-weight: 500; color: var(--faint); letter-spacing: -0.02em; }
+.ck-big.live { color: var(--accent); }
+.ck-unit { display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); padding-bottom: 6px; }
+.ck-unit b { color: var(--text); font-weight: 600; }
+.ck-stats { display: flex; gap: 16px; font-size: 12.5px; font-family: var(--mono); margin-bottom: 8px; }
+.ck-cols { width: 100%; height: 96px; display: block; }
+.ck-cols rect { fill: var(--accent); opacity: 0.45; }
+.ck-cols rect.now { opacity: 1; }
+.ck-cols .base { stroke: var(--line-2); stroke-width: 1; }
+.ck-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); font-family: var(--mono); margin-top: 4px; }
+.ck-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ck-v { font-family: var(--mono); font-size: 20px; font-weight: 500; margin-top: 4px; color: var(--text); overflow-wrap: anywhere; }
+.ck-v small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.ck-tile.reading .ck-v { color: var(--cyan); }
+.ck-tile.rest .ck-v { color: var(--faint); }
+.ck-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ck-spark { display: flex; align-items: flex-end; gap: 2px; height: 26px; margin-top: 8px; }
+.ck-spark i { flex: 1; background: var(--cyan); opacity: 0.55; border-radius: 1px; }
+.ck-pos { display: grid; gap: 5px; margin-top: 8px; }
+.ck-posrow { display: grid; grid-template-columns: 12px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-size: 12px; font-family: var(--mono); }
+.ck-posrow .num { text-align: right; color: var(--muted); }
+.ck-bar { height: 6px; border-radius: 3px; background: var(--soft-2); overflow: hidden; margin-top: 8px; }
+.ck-posrow .ck-bar { margin-top: 0; }
+.ck-bar i { display: block; height: 100%; background: var(--faint); }
+.ck-bar.draft i { background: var(--muted); }
+.ck-bar.warn i { background: var(--warn); }
+.ck-mem { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+@media (max-width: 960px) { .ck-main { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .ck-tiles { grid-template-columns: minmax(0, 1fr); } .ck-big { font-size: 44px; } }
+@media (prefers-reduced-motion: reduce) { .ck-strip i { transition: none; } }
+.ck-mem .ck-v { font-size: 15px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.ck-mem .ck-k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ck-v small { margin-left: 5px; }

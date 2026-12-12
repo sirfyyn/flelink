@@ -36,6 +36,139 @@ pub fn parse_prometheus(text: &str) -> HashMap<String, f64> {
     out
 }
 
+/// Series without labels that the cockpit reads as they are: name in /metrics (without `llamacpp:`) -> key in `detail`.
+const PLAIN: [(&str, &str); 14] = [
+    ("kv_cells_used", "kv_used"),
+    ("kv_cells_total", "kv_total"),
+    ("uptime_seconds", "uptime"),
+    ("slots_total", "slots_total"),
+    ("prompt_tokens_total", "prompt_total"),
+    ("prompt_tokens_cached_total", "cached_total"),
+    ("prompt_seconds_total", "prompt_seconds"),
+    ("tokens_predicted_total", "predicted_total"),
+    ("tokens_predicted_seconds_total", "predicted_seconds"),
+    ("spec_decode_num_drafts_total", "drafts"),
+    ("spec_decode_num_accepted_tokens_total", "accepted"),
+    ("ctx_checkpoints_created_total", "checkpoints_created"),
+    ("ctx_checkpoints_restored_total", "checkpoints_restored"),
+    ("process_resident_bytes", "rss"),
+];
+
+/// The counters of the FLE engine that need their labels (positions, devices, the expert cache) and the gauges the cockpit on
+/// the Engine page shows: KV cells, uptime, checkpoints. Read from the same `/metrics` text the rates come from, so the engine
+/// is not asked more often. Keys are left out when the engine does not report them (llama.cpp upstream, an older FLE).
+pub fn fle_detail(text: &str) -> Map<String, Value> {
+    let mut out = Map::new();
+    let mut pos: Vec<(i64, f64)> = vec![];
+    let mut devices: Vec<(String, String, Option<f64>, Option<f64>)> = vec![];
+    let mut moe = Map::new();
+    let label = |labels: &str, key: &str| -> Option<String> {
+        let k = format!("{key}=\"");
+        let a = labels.find(&k)? + k.len();
+        let b = labels[a..].find('"')? + a;
+        Some(labels[a..b].to_string())
+    };
+    for line in text.lines() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((name, value)) = line.rsplit_once(' ') else {
+            continue;
+        };
+        let Ok(v) = value.trim().parse::<f64>() else {
+            continue;
+        };
+        let (name, labels) = match name.split_once('{') {
+            Some((n, l)) => (n.trim(), l.trim_end_matches('}')),
+            None => (name.trim(), ""),
+        };
+        let Some(name) = name.strip_prefix(P) else {
+            continue;
+        };
+        if let Some((_, k)) = PLAIN.iter().find(|(n, _)| *n == name) {
+            out.insert((*k).into(), json!(v));
+            continue;
+        }
+        match name {
+            "spec_decode_num_accepted_tokens_per_pos_total" => {
+                if let Some(p) = label(labels, "position").and_then(|p| p.parse().ok()) {
+                    pos.push((p, v));
+                }
+            }
+            "device_memory_used_bytes" | "device_memory_total_bytes" => {
+                let (Some(dn), Some(dt)) = (label(labels, "device"), label(labels, "type")) else {
+                    continue;
+                };
+                let at = match devices.iter().position(|d| d.0 == dn) {
+                    Some(at) => at,
+                    None => {
+                        devices.push((dn, dt, None, None));
+                        devices.len() - 1
+                    }
+                };
+                if name == "device_memory_used_bytes" {
+                    devices[at].2 = Some(v);
+                } else {
+                    devices[at].3 = Some(v);
+                }
+            }
+            "moe_cache_hits_total" | "moe_cache_misses_total" | "moe_cache_misses_cpu_total"
+                if label(labels, "model").as_deref() == Some("target") =>
+            {
+                let k = name
+                    .trim_start_matches("moe_cache_")
+                    .trim_end_matches("_total");
+                moe.insert(k.into(), json!(v));
+            }
+            _ => {}
+        }
+    }
+    if !pos.is_empty() {
+        pos.sort_by_key(|p| p.0);
+        out.insert(
+            "accept_pos".into(),
+            json!(pos.iter().map(|p| p.1).collect::<Vec<_>>()),
+        );
+    }
+    if !devices.is_empty() {
+        out.insert(
+            "devices".into(),
+            Value::Array(
+                devices
+                    .into_iter()
+                    .map(|(n, t, u, tot)| json!({"name": n, "type": t, "used": u, "total": tot}))
+                    .collect(),
+            ),
+        );
+    }
+    if !moe.is_empty() {
+        out.insert("moe".into(), Value::Object(moe));
+    }
+    out
+}
+
+/// The slot the cockpit shows: the first busy one, else the first. Prompt and reply in tokens, and the context.
+fn slot_detail(slots: &[Value]) -> Option<Value> {
+    let s = slots
+        .iter()
+        .find(|x| crate::settings::py_truthy(&x["is_processing"]))
+        .or_else(|| slots.first())?;
+    let n = |k: &str| s.get(k).and_then(Value::as_f64);
+    let decoded = s["next_token"]
+        .get(0)
+        .and_then(|t| t.get("n_decoded"))
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let prompt = match (n("n_prompt_tokens_processed"), n("n_prompt_tokens_cache")) {
+        (Some(p), c) => Some(p + c.unwrap_or(0.0)),
+        _ => n("n_prompt_tokens"),
+    };
+    Some(
+        json!({"id": s["id"], "busy": crate::settings::py_truthy(&s["is_processing"]), "n_ctx": s["n_ctx"],
+        "prompt": prompt, "decoded": decoded}),
+    )
+}
+
 fn round(x: f64, digits: i32) -> f64 {
     format!("{:.*}", digits as usize, x).parse().unwrap_or(x)
 }
@@ -95,6 +228,8 @@ struct Inner {
     busy: bool,
     last_rates: Map<String, Value>,
     last_slots: Map<String, Value>,
+    /// the latest FLE counters with their labels and the shown slot (fle_detail, slot_detail), for the cockpit
+    detail: Map<String, Value>,
 }
 
 #[derive(Clone)]
@@ -123,6 +258,7 @@ impl Live {
                 busy: false,
                 last_rates: Map::new(),
                 last_slots: Map::new(),
+                detail: Map::new(),
             })),
             wake: Arc::new(std::sync::Condvar::new()),
             watch_seconds: 20.0,
@@ -357,6 +493,7 @@ impl Live {
                     };
                     i.prev_url = base.clone();
                     i.metrics_available = None;
+                    i.detail.clear();
                 }
             }
             // while a response runs the engine is asked for /metrics every second tick and for /slots every sixth (the rates
@@ -386,6 +523,11 @@ impl Live {
                 }
                 let g = |k: &str| cur.get(&format!("{P}{k}")).copied().unwrap_or(0.0);
                 i.totals = json!({"generated": g("tokens_predicted_total"), "prompt": g("prompt_tokens_total"), "decode_calls": g("n_decode_total")});
+                let slot = i.detail.remove("slot");
+                i.detail = fle_detail(&text);
+                if let Some(slot) = slot {
+                    i.detail.insert("slot".into(), slot);
+                }
             } else if code == 404 || code == 501 {
                 self.inner.lock().unwrap().metrics_available = Some(false);
             }
@@ -408,6 +550,9 @@ impl Live {
                         let mut i = self.inner.lock().unwrap();
                         i.last_slots.insert("slots_busy".into(), json!(busy_n));
                         i.last_slots.insert("slots".into(), json!(slots.len()));
+                        if let Some(d) = slot_detail(&slots) {
+                            i.detail.insert("slot".into(), d);
+                        }
                     }
                 }
             }
@@ -415,6 +560,7 @@ impl Live {
             let mut i = self.inner.lock().unwrap();
             i.prev = None; // the next start (same port or not) begins a new count
             i.prev_url.clear();
+            i.detail.clear();
         }
         if let Some(h) = self
             .engine
@@ -477,7 +623,8 @@ impl Live {
             i.history.iter().cloned().collect()
         };
         json!({"now": now(), "history": hist, "metrics_available": i.metrics_available, "last_response": last_timed(&i.responses),
-            "totals": i.totals, "cache": self.engine.cache_snapshot(), "accept_logged": self.engine.accept_logged()})
+            "totals": i.totals, "cache": self.engine.cache_snapshot(), "accept_logged": self.engine.accept_logged(),
+            "detail": i.detail})
     }
 }
 
@@ -490,4 +637,45 @@ fn last_timed(r: &std::collections::VecDeque<Value>) -> Option<Value> {
         }
     }
     Some(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fle_detail_keeps_labels() {
+        let t = "# HELP x\nllamacpp:kv_cells_used 100\nllamacpp:kv_cells_total 1000\n\
+            llamacpp:spec_decode_num_accepted_tokens_per_pos_total{position=\"1\"} 5\n\
+            llamacpp:spec_decode_num_accepted_tokens_per_pos_total{position=\"0\"} 9\n\
+            llamacpp:device_memory_used_bytes{device=\"CUDA0\",type=\"gpu\"} 10\n\
+            llamacpp:device_memory_total_bytes{device=\"CUDA0\",type=\"gpu\"} 20\n\
+            llamacpp:moe_cache_hits_total{model=\"target\"} 7\nllamacpp:moe_cache_hits_total{model=\"draft\"} 1\n";
+        let d = fle_detail(t);
+        assert_eq!(d["kv_used"], json!(100.0));
+        assert_eq!(d["accept_pos"], json!([9.0, 5.0]));
+        assert_eq!(d["devices"][0]["name"], json!("CUDA0"));
+        assert_eq!(d["devices"][0]["used"], json!(10.0));
+        assert_eq!(d["devices"][0]["total"], json!(20.0));
+        assert_eq!(d["moe"]["hits"], json!(7.0));
+        // an engine without the FLE series: nothing made up
+        let up = fle_detail("llamacpp:prompt_tokens_total 5\n");
+        assert!(
+            up.get("kv_used").is_none() && up.get("devices").is_none() && up.get("moe").is_none()
+        );
+    }
+
+    #[test]
+    fn slot_detail_takes_the_busy_slot() {
+        let slots = vec![
+            json!({"id": 0, "n_ctx": 32768, "is_processing": false, "n_prompt_tokens": 50}),
+            json!({"id": 1, "n_ctx": 32768, "is_processing": true, "n_prompt_tokens_processed": 300,
+                   "n_prompt_tokens_cache": 700, "next_token": [{"n_decoded": 12}]}),
+        ];
+        let d = slot_detail(&slots).unwrap();
+        assert_eq!(d["id"], json!(1));
+        assert_eq!(d["prompt"], json!(1000.0));
+        assert_eq!(d["decoded"], json!(12.0));
+        assert!(slot_detail(&[]).is_none());
+    }
 }

@@ -727,10 +727,28 @@ export const DE = {
   "FLE Durable next to your model: an always-on local agent that works from events.": "FLE Durable neben deinem Modell: ein lokaler Agent, der immer läuft und auf Ereignisse hin arbeitet.",
   "Open the agent page": "Agent-Seite öffnen",
   "The agent plugin is off. Turn it on under Plugins to use it.": "Das Agent-Plugin ist aus. Unter Plugins einschalten, um es zu nutzen.",
+  // the cockpit on the Engine page (cockpit.js)
+  "Now": "Jetzt", "idle": "wartet", "reading": "liest", "writing": "schreibt",
+  "last reply": "letzte Antwort", "no reply yet": "noch keine Antwort", "avg": "Schnitt", "peak": "Spitze",
+  "reading the prompt now": "liest gerade den Prompt", "average since start": "Durchschnitt seit dem Start",
+  "Draft": "Entwurf", "off": "aus", "no draft tokens yet": "noch keine Entwurfstokens", "tok / step": "Tok. / Schritt",
+  "Prompt cache": "Prompt-Cache", "the engine does not report it": "die Engine meldet es nicht",
+  "Prompt time": "Prompt-Zeit", "before the first token, last answer": "vor dem ersten Token, letzte Antwort",
+  "after the first answer through FLE Link": "nach der ersten Antwort über FLE Link",
+  "KV cache": "KV-Cache", "tokens held by the slots": "Tokens in den Slots", "no expert cache": "kein Expertencache",
+  "reused": "wiederverwendet", "hits": "Treffer", "· prompt": "· Prompt", "· reply": "· Antwort",
 };
 
 // texts with a number, a size or a path in them
 export const DE_PATTERNS = [
+  // the cockpit on the Engine page (cockpit.js)
+  [/^last (\d+) s$/, "letzte $1 s"], [/^queued (\d+)$/, "wartend $1"], [/^slot (\d+)$/, "Slot $1"],
+  [/^Draft · (\d+) positions$/, "Entwurf · $1 Positionen"], [/^([\d.,]+ %) reused$/, "$1 wiederverwendet"],
+  [/^(.+) of (.+) tokens since start$/, "$1 von $2 Tokens seit dem Start"], [/^(.+) of (.+) tokens, last answer$/, "$1 von $2 Tokens, letzte Antwort"],
+  [/^(\d+) of (.+) slots busy · (\d+) queued$/, "$1 von $2 Slots belegt · $3 wartend"],
+  [/^engine (.+)$/, "Engine $1"], [/^checkpoints (.+)$/, "Checkpoints $1"], [/^free (.+ GiB)$/, "frei $1"],
+  [/^([\d.,]+ %) hits$/, "$1 Treffer"], [/^([\d.,]+ %) of misses on the CPU$/, "$1 der Fehltreffer auf der CPU"],
+  [/^([\d.,]+ %) accepted$/, "$1 angenommen"],
   [/^MTP head (there|missing), vocabulary file (there|missing)$/, (m, a, b) => `MTP-Kopf ${a === "there" ? "da" : "fehlt"}, Vokabeldatei ${b === "there" ? "da" : "fehlt"}`],
   [/^\((\d+) files? found on this machine\)$/, "($1 Datei(en) auf diesem Rechner gefunden)"],
   [/^Signed in as (.+), token (.+)\.$/, "Angemeldet als $1, Token $2."],

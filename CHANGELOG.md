@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A cockpit at the top of the Engine page.** What the engine does now (waiting, reading the prompt, writing a reply,
+  queued requests) and the context of the busy slot as one strip; decode speed large with its last minute and a half;
+  tiles for prefill, the draft (tokens per step and the acceptance of every draft position), the prompt cache and the
+  prompt time; one tile per GPU, RAM, KV cache and the expert cache. It is the same picture as the overview of
+  `fle-status` in the terminal and reads the same numbers: `/api/live` now carries a `detail` object with the FLE
+  counters that need their labels (draft positions, devices, expert cache) and the shown slot, taken from the `/metrics`
+  and `/slots` answers the live sampler gets anyway, so the engine is not asked more often. Pink marks only what is
+  running right now.
 - **Frozen: the agent, tools, accounts and remote access move to Settings > Advanced.** They stay in the program and keep
   working, but get no new work and may be removed in a later release (the Studio says so). The sidebar now shows Chat,
   Models, Engine and Settings; the Agent page (FLE Durable) is opened from Settings > Advanced, as are the chat's
