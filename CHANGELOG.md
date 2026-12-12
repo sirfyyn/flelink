@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A shorter Engine page in Simple.** Simple now shows the status with Start, the cockpit, how to use the model from
+  your tools once one runs, the model and context, and the log. The command preview, the FLE card (the cockpit's
+  numbers again), the request table and the MCP entry for the agent moved to Advanced, where everything stays. The tool
+  setup no longer comes before any model is loaded. Without a model, the page links to the Models page instead of an
+  empty list. While attached to a server FLE Link did not start, the model form is hidden, because that server
+  decides model and context.
+
 - **Recipes say how fast they are on your card.** A recipe can carry short `name` for lists and `[[measured]]` speeds,
   each for a range of GPU memory with where and how it was measured (see [docs/RECIPES.md](docs/RECIPES.md)). The
   Models page and the first run show the speed whose range holds this machine ("239.5 tok/s · measured on a card this

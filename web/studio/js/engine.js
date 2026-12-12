@@ -42,10 +42,18 @@ export function mount(main) {
     applyMode();
     renderLaunch(true);
     if (preview) renderPreview();
+    // these three show less in Simple (see applyMode)
+    renderConnect();
+    renderRequests();
+    renderFle();
   }
+  // Simple is the model, Start, the cockpit, the address for tools once a model runs, and the log (12 Dec 2026: it also
+  // had the command preview, the FLE card with the cockpit's numbers again, the request table and the tool setup before
+  // any model was loaded). Advanced has all of it.
   function applyMode() {
     const adv = mode === "advanced";
-    for (const k of ["profiles", "engines", "attach"]) boxes[k].hidden = !adv;
+    for (const k of ["profiles", "engines", "attach", "preview"]) boxes[k].hidden = !adv;
+    launchRow.classList.toggle("two", adv);
   }
   const boxes = {
     status: h("div", { class: "card pad-lg" }),
@@ -60,16 +68,16 @@ export function mount(main) {
     attach: h("div", { class: "card" }),
     log: h("div", { class: "card" }),
   };
+  const launchRow = h("div", { class: "grid" }, boxes.launch, boxes.preview);
   main.replaceChildren(topbar("Engine"), h("div", { class: "page" }, h("div", { class: "page-inner" },
     h("div", { class: "page-head" }, h("div", null, h("h2", null, "Engine"),
-      h("p", null, "FLE Link runs llama-server for you. Every start is a plain command that you can read, copy and change; "
-        + "a profile keeps a command of your own, placeholders and all.")), modeSwitch),
+      h("p", null, "Start a model and watch what the engine does while it answers. Advanced shows every setting, the exact command and other engines.")), modeSwitch),
     boxes.status,
     boxes.cockpit,
     boxes.fle,
     boxes.connect,
     boxes.requests,
-    h("div", { class: "grid two" }, boxes.launch, boxes.preview),
+    launchRow,
     boxes.profiles,
     h("div", { class: "grid two" }, boxes.engines, boxes.attach),
     boxes.log)));
@@ -337,6 +345,7 @@ export function mount(main) {
     const L = st.launch || {};
     const models = usableModels();
     const profiles = store.state?.profiles || [];
+    boxes.launch.hidden = false; // Simple hides it while attached to a server of its own (renderSimpleLaunch)
     if (mode === "simple") { renderSimpleLaunch(L, models); return; }
     const nvidia = (store.state?.system?.gpus || []).filter((g) => g.vendor === "nvidia");
 
@@ -416,6 +425,9 @@ export function mount(main) {
   }
 
   function renderSimpleLaunch(L, models) {
+    // attached to a server FLE Link did not start: its model and context are that server's, the form has nothing to set
+    boxes.launch.hidden = store.engine?.state === "attached";
+    if (boxes.launch.hidden) return;
     const modelSel = h("select", { class: "select", disabled: !models.length,
       onchange: (e) => { sel.model = e.target.value; save({ last_model: sel.model }); renderStatus(); refreshPreview(); bestCard?.reload(); } },
       models.length ? models.map((m) => h("option", { value: m.id, selected: m.id === sel.model }, `${m.name} · ${fmt.bytes(m.size)}`))
@@ -428,6 +440,9 @@ export function mount(main) {
           : `Starts with the profile “${profileName(sel.profile)}”.`))),
       h("div", { class: "stack" },
         field("Model", modelSel),
+        // no model yet: the way to one, instead of an empty list (the command card that said so is Advanced now)
+        models.length ? null : h("p", { class: "small", style: { margin: 0 } },
+          h("a", { href: "/models", "data-link": true }, "Download a model on the Models page")),
         field("Context", h("select", { class: "select", onchange: (e) => save({ launch: { context: Number(e.target.value) } }) },
           ctxOptions.map((c) => h("option", { value: c, selected: c === ctxValue }, `${fmt.ctx(c)} tokens`))),
         "Tokens the model can see at once; more needs more memory."),
@@ -849,11 +864,14 @@ export function mount(main) {
       try { model = (await fetch("/v1/models").then((r) => r.json())).data?.[0]?.id || ""; } catch { /* the card still shows the address */ }
     }
     let data;
+    // in Simple only once a model answers, and without the MCP entry (the agent that drives FLE Link is frozen, 1800)
+    const simple = mode === "simple";
+    if (simple && !up) { boxes.connect.hidden = true; return; }
     try { data = await get(`/api/connect?base=${encodeURIComponent(location.origin)}&model=${encodeURIComponent(model)}`); }
     catch { boxes.connect.hidden = true; return; }
     if (seq !== connectSeq) return;
     boxes.connect.hidden = false;
-    const tools = data.tools || [];
+    const tools = (data.tools || []).filter((x) => !(simple && x.id === "mcp"));
     const t = tools.find((x) => x.id === connectTool) || tools[0];
     if (!t) return;
     const pre = h("pre", { class: "code connect-code" }, t.text);
@@ -877,6 +895,7 @@ export function mount(main) {
   let reqBusy = false;
   async function renderRequests() {
     if (reqBusy) return;
+    if (mode !== "advanced") { boxes.requests.hidden = true; return; }
     reqBusy = true;
     let list = [];
     try { list = (await get("/api/live/requests")).requests || []; } catch { boxes.requests.hidden = true; reqBusy = false; return; }
@@ -914,8 +933,16 @@ export function mount(main) {
     try { r = await get("/api/engine/fle-status"); } catch { /* hidden below */ }
     fleBusy = false;
     const st = r?.available ? r.status : null;
-    boxes.fle.hidden = !st;
-    if (!st) return;
+    // in Simple only the engine's warnings: its numbers are the cockpit's above
+    const onlyWarn = mode !== "advanced";
+    boxes.fle.hidden = !st || (onlyWarn && !(st.warnings || []).length);
+    if (boxes.fle.hidden) return;
+    if (onlyWarn) {
+      patch(boxes.fle, h("div", { class: "card-head" }, icon("alert"), h("div", { class: "grow" }, h("h3", null, "The FLE engine reports"))),
+        ...(st.warnings || []).map((w) => h("div", { class: `callout ${w.level === "error" ? "bad" : "warn"}`, style: { marginTop: "10px" } },
+          icon("alert", "sm"), h("div", null, w.text, " ", h("code", { class: "mono" }, w.code)))));
+      return;
+    }
     const n = (v, d = 1) => (v === null || v === undefined ? "–" : Number(v).toFixed(d));
     const pct = (v) => (v === null || v === undefined ? "–" : `${Math.round(v * 100)} %`);
     const live = st.live?.since_start || {};
