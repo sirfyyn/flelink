@@ -1,5 +1,6 @@
 id = "katy-27b-dflash"
 title = "Katy 27B IQ4_XS + DFlash2 (FLE, for a 12 to 32 GB GPU)"
+name = "Katy 27B + DFlash2"
 note = "A dense 27B model with the DFlash2 draft. From 20 GB of GPU memory all 66 layers fit; below that the rest runs on the CPU. Decode at context 32768: 104 tok/s from 20 GB up, 19.4 at 16 GB (51 layers), 13.3 at 14 GB (42), 11.2 at 12 GB (33). One run each, Nov 2026, on the engine directly, not through FLE Link. Measured on a Ryzen 9 9950X3D with 120 GB RAM, 8 threads, on a 32 GB card (20 GB and up) and a 16 GB card, with the memory limited to simulate each size; a slower CPU or RAM will be slower below 20 GB. Licence: Swift Open License v1.0, see the model page."
 
 [model]
@@ -42,3 +43,22 @@ args = [
 ram_gib = 24
 vram_gib = 12
 vram_is_minimum = true
+
+# Gemessen (12.12.2026 aus flelink.run übernommen, site/fit.js): die Oberfläche zeigt das Tempo der passenden Kartengröße.
+
+[[measured]]
+tok_s = 104
+gpu_gib = 20
+on = "from 20 GB up all 66 layers are on the card; one run, engine direct, context 32768, in a machine with 128 GB RAM"
+
+[[measured]]
+tok_s = 19.4
+gpu_gib = 15
+gpu_gib_max = 20
+on = "16 GB card, 51 of 66 layers on it; one run, Ryzen 9 9950X3D with 128 GB RAM; a slower CPU will be slower"
+
+[[measured]]
+tok_s = 11.2
+gpu_gib = 11
+gpu_gib_max = 15
+on = "12 GB, 33 of 66 layers; one run, memory limited on a larger card to simulate the size"

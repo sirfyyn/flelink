@@ -17,7 +17,8 @@ const BUNDLED = { updater: "Updates", remote: "Remote access", recorder: "Record
 
 export function mount(main) {
   const unsub = [];
-  const page = h("div", { class: "page-inner", style: { maxWidth: "860px" } });
+  // left-aligned like the other pages, the cards 860 px wide (until 12 Dec 2026 the column sat in the middle)
+  const page = h("div", { class: "page-inner settings-col" });
   main.replaceChildren(topbar("Settings"), h("div", { class: "page" }, page));
 
   async function save(patch, quiet = false) {
@@ -51,6 +52,9 @@ export function mount(main) {
       } catch (e) { console.error(`plugin ${extra.id}:`, e); }
     }
     parts.push([105, advanced(frozen.filter(Boolean))]);
+    // the normal view: appearance, models folder, chat and about; the rest in the expert view (app.js, decision 2077)
+    const NORMAL = new Set([10, 20, 30, 110]);
+    for (const [order, el] of parts) if (el && !NORMAL.has(order)) el.classList?.add("expert-only");
     clear(page,
       h("div", { class: "page-head" }, h("div", null, h("h2", null, "Settings"),
         h("p", null, `Stored in ${store.state.data_dir}. Start settings for the engine live on the Engine page.`))),
@@ -264,13 +268,15 @@ export function mount(main) {
     return section("chat", "Chat", "Defaults for new answers. A chat can still turn thinking on or off from the message box.",
       h("label", { class: "field" }, h("span", null, "Sampling"),
         seg([["model", "The model's recommended values"], ["custom", "My own values"]], c.sampling, async (v) => { await save({ chat: { sampling: v } }, true); render(); })),
-      h("div", { class: "grid three" },
+      // the five values only to set them: with the model's values they stood there greyed out like fields (12 Dec 2026)
+      custom ? h("div", { class: "grid three" },
         field("Temperature", num("temperature", 0.05, 0, 2)),
         field("Top P", num("top_p", 0.01, 0, 1)),
-        field("Top K", num("top_k", 1, 0, 1000))),
-      h("div", { class: "grid three" },
+        field("Top K", num("top_k", 1, 0, 1000)),
         field("Min P", num("min_p", 0.01, 0, 1)),
-        field("Presence penalty", num("presence_penalty", 0.1, -2, 2)),
+        field("Presence penalty", num("presence_penalty", 0.1, -2, 2)))
+        : h("p", { class: "small muted", style: { margin: 0 } }, "Each model answers with the values its makers recommend. Choose “My own values” to set temperature, top P, top K, min P and the presence penalty yourself."),
+      h("div", { class: "grid three" },
         field("Answer length limit", h("input", { class: "input num", type: "number", min: 0, step: 256, value: c.max_tokens,
           onchange: (e) => save({ chat: { max_tokens: Math.max(0, Math.round(Number(e.target.value) || 0)) } }, true) }), "0 = no limit")),
       h("label", { class: "row" }, toggle(c.thinking, (v) => save({ chat: { thinking: v } }, true)),

@@ -1,7 +1,19 @@
 // Small DOM toolkit: element builder, icons, number formats, toasts, dialogs and the two live-data shapes
 // (sparkline, ring). No framework; every page builds plain elements with h().
+import { cardSize, speedFor } from "./pick.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+// A recipe's measured speed (pick.js speedFor) as one line: where its range holds this machine "239.5 tok/s · measured
+// on a card this size", elsewhere "239.5 tok/s · measured on 32 GB"; where and how in the tooltip. Null without one.
+export function speedLine(recipe, system) {
+  const s = speedFor(recipe, system);
+  if (!s) return null;
+  const n = Number(s.tok_s).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  return h("span", { class: `speed${s.here ? "" : " elsewhere"}`, title: s.on },
+    h("b", { class: "num" }, n), " tok/s · ",
+    h("span", null, s.here ? "measured on a card this size" : "measured on"), s.here ? null : ` ${cardSize(s)}`);
+}
 
 export function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
