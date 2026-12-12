@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **The first run suggests the model made for your computer.** Until now it offered the smallest model that fits, so a
+  32 GB card got Llama 3.2 1B. Now the first suggestion is the measured recipe with the highest GPU requirement that
+  still fits (Tess on 32 GB, the smaller Tess on 24 and 16 GB, Kate on 12 GB; downloads of 60 GB and more never come
+  first), with the small model beside it to try FLE Link quickly. Without an NVIDIA card it stays the small model. The
+  Models page shows the same recipe first, marked "Recommended for this computer". Rule and test: `web/studio/js/pick.js`,
+  `tests/pick.test.mjs`.
+- **Quieter pages.** The expert cache page and its sidebar entry appear only while an engine with the FLE expert cache
+  runs (elsewhere it showed four dashes and a developer note); the live panel shows one sentence instead of empty tiles
+  until a model runs, and no empty expert cache ring for engines without one; the machine switch at the top of the
+  sidebar appears only once another machine is paired. Pink is left for the main button and what is running: the
+  toggles in the composer, the API box, the second chart colour and the model's name in the greeting are neutral now.
+- **The suggestions speak your language.** Their second lines were English in every language, and a click sent the
+  English text to the model; now they are translated and the prompt is the text on the button.
+- **Phones.** The composer shows its chips as icons, so the send button stays on screen; the language and other
+  choices in Settings wrap instead of running off the card; a model's name no longer breaks in the middle.
+
 - **A cockpit at the top of the Engine page.** What the engine does now (waiting, reading the prompt, writing a reply,
   queued requests) and the context of the busy slot as one strip; decode speed large with its last minute and a half;
   tiles for prefill, the draft (tokens per step and the acceptance of every draft position), the prompt cache and the

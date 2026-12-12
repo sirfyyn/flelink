@@ -240,9 +240,18 @@ export function topbar(title, ...right) {
 
 // ----------------------------------------------------------------------------------------------- sidebar
 
-// The sidebar: chat, models, engine, the expert cache (how the server is doing), settings. Everything frozen (the agent page, tools, remote access) is under Settings > Advanced.
-const NAV = [["/", "chat", "Chat"], ["/models", "models", "Models"], ["/engine", "engine", "Engine"], ["/cache", "grid", "Expert cache"]];
+// The sidebar: chat, models, engine, settings. Everything frozen (the agent page, tools, remote access) is under Settings > Advanced.
+// The expert cache page appears only while an engine runs with the FLE expert cache (or reports its hit rate): for a
+// dense model or a plain llama.cpp it showed four dashes and a developer note in English (12 Dec 2026).
+const NAV = [["/", "chat", "Chat"], ["/models", "models", "Models"], ["/engine", "engine", "Engine"]];
+const CACHE = ["/cache", "grid", "Expert cache"];
 const SETTINGS = ["/settings", "settings", "Settings"];
+
+export function expertCacheOn() {
+  const e = store.engine || {};
+  const hit = store.liveMeta?.cache?.hit_rate;
+  return (e.plan?.args || []).includes("--moe-expert-cache-inserts") || (hit !== undefined && hit !== null) || !!e.service?.expert_cache;
+}
 
 let navKey = "";
 function renderNav() {
@@ -253,7 +262,7 @@ function renderNav() {
   // replaced the link under a pressed mouse button and the click got lost.
   // a plugin page appears here only when it asks for it (nav: true); the built-in ones are reached from Settings
   const pages = store.plugins.filter((p) => p.loaded && p.page && p.page.nav === true).map((p) => [p.page.path || `/p/${p.id}`, p.page.icon, p.page.title]);
-  const main = [...NAV, ...pages];
+  const main = [...NAV, ...(expertCacheOn() || path.startsWith("/cache") ? [CACHE] : []), ...pages];
   const isActive = (href) => (href === "/" ? path === "/" || path.startsWith("/c/") : path.startsWith(href));
   const key = `${path} ${activeDl} ${main.map((p) => p[0]).join(",")}`;
   if (key === navKey && nav.childElementCount) return;

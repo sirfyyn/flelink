@@ -36,6 +36,11 @@ export function createLivePanel() {
 
     const tiles = [];
     tiles.push(h("div", { class: "row between" }, h("h4", null, "Live"), stateBadge(e.state)));
+    // no engine yet: one sentence instead of four tiles of dashes (12 Dec 2026)
+    const running = ["ready", "attached", "starting"].includes(e.state);
+    if (!running && !hist.some((x) => x.decode)) {
+      tiles.push(h("p", { class: "small muted live-empty" }, "Speed, drafts and memory show here once a model runs."));
+    } else {
     tiles.push(h("div", { class: "tile" },
       h("div", { class: "k" }, h("span", null, "Generation"), h("span", { class: "faint" }, decodeNow !== null ? "now" : lr ? "last answer" : "")),
       h("div", { class: "v" }, countTo("live-decode", decode, fmt.rate), h("small", null, "tok/s")),
@@ -45,11 +50,13 @@ export function createLivePanel() {
       h("div", { class: "k", title: "How fast the model reads your message and the chat so far before it starts to answer" }, h("span", null, "Prompt reading (prefill)")),
       h("div", { class: "v" }, countTo("live-prefill", prefill, fmt.rate), h("small", null, "tok/s")),
       sparkline(hist.map((x) => x.prefill ?? null), { color: "var(--violet)", id: "pre" })));
+    // the expert cache ring only where there is one (FLE with its expert cache); elsewhere it stayed an empty circle
     tiles.push(h("div", { class: "tile" }, h("div", { class: "rings" },
       ring(accept, { color: "var(--cyan)", label: "Drafts accepted",
         help: "The model guesses a few tokens ahead and checks them; this is the share it kept. Higher is faster. Empty: the model drafts nothing." }),
-      ring(fle ? cacheHit : null, { color: "var(--fuchsia)", label: fle ? "Expert cache hits" : e.state === "attached" ? "Expert cache (not reported)" : "Expert cache (FLE only)",
-        help: "How often the GPU already had the expert a token needed, instead of reading it from RAM. Higher is faster. Only the FLE engine has this cache." }))));
+      fle ? ring(cacheHit, { color: "var(--violet)", label: "Expert cache hits",
+        help: "How often the GPU already had the expert a token needed, instead of reading it from RAM. Higher is faster. Only the FLE engine has this cache." }) : null)));
+    }
 
     const gpus = lastS.gpus || [];
     if (gpus.length) {
@@ -63,7 +70,7 @@ export function createLivePanel() {
     }
     tiles.push(h("h4", null, "Memory"));
     const memTile = h("div", { class: "tile gpu" });
-    if (lastS.ram_total) memTile.append(meter("System RAM", lastS.ram_used, lastS.ram_total));
+    if (lastS.ram_total) memTile.append(meter("System RAM", lastS.ram_used, lastS.ram_total, "violet"));
     if (lastS.engine_mem) memTile.append(h("div", { class: "row between small" }, h("span", null, "Engine process"), h("span", { class: "muted num" }, fmt.mem(lastS.engine_mem))));
     if (lastS.slots) memTile.append(h("div", { class: "row between small" }, h("span", { title: "How many requests the engine is answering at once, of how many it can" }, "Slots busy"), h("span", { class: "muted num" }, `${lastS.slots_busy || 0} of ${lastS.slots}`)));
     if (meta.totals?.generated) memTile.append(h("div", { class: "row between small" }, h("span", null, "Generated since start"), h("span", { class: "muted num" }, `${fmt.int(meta.totals.generated)} tokens`)));
