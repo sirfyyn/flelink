@@ -154,7 +154,7 @@ async function tick() {
       lastLive = live.history[live.history.length - 1].t;
     }
     store.liveMeta = { metrics_available: live.metrics_available, last_response: live.last_response,
-      totals: live.totals, cache: live.cache, accept_logged: live.accept_logged };
+      totals: live.totals, cache: live.cache, accept_logged: live.accept_logged, detail: live.detail || {} };
     emit("live");
     renderEngineCard();
 

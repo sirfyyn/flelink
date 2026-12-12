@@ -6,6 +6,7 @@ import { emit, on, refreshState, store, topbar, withEngine } from "./app.js";
 import { explainBlock, flagTitle, loadFlagTable } from "./flags.js";
 import { clear, confirmDialog, copyButton, copyText, debounce, fmt, h, icon, patch, stateBadge, toast } from "./ui.js";
 import { tr } from "./i18n.js";
+import { renderCockpit } from "./cockpit.js";
 
 const PLACEHOLDERS = [
   ["{engine}", "The llama-server of the engine picked for this profile"],
@@ -48,6 +49,7 @@ export function mount(main) {
   }
   const boxes = {
     status: h("div", { class: "card pad-lg" }),
+    cockpit: h("section", { class: "card cockpit", "aria-label": "Cockpit: what the engine does now" }),
     fle: h("div", { class: "card" }),
     connect: h("div", { class: "card" }),
     requests: h("div", { class: "card" }),
@@ -63,6 +65,7 @@ export function mount(main) {
       h("p", null, "FLE Link runs llama-server for you. Every start is a plain command that you can read, copy and change; "
         + "a profile keeps a command of your own, placeholders and all.")), modeSwitch),
     boxes.status,
+    boxes.cockpit,
     boxes.fle,
     boxes.connect,
     boxes.requests,
@@ -942,6 +945,7 @@ export function mount(main) {
 
   function renderAll() {
     syncSelection();
+    renderCockpit(boxes.cockpit);
     renderConnect();
     renderRequests();
     renderFle();
@@ -960,10 +964,11 @@ export function mount(main) {
   // every third live tick (about 3 s): answers of the Anthropic format carry no engine timings to watch for; patch()
   // leaves the table alone when nothing changed
   let reqTick = 0;
-  unsub.push(on("live", () => { if (reqTick++ % 3 === 0) { renderRequests(); renderFle(); } }));
+  unsub.push(on("live", () => { renderCockpit(boxes.cockpit); if (reqTick++ % 3 === 0) { renderRequests(); renderFle(); } }));
   unsub.push(on("enginelog", () => { if (store.engine?.log_seq !== logSeq) fetchLog(); }));
   unsub.push(on("engine", () => {
     renderStatus();
+    renderCockpit(boxes.cockpit);
     if (store.engine?.state !== lastState || store.engine?.service?.unit !== lastUnit) {
       lastState = store.engine?.state;
       lastUnit = store.engine?.service?.unit;
