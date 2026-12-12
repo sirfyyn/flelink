@@ -54,6 +54,8 @@ export const T = {
   "What should": "何を",
   "work on?": "してもらいますか？",
   "Explain mixture-of-experts": "mixture-of-experts を説明して",
+  "measured on a card this size": "同じサイズのカードで計測",
+  "measured on": "計測環境",
   "Answers come from the engine on this computer, and your chats stay here. Attach files with the paperclip or drop them here.": "回答はこのコンピューターのエンジンから届き、チャットはここに残ります。ファイルはクリップで添付するか、ここにドロップしてください。",
   "Recommended for this computer": "このコンピューターにおすすめ",
   "Small, to try first": "小さいモデルでまず試す",

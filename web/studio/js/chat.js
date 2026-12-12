@@ -9,7 +9,7 @@ import { addChild, ensureTree, indexOf, newId, pathOf, removeBranch, siblingsOf,
 import { createStreamRenderer, renderMarkdown } from "./md.js";
 import { host as appHost, canPickFolder, pickFolder, replaceMessages, swapNode } from "./app-bridge.js";
 import { showAppNow, toolCardEl, waitForApproval } from "./tools-ui.js";
-import { clear, confirmDialog, copyText, fmt, h, icon, mark, meter, openMenu, toast } from "./ui.js";
+import { clear, confirmDialog, copyText, fmt, h, icon, mark, meter, openMenu, speedLine, toast } from "./ui.js";
 import { loopGuardOn, repeatsItself } from "./loop-guard.js";
 import { createLivePanel } from "./live-panel.js";
 import { recommended, smallest } from "./pick.js";
@@ -458,8 +458,9 @@ function mountDirect(main, chatId, { seg }) {
       const list = [best, smallest(all, best)].filter(Boolean);
       const why = (x) => (x === best && x.fit?.kind === "recipe" ? "Recommended for this computer" : "Small, to try first");
       clear(recBox, list.map((x) => h("div", { class: "row between", style: { gap: "10px" } },
-        h("div", { style: { minWidth: 0 } }, h("div", { class: "small" }, x.title),
-          h("div", { class: "small faint" }, fmt.bytes(x.size), " · ", h("span", null, why(x)))),
+        h("div", { style: { minWidth: 0 } }, h("div", { class: "small", title: x.title }, h("b", null, x.name || x.title)),
+          h("div", { class: "small faint" }, fmt.bytes(x.size), " · ", h("span", null, why(x))),
+          speedLine(x, st.system)),
         h("button", { class: `btn sm${x === best ? " primary" : ""}`, onclick: async () => {
           try { await post(`/api/recipes/${encodeURIComponent(x.id)}/download`, {}); toast(`Downloading ${x.title}`); navigate("/models"); }
           catch (e) { toast(e.message, "bad"); }

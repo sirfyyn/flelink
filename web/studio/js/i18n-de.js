@@ -35,6 +35,8 @@ export const DE = {
   "Ask anything. Nothing leaves this computer.": "Frag, was du willst. Nichts verlässt diesen Rechner.",
   "What should": "Woran soll", "work on?": "arbeiten?",
   "Explain mixture-of-experts": "Erkläre Mixture-of-Experts", "Write a Python script": "Schreib ein Python-Skript",
+  "measured on a card this size": "auf einer Karte dieser Größe gemessen",
+  "measured on": "gemessen auf",
   "Answers come from the engine on this computer, and your chats stay here. Attach files with the paperclip or drop them here.": "Antworten kommen von der Engine auf diesem Rechner, und deine Chats bleiben hier. Dateien hängst du mit der Büroklammer an oder ziehst sie hierher.",
   "Recommended for this computer": "Empfohlen für diesen Rechner",
   "Small, to try first": "Klein, zum Ausprobieren",

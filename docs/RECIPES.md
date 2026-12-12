@@ -20,6 +20,7 @@ Later places replace earlier ones with the same `id`:
 ```toml
 id = "qwen38-fle-long"                # letters, digits, . _ - ; also the name for `flelink run`
 title = "Qwen3.8-Flash-Next FLE, 64k context"
+name = "Qwen3.8 long context"         # optional: the short name lists show; empty: the title
 note = "For long documents on a 32 GB card."
 
 [model]
@@ -94,7 +95,17 @@ tools = false
 temperature = 0.6
 top_p = 0.95
 max_tokens = 8000      # answer length limit (0 = no limit)
+
+[[measured]]           # optional, repeatable: a decode speed measured with this recipe, for a range of GPU memory
+tok_s = 91.0           # tokens per second while answering
+gpu_gib = 30           # from this much memory on the largest NVIDIA card (a 32 GB card reports about 31.8 GiB)
+gpu_gib_max = 0        # optional: below this much (0: no upper bound); a 16 GB card is gpu_gib = 15, gpu_gib_max = 20
+ram_gib = 120          # optional: at least this much RAM
+on = "32 GB card, 128 GB RAM, agent tasks, temperature 1.0, engine v1.2.6, 8 Nov 2026"   # where and how, required
 ```
+
+The Models page and the first run show the `[[measured]]` speed whose range holds the machine, with `on` as its source;
+on another machine they name the card size it was measured on. Put only numbers in it that this recipe produced.
 
 Built-in recipes with a draft model or engine flags of their own are TOML files in `crates/flelink-core/recipes/`
 (`deepseek-v41-ista`: DeepSeek-V4.1-Flash with the hot experts locked in RAM; `deepseek-v41-ista-dspark`: the same model

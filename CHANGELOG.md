@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Recipes say how fast they are on your card.** A recipe can carry short `name` for lists and `[[measured]]` speeds,
+  each for a range of GPU memory with where and how it was measured (see [docs/RECIPES.md](docs/RECIPES.md)). The
+  Models page and the first run show the speed whose range holds this machine ("239.5 tok/s · measured on a card this
+  size", the source in the tooltip), on another machine the card size it was measured on. The built-in recipes carry
+  the numbers flelink.run shows: Tess 239.5 tok/s on 32 GB, the smaller Tess 244.0 on 24 GB (simulated) and 76.1 on 16 GB,
+  Kate 174.0 on 32 GB, Katy 104 from 20 GB, Rin 53.4 and DeepSeek V4.1 Flash with DSpark 49.9 on 32 GB with 128 GB RAM.
+  Lists show "Tess 35B-A3B (Qwen 4)" instead of the repository name. A recipe file that uses the new fields is refused
+  by FLE Link 0.1.22 and older (unknown fields), as `[[extra]]` was before 0.1.22.
 - **The first run suggests the model made for your computer.** Until now it offered the smallest model that fits, so a
   32 GB card got Llama 3.2 1B. Now the first suggestion is the measured recipe with the highest GPU requirement that
   still fits (Tess on 32 GB, the smaller Tess on 24 and 16 GB, Kate on 12 GB; downloads of 60 GB and more never come

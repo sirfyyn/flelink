@@ -21,6 +21,32 @@ export function recommended(recipes) {
   return [...fits].sort((a, b) => (a.size || 0) - (b.size || 0))[0] || null;
 }
 
+// The measured speed to show for a recipe on this machine (the recipe's `[[measured]]`, docs/RECIPES.md): the entry
+// whose GPU range holds the largest NVIDIA card and whose RAM minimum the machine has, the fastest if several do.
+// `here` says whether it holds on this machine; otherwise the fastest entry is returned with here = false, so the page
+// can name the card size it was measured on instead of promising it here. Null: the recipe brings no measurement.
+export function speedFor(recipe, system) {
+  const list = recipe?.measured || [];
+  if (!list.length) return null;
+  const gib = (b) => (b || 0) / 2 ** 30;
+  const gpu = Math.max(0, ...((system?.gpus || []).filter((g) => g.vendor === "nvidia").map((g) => gib(g.memory_total))));
+  const ram = gib(system?.memory?.total);
+  const holds = (m) => gpu > 0 && gpu >= (m.gpu_gib || 0) && (!m.gpu_gib_max || gpu < m.gpu_gib_max) && ram >= (m.ram_gib || 0);
+  const fastest = (xs) => [...xs].sort((a, b) => b.tok_s - a.tok_s)[0];
+  const here = list.filter(holds);
+  return here.length ? { ...fastest(here), here: true } : { ...fastest(list), here: false };
+}
+
+// The card size an entry was measured on, as people name cards: a closed range is the usual size above its lower end
+// (15–20 GiB: "16 GB"), an open one from 30 GiB is the 32 GB card it was measured on, any other open one "20+ GB".
+export function cardSize(m) {
+  const sizes = [8, 12, 16, 24, 32, 48, 80, 96];
+  const lo = m.gpu_gib || 0;
+  const up = sizes.find((s) => s >= lo + 0.5) || Math.round(lo);
+  if (m.gpu_gib_max || lo >= 30) return `${up} GB`;
+  return `${Math.round(lo)}+ GB`;
+}
+
 // the smallest model that fits, to try FLE Link first (a quick download); null when it is the recommended one anyway
 export function smallest(recipes, besides) {
   const s = (recipes || []).filter((r) => r.fit?.verdict === "good").sort((a, b) => (a.size || 0) - (b.size || 0))[0] || null;

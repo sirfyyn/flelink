@@ -54,6 +54,8 @@ export const T = {
   "What should": "要让",
   "work on?": "做什么？",
   "Explain mixture-of-experts": "解释混合专家模型",
+  "measured on a card this size": "在同等显存的显卡上测得",
+  "measured on": "测于",
   "Answers come from the engine on this computer, and your chats stay here. Attach files with the paperclip or drop them here.": "回答来自这台电脑上的引擎，你的对话保存在这里。用回形针附加文件，或把文件拖到这里。",
   "Recommended for this computer": "推荐给这台电脑",
   "Small, to try first": "小模型，先试试",

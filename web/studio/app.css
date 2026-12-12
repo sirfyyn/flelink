@@ -917,3 +917,6 @@ table.t tr.bad td { color: var(--bad); }
 .best-line { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; }
 .best-line .i { color: var(--warn); }
 .live-empty { margin: 4px 2px 0; }
+.speed { font-size: 13px; color: var(--text); }
+.speed b { font-weight: 600; font-family: var(--mono); }
+.speed.elsewhere { color: var(--muted); }

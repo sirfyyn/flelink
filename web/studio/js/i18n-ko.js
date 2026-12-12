@@ -54,6 +54,8 @@ export const T = {
   "What should": "무엇을",
   "work on?": "해 줄까요?",
   "Explain mixture-of-experts": "mixture-of-experts 설명해 줘",
+  "measured on a card this size": "이 크기의 카드에서 측정",
+  "measured on": "측정 환경",
   "Answers come from the engine on this computer, and your chats stay here. Attach files with the paperclip or drop them here.": "답변은 이 컴퓨터의 엔진에서 오고, 채팅은 여기에 남습니다. 클립으로 파일을 첨부하거나 여기에 끌어다 놓으세요.",
   "Recommended for this computer": "이 컴퓨터에 추천",
   "Small, to try first": "작은 모델로 먼저 체험",

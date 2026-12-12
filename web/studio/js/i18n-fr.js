@@ -54,6 +54,8 @@ export const T = {
   "What should": "Sur quoi",
   "work on?": "doit-il travailler ?",
   "Explain mixture-of-experts": "Explique le mixture-of-experts",
+  "measured on a card this size": "mesuré sur une carte de cette taille",
+  "measured on": "mesuré sur",
   "Answers come from the engine on this computer, and your chats stay here. Attach files with the paperclip or drop them here.": "Les réponses viennent du moteur de cet ordinateur, et vos conversations restent ici. Joignez des fichiers avec le trombone ou déposez-les ici.",
   "Recommended for this computer": "Recommandé pour cet ordinateur",
   "Small, to try first": "Petit, pour essayer d’abord",

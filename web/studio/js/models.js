@@ -2,7 +2,7 @@
 
 import { get, post } from "./api.js";
 import { emit, navigate, on, refreshState, store, topbar, withEngine } from "./app.js";
-import { clear, confirmDialog, debounce, fmt, h, icon, patch, toast } from "./ui.js";
+import { clear, confirmDialog, debounce, fmt, h, icon, patch, speedLine, toast } from "./ui.js";
 import { recommended } from "./pick.js";
 
 const FIT = {
@@ -155,9 +155,11 @@ export function mount(main) {
         } }, icon("download", "sm"), r.size ? `Download ${fmt.bytes(r.size)}` : "Download");
     return h("div", { class: `card cat${r.id === bestId ? " best" : ""}` },
       r.id === bestId ? h("div", { class: "best-line small" }, icon("star", "sm"), h("span", null, "Recommended for this computer")) : null,
-      h("div", { class: "row wrap" }, h("b", null, r.title),
+      // the short name (the full title in the tooltip and the repo line below), then the measured speed for this card
+      h("div", { class: "row wrap" }, h("b", { title: r.title }, r.name || r.title),
         r.source && r.source !== "builtin" ? h("span", { class: "tag", title: r.source }, r.source.startsWith("plugin") ? r.source.split(":")[0] : "yours") : null,
         label ? h("span", { class: `pill ${cls}` }, label) : null),
+      speedLine(r, store.state?.system),
       fitWhy(r.fit),
       noteBlock(r.note),
       h("div", { class: "small faint mono" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : ""),

@@ -2,7 +2,7 @@
 // Which recipe the first run and the Models page suggest (web/studio/js/pick.js). The recipes are the built-in ones with
 // their measured requirements (crates/flelink-core/recipes, 12 Dec 2026); the verdicts are what the server says on each
 // kind of machine. Until 12 Dec 2026 the first run offered Llama 3.2 1B on every machine, a 32 GB card included.
-import { recommended, smallest } from "../web/studio/js/pick.js";
+import { cardSize, recommended, smallest, speedFor } from "../web/studio/js/pick.js";
 
 const R = (id, kind, size, vram, ram) => ({ id, size, fit: { kind, detail: kind === "recipe" ? { vram_gib: vram, ram_gib: ram } : {} } });
 const ALL = [
@@ -30,5 +30,18 @@ check("never a 200 GB download first", recommended(on(48, 256, true))?.id, "tess
 check("nothing fits", recommended(ALL.map((r) => ({ ...r, fit: { ...r.fit, verdict: "too_big" } }))), null);
 check("the small one next to the big one", smallest(on(32, 128, true), recommended(on(32, 128, true)))?.id, "llama-3.2-1b");
 check("no second entry when the small one is the pick", smallest(on(0, 16, false), recommended(on(0, 16, false))), null);
+// the measured speed shown for a recipe: the range that holds the largest NVIDIA card (a 32 GB card reports 31.8 GiB)
+const tess24 = { measured: [{ tok_s: 244.0, gpu_gib: 23, gpu_gib_max: 30, on: "24 GB" }, { tok_s: 76.1, gpu_gib: 15, gpu_gib_max: 20, on: "16 GB" }] };
+const box = (gib, ram = 128, vendor = "nvidia") => ({ gpus: [{ vendor, memory_total: gib * 2 ** 30 }], memory: { total: ram * 2 ** 30 } });
+check("16 GB card gets the 16 GB number", speedFor(tess24, box(15.9))?.tok_s, 76.1);
+check("… and it holds here", speedFor(tess24, box(15.9))?.here, true);
+check("24 GB card gets the 24 GB number", speedFor(tess24, box(23.99))?.tok_s, 244.0);
+check("32 GB card: no range holds, the fastest is named", speedFor(tess24, box(31.8))?.here, false);
+check("a Mac never gets an NVIDIA number as its own", speedFor(tess24, box(16, 16, "apple"))?.here, false);
+check("RAM minimum", speedFor({ measured: [{ tok_s: 53.4, gpu_gib: 30, ram_gib: 120, on: "x" }] }, box(31.8, 64))?.here, false);
+check("no measurement, no line", speedFor({}, box(31.8)), null);
+check("card size of an open range from 30", cardSize({ gpu_gib: 30 }), "32 GB");
+check("card size of a closed range", cardSize({ gpu_gib: 15, gpu_gib_max: 20 }), "16 GB");
+check("card size of an open range below 30", cardSize({ gpu_gib: 20 }), "20+ GB");
 console.log(bad ? `${bad} failed` : "pick: all passed");
 process.exit(bad ? 1 : 0);

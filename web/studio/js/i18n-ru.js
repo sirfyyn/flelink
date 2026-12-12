@@ -54,6 +54,8 @@ export const T = {
   "What should": "Над чем",
   "work on?": "работать?",
   "Explain mixture-of-experts": "Объясни mixture-of-experts",
+  "measured on a card this size": "измерено на карте такого же размера",
+  "measured on": "измерено на",
   "Answers come from the engine on this computer, and your chats stay here. Attach files with the paperclip or drop them here.": "Ответы приходят от движка на этом компьютере, а ваши чаты остаются здесь. Прикрепляйте файлы скрепкой или перетаскивайте их сюда.",
   "Recommended for this computer": "Рекомендуем для этого компьютера",
   "Small, to try first": "Маленькая, чтобы сначала попробовать",

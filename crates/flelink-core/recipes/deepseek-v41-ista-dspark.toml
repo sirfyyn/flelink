@@ -1,5 +1,6 @@
 id = "deepseek-v41-ista-dspark"
 title = "DeepSeek-V4.1-Flash ISTA IQ2_XXS + DSpark (FLE, lossless draft)"
+name = "DeepSeek V4.1 Flash + DSpark"
 note = "The exact recipe with FLE's DSpark draft model (lossless: the model checks every drafted token). On one 32 GB GPU with 120 GB RAM: 49.8 / 50.8 / 50.6 tok/s decode by hand, 49.9 median through FLE Link (FLE v1.2.5, 5 Nov 2026). A 15.5 GB GPU expert cache leaves room for the draft. Needs FLE v1.2.5 or newer and about 260 GB on a fast NVMe."
 
 [model]
@@ -84,3 +85,11 @@ vram_gib = 32
 
 [chat]
 thinking = false
+
+# Gemessen (12.12.2026 aus flelink.run übernommen, site/fit.js): die Oberfläche zeigt das Tempo der passenden Kartengröße.
+
+[[measured]]
+tok_s = 49.9
+gpu_gib = 30
+ram_gib = 120
+on = "32 GB card, 128 GB RAM (120 GB for the model, 8 GB left to the system), through FLE Link, median of three (5 Nov 2026); 37.2 without the draft"
