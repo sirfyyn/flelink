@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **A new terminal, `flelink` without a command.** Four screens with the same keys everywhere: digits for the screens,
+  `?` for help, `Esc` back, a footer that always says what works, and the mouse to select and scroll. **Start** shows
+  what runs on this computer and the model suggested for it with the speed its recipe measured on a card like yours
+  (the same rule as the web page: Tess on 32 GB, the smaller Tess on 24 and 16 GB, Kate on 12 GB, without an NVIDIA
+  card the smallest model; nothing of 60 GB and more first), then the actions. **Models** is a table instead of long
+  titles: download, GPU + RAM needed, whether it fits here and the measured speed. **Loading** lists all five steps from
+  the start (engine, model, draft head, start, warm-up) and marks the one that runs with a bar, gigabytes, MB/s and the
+  time left; `l` shows the engine log. **Running** keeps the chat on the left and a narrow live column on the right
+  from the engine's `/metrics`: state, decode big with its history, tokens per draft step and per position, prefill,
+  context, GPU memory and the API address. Pink now only marks what runs and the main choice, green only "fits" and
+  "done". A model that already runs (found on Start, or `flelink --attach URL`) is only watched: quitting leaves it
+  running. One this window started still stops when it quits; `Esc` from the chat goes back to Start without stopping
+  it.
+
 ## 0.1.23 (2026-12-12)
 
 - **You see how far a start is.** While FLE Link installs the engine for a first start, and while the model loads, the
