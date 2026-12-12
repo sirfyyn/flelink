@@ -28,10 +28,11 @@ export function mount(main) {
       h("p", null, "Pick a model that fits this computer. Downloads resume after an interruption and every file is checked against its SHA-256 before use."))),
     hw,
     recipeBox,
-    section("FLE quants of Qwen3.8-Flash-Next", "Made for the FLE engine: experts in RAM, the busy ones cached on the GPU, MTP drafting for faster answers.", catGrid),
+    // the expert view (app.js, decision 2077) adds the big catalog quants and the Hugging Face search
+    h("div", { class: "expert-only" }, section("FLE quants of Qwen3.8-Flash-Next", "Made for the FLE engine: experts in RAM, the busy ones cached on the GPU, MTP drafting for faster answers.", catGrid)),
     dlBox,
     libBox,
-    hfBox);
+    h("div", { class: "expert-only" }, hfBox));
   main.replaceChildren(topbar("Models"), h("div", { class: "page" }, page));
 
   const mtpChoice = new Map(); // catalog id -> download the MTP head too
@@ -153,7 +154,9 @@ export function mount(main) {
           }
           catch (e) { toast(e.message, "bad"); }
         } }, icon("download", "sm"), r.size ? `Download ${fmt.bytes(r.size)}` : "Download");
-    return h("div", { class: `card cat${r.id === bestId ? " best" : ""}` },
+    // the normal view shows the recipes that fit; the expert view all of them, with repo, engine and the run command
+    const fits = ["good", "tight"].includes(r.fit?.verdict) || r.downloaded;
+    return h("div", { class: `card cat${r.id === bestId ? " best" : ""}${fits ? "" : " expert-only"}` },
       r.id === bestId ? h("div", { class: "best-line small" }, icon("star", "sm"), h("span", null, "Recommended for this computer")) : null,
       // the short name (the full title in the tooltip and the repo line below), then the measured speed for this card
       h("div", { class: "row wrap" }, h("b", { title: r.title }, r.name || r.title),
@@ -162,9 +165,9 @@ export function mount(main) {
       speedLine(r, store.state?.system),
       fitWhy(r.fit),
       noteBlock(r.note),
-      h("div", { class: "small faint mono" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : ""),
+      h("div", { class: "small faint mono expert-only" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : ""),
       h("div", { class: "row wrap" }, action,
-        h("button", { class: "btn ghost sm", title: "Run it from a terminal with these settings",
+        h("button", { class: "btn ghost sm expert-only", title: "Run it from a terminal with these settings",
           onclick: (e) => navigator.clipboard.writeText(runCmd).then(() => toast(`Copied: ${runCmd}`)).catch(() => toast(runCmd)) },
           icon("copy", "sm"), "Copy run command")));
   }

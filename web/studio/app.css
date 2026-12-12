@@ -920,3 +920,13 @@ table.t tr.bad td { color: var(--bad); }
 .speed { font-size: 13px; color: var(--text); }
 .speed b { font-weight: 600; font-family: var(--mono); }
 .speed.elsewhere { color: var(--muted); }
+
+/* The view switch at the top of every page (decision 2077): Normal shows what everyone needs, Expert everything.
+   Elements with .expert-only appear in the expert view only; in the normal view the live panel opens on request. */
+.view-switch { flex: none; padding: 2px; border-radius: 9px; }
+.view-switch button { padding: 4px 11px; font-size: 13px; }
+.view-switch button.on { font-weight: 600; color: var(--text); }
+body:not(.view-expert) .expert-only { display: none !important; }
+body:not(.view-expert) .live-panel:not(.open) { display: none; }
+@media (max-width: 520px) { .view-switch button { padding: 4px 8px; font-size: 12px; } }
+.settings-col > * { width: 100%; max-width: 860px; }

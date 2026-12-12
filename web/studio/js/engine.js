@@ -2,7 +2,7 @@
 // engines, connecting to a server that already runs, and the live log.
 
 import { get, post } from "./api.js";
-import { emit, on, refreshState, store, topbar, withEngine } from "./app.js";
+import { emit, isExpert, on, refreshState, setView, store, topbar, withEngine } from "./app.js";
 import { explainBlock, flagTitle, loadFlagTable } from "./flags.js";
 import { clear, confirmDialog, copyButton, copyText, debounce, fmt, h, icon, patch, stateBadge, toast } from "./ui.js";
 import { tr } from "./i18n.js";
@@ -23,22 +23,14 @@ const PLACEHOLDERS = [
 const CONTEXTS = [4096, 8192, 16384, 32768, 65536, 131072, 262144];
 const NEW_COMMAND = "{engine} -m {model} -c {context} -t {threads} --jinja";
 
-let savedMode = "simple";
-try { savedMode = localStorage.getItem("fle-engine-mode") === "advanced" ? "advanced" : "simple"; } catch { /* storage blocked */ }
-
 export function mount(main) {
   const unsub = [];
   loadFlagTable().then(() => { if (preview) renderPreview(); });
-  let mode = savedMode; // simple: model, Start; advanced: every setting and profile
-  const modeSwitch = h("div", { class: "mode-switch", role: "group", "aria-label": "Settings view" });
-  function renderMode() {
-    clear(modeSwitch, [["simple", "Simple"], ["advanced", "Advanced"]].map(([m, label]) => h("button", {
-      class: mode === m ? "on" : "", "aria-pressed": String(mode === m), "data-mode": m, onclick: () => setMode(m) }, label)));
-  }
+  // simple: model, Start; advanced: every setting and profile. It follows the view switch at the top of every page
+  // (app.js, decision 2077: normal = simple, expert = advanced); the page had a switch of its own until 12 Dec 2026.
+  let mode = isExpert() ? "advanced" : "simple";
   function setMode(m) {
-    mode = savedMode = m;
-    try { localStorage.setItem("fle-engine-mode", m); } catch { /* storage blocked */ }
-    renderMode();
+    mode = m;
     applyMode();
     renderLaunch(true);
     if (preview) renderPreview();
@@ -71,7 +63,7 @@ export function mount(main) {
   const launchRow = h("div", { class: "grid" }, boxes.launch, boxes.preview);
   main.replaceChildren(topbar("Engine"), h("div", { class: "page" }, h("div", { class: "page-inner" },
     h("div", { class: "page-head" }, h("div", null, h("h2", null, "Engine"),
-      h("p", null, "Start a model and watch what the engine does while it answers. Advanced shows every setting, the exact command and other engines.")), modeSwitch),
+      h("p", null, "Start a model and watch what the engine does while it answers. The expert view shows every setting, the exact command and other engines."))),
     boxes.status,
     boxes.cockpit,
     boxes.fle,
@@ -448,7 +440,7 @@ export function mount(main) {
         "Tokens the model can see at once; more needs more memory."),
         sel.profile !== "auto" ? h("button", { class: "btn", onclick: () => { sel.profile = "auto"; save({ launch: { profile: "auto" } }); renderLaunch(true); refreshPreview(); } },
           "Use automatic settings") : null,
-        h("p", { class: "small faint", style: { margin: 0 } }, "Switch to Advanced above for every setting, launch profiles, engines and servers that already run.")));
+        h("p", { class: "small faint", style: { margin: 0 } }, "Switch to Expert at the top for every setting, launch profiles, engines and servers that already run.")));
   }
 
   function field(label, control, hint = "") {
@@ -1006,11 +998,12 @@ export function mount(main) {
     }
   }));
   unsub.push(on("downloads", () => { if (store.downloads.some((d) => d.kind === "engine")) renderEngines(); }));
-  renderMode();
   applyMode();
+  // the view switch at the top (app.js): normal is Simple here, expert is Advanced
+  unsub.push(on("view", () => setMode(isExpert() ? "advanced" : "simple")));
   // "Connect to it" from the chat: the address form lives in the advanced view
   if (new URLSearchParams(location.search).has("connect")) {
-    setMode("advanced");
+    setView("expert");
     requestAnimationFrame(() => boxes.attach.scrollIntoView({ block: "center" }));
   }
   renderLogCard();

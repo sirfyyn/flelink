@@ -138,8 +138,9 @@ function mountDirect(main, chatId, { seg }) {
   const ta = h("textarea", { rows: 1, placeholder: "Message the model", "aria-label": "Message" });
   const sendBtn = h("button", { class: "send", "aria-label": "Send", title: "Send (Enter)" }, icon("send"));
   const thinkChip = h("button", { class: "chip", title: "Let the model think before it answers" });
-  const sampChip = h("button", { class: "chip", title: "Sampling settings" });
-  const toolsChip = h("button", { class: "chip", title: "Tools the model may call" });
+  // sampling and tools are for the expert view (app.js, decision 2077); attaching and thinking stay for everyone
+  const sampChip = h("button", { class: "chip expert-only", title: "Sampling settings" });
+  const toolsChip = h("button", { class: "chip expert-only", title: "Tools the model may call" });
   const ctxMeter = h("span", { class: "ctx-meter num" });
   const ctxWarn = h("div", { class: "ctx-warn", role: "status", hidden: true });
   const composer = h("div", { class: "composer" }, attach.chips, ta,

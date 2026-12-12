@@ -33,6 +33,46 @@ export function emit(topic) {
   }
 }
 
+// ----------------------------------------------------------------------------------------------- the view
+// One switch at the top of every page (Max, decision 2077, 12 Dec 2026): "normal" shows what everyone needs (chat, the
+// recommended model, Start, the cockpit), "expert" everything (the command, profiles, engines, the catalog, Hugging Face,
+// tools, sampling, requests, the frozen features). Kept in this browser. Elements only the expert view shows carry the
+// class "expert-only" (app.css); pages that build differently listen to the "view" topic. It replaces the Engine page's
+// own Simple/Advanced switch, whose "advanced" choice carries over.
+const VIEW_KEY = "fle-view";
+export function viewMode() {
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    if (v === "expert" || v === "normal") return v;
+    return localStorage.getItem("fle-engine-mode") === "advanced" ? "expert" : "normal";
+  } catch { return "normal"; }
+}
+export const isExpert = () => viewMode() === "expert";
+export function setView(v) {
+  try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: this page only */ }
+  viewNow = v;
+  applyView();
+  emit("view");
+}
+let viewNow = null;
+function applyView() {
+  const v = viewNow || viewMode();
+  document.body.classList.toggle("view-expert", v === "expert");
+  for (const sw of document.querySelectorAll(".view-switch button")) {
+    const on = sw.dataset.view === v;
+    sw.classList.toggle("on", on);
+    sw.setAttribute("aria-pressed", String(on));
+  }
+}
+function viewSwitch() {
+  const v = viewNow || viewMode();
+  return h("div", { class: "view-switch seg", role: "group", "aria-label": "View" },
+    [["normal", "Normal"], ["expert", "Expert"]].map(([id, label]) => h("button", { type: "button", "data-view": id,
+      class: v === id ? "on" : "", "aria-pressed": String(v === id),
+      title: id === "normal" ? "What everyone needs" : "Every setting, the command, engines, the catalog and tools",
+      onclick: () => { if ((viewNow || viewMode()) !== id) setView(id); } }, label)));
+}
+
 export async function refreshState() {
   const st = await get("/api/state");
   store.state = st;
@@ -235,7 +275,7 @@ export function topbar(title, ...right) {
   const menuBtn = h("button", { class: "btn ghost icon menu-btn", "aria-label": "Menu",
     onclick: () => document.getElementById("app").classList.toggle("nav-open") }, icon("menu"));
   return h("header", { class: "topbar" }, menuBtn,
-    typeof title === "string" ? h("h1", null, title) : title, h("div", { class: "grow" }), ...right);
+    typeof title === "string" ? h("h1", null, title) : title, h("div", { class: "grow" }), viewSwitch(), ...right);
 }
 
 // ----------------------------------------------------------------------------------------------- sidebar
@@ -318,8 +358,9 @@ function renderEngineCard() {
   const e = store.engine;
   if (!e) return;
   const name = engineModelName();
-  const last = store.live[store.live.length - 1];
-  const rate = last && last.decode ? `${fmt.rate(last.decode)} tok/s` : "";
+  // no speed here: the live panel and the cockpit show it, and a third number from another moment disagreed with them
+  // (231 here, 226 in the panel at the same time, 12 Dec 2026)
+  const rate = "";
   let sub = "Open the engine page";
   if (e.state === "starting") sub = `${e.phase || "Loading"}${e.load?.progress ? ` · ${Math.round(e.load.progress * 100)} %` : ""}`;
   else if (e.state === "crashed") sub = e.error || "The engine stopped";
@@ -358,6 +399,7 @@ function offer(where, model, action, run) {
 
 async function start() {
   startI18n(); // German texts when the browser or the setting says so (i18n.js)
+  applyView(); // the body class for the normal or the expert view, before the first page draws
   document.getElementById("new-chat").append(icon("plus"), h("span", null, "New chat"));
   const card = document.getElementById("engine-card");
   card.addEventListener("click", () => navigate("/engine"));

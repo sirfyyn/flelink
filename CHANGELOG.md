@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Normal and Expert, one switch at the top of every page.** Normal shows what everyone needs. In the chat that is the
+  message box with attach and thinking, and the live panel opens from its button. The Models page lists the recipes
+  that fit, with the one for this computer first. The Engine page shows Start, the cockpit, the address for your tools
+  and the log. Settings shows appearance, the models folder, chat and about. Expert shows everything: sampling and tools
+  in the message box, the live panel always open beside the chat, recipes that do not fit with their repository and run
+  command, the catalog quants, the Hugging Face search, the command preview, profiles, engines, servers that already
+  run, requests, access, plugins and the frozen features. The choice stays in this browser; the Engine page's own
+  Simple/Advanced switch is gone, and an "Advanced" choice there carries over as Expert. The tempo is no longer in the
+  card at the bottom left, so the live panel and the cockpit no longer show two different numbers for the same moment.
+  The sampling values appear only when you set your own. Settings is left-aligned like the other pages.
+
 - **A shorter Engine page in Simple.** Simple now shows the status with Start, the cockpit, how to use the model from
   your tools once one runs, the model and context, and the log. The command preview, the FLE card (the cockpit's
   numbers again), the request table and the MCP entry for the agent moved to Advanced, where everything stays. The tool
