@@ -2,40 +2,40 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Open Weights: local AI models FLE Link runs in one command · FLE Link</title>
-<meta name="description" content="The models in FLE Link's catalog, from a 1B model for any laptop to DeepSeek V4.1 Flash with 763 billion parameters on one 32 GB GPU: size, measured speed and the command for each.">
+<title>Open Weights: local AI models FLE runs in one command · FLE</title>
+<meta name="description" content="The models in FLE's catalog, from a 1B model for any laptop to DeepSeek V4.1 Flash with 763 billion parameters on one 32 GB GPU: size, measured speed and the command for each.">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://flelink.run/models/">
 <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="../favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="../favicon-64.png?v=2" type="image/png" sizes="64x64">
-<meta property="og:title" content="Open Weights: local AI models FLE Link runs in one command · FLE Link">
-<meta property="og:description" content="The models in FLE Link's catalog, from a 1B model for any laptop to DeepSeek V4.1 Flash with 763 billion parameters on one 32 GB GPU: size, measured speed and the command for each.">
+<meta property="og:title" content="Open Weights: local AI models FLE runs in one command · FLE">
+<meta property="og:description" content="The models in FLE's catalog, from a 1B model for any laptop to DeepSeek V4.1 Flash with 763 billion parameters on one 32 GB GPU: size, measured speed and the command for each.">
 <meta property="og:url" content="https://flelink.run/models/">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="FLE Link">
+<meta property="og:site_name" content="FLE">
 <meta property="og:image" content="https://flelink.run/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://flelink.run/og.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Open Weights: local AI models FLE Link runs in one command","description":"The models in FLE Link's catalog, from a 1B model for any laptop to DeepSeek V4.1 Flash with 763 billion parameters on one 32 GB GPU: size, measured speed and the command for each.","url":"https://flelink.run/models/","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE Link","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE Link","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Models","item":"https://flelink.run/models/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Open Weights: local AI models FLE runs in one command","description":"The models in FLE's catalog, from a 1B model for any laptop to DeepSeek V4.1 Flash with 763 billion parameters on one 32 GB GPU: size, measured speed and the command for each.","url":"https://flelink.run/models/","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Models","item":"https://flelink.run/models/"}]}]}</script>
 <link rel="stylesheet" href="../style.css?v=14">
 </head>
 <body>
 <header class="top"><div class="wrap top-in">
-  <a class="brand" href="../" aria-label="FLE Link home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> Link</span></a>
+  <a class="brand" href="../" aria-label="FLE home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> 2.0</span></a>
   <nav class="top-nav" aria-label="Main"><a href="../models/">Models</a><a href="../gpu/">Your card</a><a class="btn ghost" href="../#install">Install</a></nav>
 </div></header>
-<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a></p>
-<h1>Open Weights: local AI models FLE Link runs in one command</h1>
-<p>FLE Link reads your machine, installs the engine that fits and downloads the model. These are the models of the built-in catalog and recipes; any other GGUF on Hugging Face can be searched, checked for fit and downloaded in the Studio (<code>flelink studio</code>), and the GGUF files you already have are found there too.</p>
+<main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a></p>
+<h1>Open Weights: local AI models FLE runs in one command</h1>
+<p>FLE reads your machine, checks what fits and downloads the model. The FLE engine comes in the same package and runs on an NVIDIA card; on a Mac (Metal) or without a GPU, FLE runs llama.cpp. These are the models of the built-in catalog and recipes; any other GGUF on Hugging Face can be searched, checked for fit and downloaded in FLE Link, in the terminal or in the browser (<code>fle studio</code>), and the GGUF files you already have are found there too.</p>
 <ul class="doc-list"><li><a href="deepseek-v4.1-flash.html"><b>DeepSeek V4.1 Flash</b></a> 763B mixture of experts, 232 GiB; 763B, hot half on the GPU</li><li><a href="qwen3.8-flash-next.html"><b>Qwen3.8-Flash-Next</b></a> 125B mixture of experts, 88.9 GB</li><li><a href="katy-27b.html"><b>Katy 27B</b></a> dense 27B with a draft model</li><li><a href="kate-27b.html"><b>Kate 27B</b></a> Katy without the refusal direction, v2</li><li><a href="qwen4-35b.html"><b>Qwen 4 35B (Tess)</b></a> Qwen 4 mixture of experts, abliterated, own draft head; smaller quant; on 16 GB the experts stay in RAM</li><li><a href="llama-3.2-1b.html"><b>Llama 3.2 1B</b></a> 1B, a first try on any laptop</li></ul>
 <p>Not sure what fits? <a href="../gpu/">Start from your card →</a></p>
-<h2>Install FLE Link</h2>
+<h2>Install FLE 2.0</h2>
 <div class="cmd"><code>curl -fsSL https://flelink.run/install.sh | sh</code></div>
-<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. Open source, MIT. No account, no tracking: one anonymous count per install. <a href="../">What FLE Link does →</a></p>
+<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. One package: the engine, the FLE Link app and a status monitor. Open source, MIT. No account, no tracking: one anonymous count per install. <a href="../">What FLE does →</a></p>
 </main>
 <footer class="foot"><div class="wrap foot-in">
-  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> Link</span></div>
-  <nav aria-label="Links"><a href="../">FLE Link</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/flelink">Source</a><a href="https://github.com/sirfyyn/FastLocalExperts">FLE engine</a><a href="https://sirfyyn.de/en/#newsletter">Weekly email</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
+  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> 2.0</span></div>
+  <nav aria-label="Links"><a href="../">FLE</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/FastLocalExperts">Source</a><a href="https://sirfyyn.de/en/#newsletter">Weekly email</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
   <nav aria-label="Legal"><a href="../impressum.html">Impressum</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../datenschutz.html">Datenschutz</a></nav>
   <p class="fine">MIT licence · no cookies, no third-party trackers · © 2026 Max Bitzer</p>
 </div></footer>
