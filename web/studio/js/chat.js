@@ -2,16 +2,17 @@
 // and the live panel with the engine's numbers.
 
 import { get, hostUrl, post, put, streamChat, upload } from "./api.js";
-import { emit, engineModelName, engineUp, modelMenuProviders, navigate, on, refreshChats, refreshState, store, topbar, withEngine } from "./app.js";
+import { emit, engineModelName, engineUp, isExpert, modelMenuProviders, navigate, on, refreshChats, refreshState, store, topbar, withEngine } from "./app.js";
 import { attachmentsEl, createAttach } from "./attach.js";
 import { attachmentBlock, buildRequest, estimateRequest, estimateTokens, usedImages } from "./chat-request.js";
 import { addChild, ensureTree, indexOf, newId, pathOf, removeBranch, siblingsOf, switchTo } from "./chat-tree.js";
 import { createStreamRenderer, renderMarkdown } from "./md.js";
 import { host as appHost, canPickFolder, pickFolder, replaceMessages, swapNode } from "./app-bridge.js";
 import { showAppNow, toolCardEl, waitForApproval } from "./tools-ui.js";
-import { clear, confirmDialog, copyText, fmt, h, icon, mark, meter, openMenu, toast } from "./ui.js";
+import { clear, confirmDialog, copyText, fmt, h, icon, mark, meter, openMenu, speedLine, toast } from "./ui.js";
 import { loopGuardOn, repeatsItself } from "./loop-guard.js";
 import { createLivePanel } from "./live-panel.js";
+import { recommended, smallest } from "./pick.js";
 
 const SUGGESTIONS = [
   ["Explain mixture-of-experts", "and why only a few experts run for each token"],
@@ -137,8 +138,9 @@ function mountDirect(main, chatId, { seg }) {
   const ta = h("textarea", { rows: 1, placeholder: "Message the model", "aria-label": "Message" });
   const sendBtn = h("button", { class: "send", "aria-label": "Send", title: "Send (Enter)" }, icon("send"));
   const thinkChip = h("button", { class: "chip", title: "Let the model think before it answers" });
-  const sampChip = h("button", { class: "chip", title: "Sampling settings" });
-  const toolsChip = h("button", { class: "chip", title: "Tools the model may call" });
+  // sampling and tools are for the expert view (app.js, decision 2077); attaching and thinking stay for everyone
+  const sampChip = h("button", { class: "chip expert-only", title: "Sampling settings" });
+  const toolsChip = h("button", { class: "chip expert-only", title: "Tools the model may call" });
   const ctxMeter = h("span", { class: "ctx-meter num" });
   const ctxWarn = h("div", { class: "ctx-warn", role: "status", hidden: true });
   const composer = h("div", { class: "composer" }, attach.chips, ta,
@@ -235,7 +237,9 @@ function mountDirect(main, chatId, { seg }) {
 
   // Function declarations, not consts: the first render above runs before this point is reached.
   function toolsActive() {
-    return toolInfo.enabled && toolInfo.tools.length > 0 && caps.tools !== false && !brokenTools.has(store.engine?.model?.id);
+    // tools only in the expert view, where their switch is: in the normal view they were hidden but still sent, and a
+    // small model (Llama 3.2 1B) wrote a tool call the engine could not read (seen with a real engine, 12 Dec 2026)
+    return isExpert() && toolInfo.enabled && toolInfo.tools.length > 0 && caps.tools !== false && !brokenTools.has(store.engine?.model?.id);
   }
   function infoFor(name) { return toolInfo.tools.find((t) => t.name === name); }
 
@@ -385,9 +389,13 @@ function mountDirect(main, chatId, { seg }) {
       box.append(
         h("div", { class: "hero-mark", style: { width: "44px", height: "44px" } }, mark(44)),
         h("h2", null, "What should ", h("span", { class: "grad" }, engineModelName() || "the model"), " work on?"),
-        h("p", { class: "lead" }, "Answers stream from the engine on this computer. Speed, MTP acceptance and the expert cache show in the live panel. Attach files with the paperclip or drop them here."),
-        h("div", { class: "suggest" }, SUGGESTIONS.map(([a, b]) => h("button", { onclick: () => { ta.value = `${a} ${b}`; autosize(); submit(); } },
-          h("b", null, a), h("span", null, b)))));
+        h("p", { class: "lead" }, "Answers come from the engine on this computer, and your chats stay here. Attach files with the paperclip or drop them here."),
+        // the prompt is the text the button shows, so a German page asks in German (until 12 Dec 2026 it sent the English)
+        h("div", { class: "suggest" }, SUGGESTIONS.map(([a, b]) => h("button", { onclick: (ev) => {
+          const btn = ev.currentTarget;
+          ta.value = `${btn.querySelector("b")?.textContent || a} ${btn.querySelector("span")?.textContent || b}`;
+          autosize(); submit();
+        } }, h("b", null, a), h("span", null, b)))));
       return box;
     }
     if (e.state === "starting") {
@@ -445,15 +453,18 @@ function mountDirect(main, chatId, { seg }) {
   // places FLE Link searches, or in a folder the person names), or a server that already runs.
   function startChoices() {
     const st = store.state || {};
-    // the recipes FLE Link knows, smallest that fit first (they come with engine and settings)
+    // the recipe made for this computer first (pick.js), then the smallest one to try FLE Link quickly
     const recBox = h("div", { class: "stack", style: { gap: "6px" } });
     get("/api/recipes").then((r) => {
-      const list = (r.recipes || r || []).filter((x) => ["good", "tight"].includes(x.fit?.verdict) && !x.downloaded)
-        .sort((a, b) => (a.fit?.verdict === "good" ? 0 : 1) - (b.fit?.verdict === "good" ? 0 : 1) || (a.size || 0) - (b.size || 0)).slice(0, 2);
+      const all = (r.recipes || r || []).filter((x) => !x.downloaded);
+      const best = recommended(all);
+      const list = [best, smallest(all, best)].filter(Boolean);
+      const why = (x) => (x === best && x.fit?.kind === "recipe" ? "Recommended for this computer" : "Small, to try first");
       clear(recBox, list.map((x) => h("div", { class: "row between", style: { gap: "10px" } },
-        h("div", { style: { minWidth: 0 } }, h("div", { class: "small" }, x.title),
-          h("div", { class: "small faint" }, `${fmt.bytes(x.size)}${x.fit?.verdict === "tight" ? " · tight fit" : ""}`)),
-        h("button", { class: "btn sm primary", onclick: async () => {
+        h("div", { style: { minWidth: 0 } }, h("div", { class: "small", title: x.title }, h("b", null, x.name || x.title)),
+          h("div", { class: "small faint" }, fmt.bytes(x.size), " · ", h("span", null, why(x))),
+          speedLine(x, st.system)),
+        h("button", { class: `btn sm${x === best ? " primary" : ""}`, onclick: async () => {
           try { await post(`/api/recipes/${encodeURIComponent(x.id)}/download`, {}); toast(`Downloading ${x.title}`); navigate("/models"); }
           catch (e) { toast(e.message, "bad"); }
         } }, icon("download", "sm"), "Download"))));

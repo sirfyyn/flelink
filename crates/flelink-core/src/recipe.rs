@@ -15,6 +15,9 @@ pub struct Recipe {
     /// Stable name, also the command argument: `flelink run <id>`. Letters, digits, `.`, `_`, `-`.
     pub id: String,
     pub title: String,
+    /// A short name for lists ("Tess 35B-A3B"); the title stays the full name. Empty: lists show the title.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
     pub model: ModelSpec,
@@ -39,6 +42,10 @@ pub struct Recipe {
     pub requires: Requires,
     #[serde(default, skip_serializing_if = "ChatSpec::is_default")]
     pub chat: ChatSpec,
+    /// Speeds measured with this recipe (`[[measured]]`), each for a range of GPU memory. The Models page shows the one
+    /// that matches the machine, with where and how it was measured; a recipe without one shows no speed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub measured: Vec<Measured>,
     /// Where it came from: "builtin", a file path, a plugin id. Filled in by the loader, never read from the file.
     #[serde(skip)]
     pub source: String,
@@ -315,6 +322,26 @@ pub struct Requires {
     pub vram_is_minimum: bool,
 }
 
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
+}
+
+/// One measured decode speed (`[[measured]]`): it holds on a machine whose largest NVIDIA card has at least `gpu_gib`
+/// (and less than `gpu_gib_max`, when given) and at least `ram_gib` of RAM. `on` says where and how it was measured
+/// (card, RAM, tasks, temperature, engine, date), so every number can be traced.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Measured {
+    pub tok_s: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub gpu_gib: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub gpu_gib_max: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub ram_gib: f64,
+    pub on: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ChatSpec {
@@ -397,6 +424,20 @@ impl Recipe {
         }
         if self.model.files.is_empty() {
             bail!("recipe {}: model.files lists no file", self.id);
+        }
+        for m in &self.measured {
+            if !(m.tok_s > 0.0 && m.tok_s.is_finite()) || m.on.trim().is_empty() {
+                bail!(
+                    "recipe {}: every [[measured]] needs tok_s above 0 and `on` (where and how it was measured)",
+                    self.id
+                );
+            }
+            if m.gpu_gib_max != 0.0 && m.gpu_gib_max <= m.gpu_gib {
+                bail!(
+                    "recipe {}: [[measured]] gpu_gib_max must be above gpu_gib",
+                    self.id
+                );
+            }
         }
         let gguf_path = |f: &str| {
             Path::new(f)
@@ -1041,9 +1082,16 @@ fn builtin_catalog() -> Vec<Recipe> {
             if let Some(s) = m.sha256 {
                 sha.insert(m.file.to_string(), s.to_string());
             }
+            // short names for lists; the catalog's Qwen3.8 quants already have short titles
+            let name = match m.id {
+                "llama-3.2-1b" => "Llama 3.2 1B",
+                "llama-3.2-1b-q8" => "Llama 3.2 1B (Q8_0)",
+                _ => "",
+            };
             Recipe {
                 id: m.id.into(),
                 title: m.title.into(),
+                name: name.into(),
                 note: m.note.into(),
                 model: ModelSpec {
                     repo: m.repo.into(),
@@ -1069,6 +1117,8 @@ fn builtin_catalog() -> Vec<Recipe> {
                 run: RunSpec::default(),
                 requires: Requires::default(),
                 chat: ChatSpec::default(),
+                // the catalog's speeds were measured by hand or on a Mac (flelink.run), not through a recipe on a card
+                measured: Vec::new(),
                 source: "builtin".into(),
             }
         })
@@ -1423,6 +1473,35 @@ env = { FLE_MOE_CACHE_BIAS = "0.002" }
 thinking = false
 temperature = 0.2
 "#;
+
+    #[test]
+    fn a_recipe_carries_a_short_name_and_its_measured_speeds() {
+        let text = EXAMPLE.replacen(
+            "title = \"Qwen coder with a long context\"",
+            "title = \"Qwen coder with a long context\"\nname = \"Qwen coder\"",
+            1,
+        ) + "[[measured]]\ntok_s = 120.5\ngpu_gib = 30\non = \"32 GB card, agent tasks\"\n\n\
+             [[measured]]\ntok_s = 40\ngpu_gib = 15\ngpu_gib_max = 20\nram_gib = 32\non = \"16 GB card\"\n";
+        let r = Recipe::parse(&text, "test").unwrap();
+        assert_eq!(r.name, "Qwen coder");
+        assert_eq!(r.measured.len(), 2);
+        assert_eq!(r.measured[1].gpu_gib_max, 20.0);
+        // shared as TOML and read again, nothing is lost
+        assert_eq!(Recipe::parse(&r.to_toml(), "test").unwrap(), r);
+        // a speed without where it was measured, or a range the wrong way round, is refused
+        let no_on = EXAMPLE.to_string() + "[[measured]]\ntok_s = 1\non = \" \"\n";
+        assert!(Recipe::parse(&no_on, "test").is_err());
+        let upside_down = EXAMPLE.to_string()
+            + "[[measured]]\ntok_s = 1\ngpu_gib = 20\ngpu_gib_max = 16\non = \"x\"\n";
+        assert!(Recipe::parse(&upside_down, "test").is_err());
+        // the built-in Tess recipe brings its 32 GB measurement
+        let tess = find(std::path::Path::new("/nonexistent"), "tess-35b-a3b").unwrap();
+        assert!(!tess.name.is_empty());
+        assert!(tess
+            .measured
+            .iter()
+            .any(|m| m.tok_s == 239.5 && m.gpu_gib == 30.0));
+    }
 
     #[test]
     fn an_engine_older_than_the_recipe_wants_is_recognised_by_its_folder() {

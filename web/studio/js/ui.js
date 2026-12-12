@@ -1,7 +1,19 @@
 // Small DOM toolkit: element builder, icons, number formats, toasts, dialogs and the two live-data shapes
 // (sparkline, ring). No framework; every page builds plain elements with h().
+import { cardSize, speedFor } from "./pick.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+// A recipe's measured speed (pick.js speedFor) as one line: where its range holds this machine "239.5 tok/s · measured
+// on a card this size", elsewhere "239.5 tok/s · measured on 32 GB"; where and how in the tooltip. Null without one.
+export function speedLine(recipe, system) {
+  const s = speedFor(recipe, system);
+  if (!s) return null;
+  const n = Number(s.tok_s).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  return h("span", { class: `speed${s.here ? "" : " elsewhere"}`, title: s.on },
+    h("b", { class: "num" }, n), " tok/s · ",
+    h("span", null, s.here ? "measured on a card this size" : "measured on"), s.here ? null : ` ${cardSize(s)}`);
+}
 
 export function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
@@ -62,8 +74,6 @@ const ICONS = {
   chat: "M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8.5L6 20.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z",
   models: "M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12 4 7.5",
   engine: "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3",
-  lab: "M9.5 3h5M10.5 3v6.2L5.3 18a2 2 0 0 0 1.7 3h10a2 2 0 0 0 1.7-3l-5.2-8.8V3M7.5 15h9",
-  forge: "M4 7h13a3 3 0 0 1-3 3h-1v3h2v3H8v-3h2v-3H8a4 4 0 0 1-4-3V7zM17 7h3",
   settings: "M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4",
   plus: "M12 5v14M5 12h14",
   send: "M12 19V5M6 11l6-6 6 6",

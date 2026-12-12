@@ -407,27 +407,6 @@ def s_report():
                  f"report leaks: {leaks}", {"size": len(txt)}, warn=leaks == ["user name"])
 
 
-@scenario("bench-against-run", "inference")
-def s_bench():
-    h = primed_home("bench")
-    p, txt, url = run_until_ready(h)
-    try:
-        if not url:
-            return "fail", "run not ready", {"log": txt[-400:]}
-        r = cli(h, "bench", "--url", url, timeout=300)
-        if r["rc"] != 0:
-            r = cli(h, "bench", ARGS.model, "--url", url, timeout=300)
-        tail = (r["out"] + r["err"]).strip()[-300:]
-        return check(r["rc"] == 0 and "tok" in tail, f"bench: {tail.splitlines()[-1][:160] if tail else ''}",
-                     f"rc={r['rc']} {tail}", {"out": tail})
-    finally:
-        os.killpg(p.pid, signal.SIGINT)
-        try:
-            p.wait(20)
-        except subprocess.TimeoutExpired:
-            os.killpg(p.pid, signal.SIGKILL)
-
-
 @scenario("inspect-verify-ok", "gguf")
 def s_inspect_ok():
     f = model_file()
@@ -742,8 +721,7 @@ def s_surface():
             return "fail", "studio not up", {}
         paths = ["/api/system", "/api/state", "/api/settings", "/api/models", "/api/engines", "/api/profiles",
                  "/api/live", "/api/engine", "/api/engine/log", "/api/catalog", "/api/downloads", "/api/chats",
-                 "/api/tools", "/api/plugins", "/api/chat/capabilities",
-                 "/api/bench", "/api/forge", "/api/tuning", "/api/quality", "/api/cache",
+                 "/api/tools", "/api/plugins", "/api/chat/capabilities", "/api/cache",
                  "/api/flags", "/api/mcp", "/api/remote", "/api/update", "/api/does-not-exist"]
         codes = {p: st.api("GET", p).get("code") for p in paths}
         five01 = [p for p, c in codes.items() if c == 501]
