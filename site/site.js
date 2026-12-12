@@ -64,7 +64,7 @@
           : v.fit === "fits" || v.fit === "tight" ? "not measured on this size" : "";
         return `<tr class="${v.fit === "fits" || v.fit === "tight" ? "" : "off"}"><th scope="row">${esc(model.title)}<small>${esc(model.what)}</small></th>` +
           `<td>${badge(v.fit)}${v.why ? `<small>${esc(v.why)}</small>` : ""}</td>` +
-          `<td class="${s ? "" : "none"}">${speed}</td><td><code>flelink run ${model.id}</code></td></tr>`;
+          `<td class="${s ? "" : "none"}">${speed}</td><td><code>fle run ${model.id}</code></td></tr>`;
       }).join("");
 
       const name = vendor === "apple" ? `Apple Silicon with ${ram} GB` : vendor === "none" ? `no GPU and ${ram} GB RAM` : `an NVIDIA card with ${gpu} GB and ${ram} GB RAM`;
@@ -75,14 +75,14 @@
         big.textContent = PARAMS[best.model.id] + "B";
         nameEl.textContent = best.model.title;
         tokEl.innerHTML = best.s ? `<b>${best.s.about ? "~" : ""}${num(best.s.tok)}</b> tok/s, measured on this hardware` : "Nobody has measured this size yet.";
-        cmdEl.textContent = "flelink run " + best.model.id;
+        cmdEl.textContent = "fle run " + best.model.id;
         what.textContent = `The biggest model in the catalog that ${best.fit === "tight" ? "runs (tight: slower)" : "fits"} on ${name}.` + (best.s ? " " + best.s.note + "." : "");
         if (window.FLECubes) window.FLECubes.fit(Math.max(1, Math.round(best.model.size / F.GIB)), cardGib);
       } else {
         big.textContent = "–";
         nameEl.textContent = "None of the five";
         tokEl.textContent = "A smaller GGUF may fit: open the list below and try a size.";
-        cmdEl.textContent = "flelink models";
+        cmdEl.textContent = "fle models";
         what.textContent = `Nothing in the catalog fits on ${name}.`;
         if (window.FLECubes) window.FLECubes.fit(0, cardGib);
       }
@@ -156,9 +156,8 @@
       hfOut.append(
         el("div", { class: "fit-scroll" }, el("table", { class: "fit-table hf-table" },
           el("thead", null, el("tr", null, el("th", { scope: "col" }, "On Hugging Face"), el("th", { scope: "col" }, "The file for this machine"), el("th", { scope: "col" }, "Every file"))), body)),
-        el("p", { class: "hf-how" }, "To get one: run ", el("code", null, "flelink"), " and choose “Search Hugging Face”, or open ", el("code", null, "flelink studio"),
-          ", Models, “Any GGUF from Hugging Face”, and paste the name. Nobody has measured a speed for these on this page; ",
-          el("code", null, "flelink bench --task pagoda --share"), " posts yours."));
+        el("p", { class: "hf-how" }, "To get one: run ", el("code", null, "fle"), " and choose “Search Hugging Face”, or open ", el("code", null, "fle studio"),
+          ", Models, “Any GGUF from Hugging Face”, and paste the name. Nobody has measured a speed for these on this page."));
     };
 
     const hfLoad = async (run, id, revision, hint) => {
