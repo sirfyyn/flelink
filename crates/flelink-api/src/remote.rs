@@ -5,7 +5,7 @@
 //! * Pairing: the host shows a short-lived code (8 characters, 10 minutes, one use). A client proves it knows the code with
 //!   an HMAC bound to the fingerprint it saw, so a man in the middle neither learns the code nor gets a token. The reward is
 //!   a client token; the host keeps only its hash, lists the clients and can revoke each one.
-//! * Rights per client: by default it may chat, look and measure; "admin" may also change settings, install engines and
+//! * Rights per client: by default it may chat and look; "admin" may also change settings, install engines and
 //!   load or delete models. Installs and updates additionally ask for a confirmation on the client.
 //!
 //! Client side (the machine with the browser):
@@ -377,8 +377,8 @@ pub fn check_rights(
     if method == "GET" || method == "HEAD" {
         return None;
     }
-    // what the default right allows beyond reading: chat, measure, and computing a command preview
-    if re(r"^/(?:api/chats(?:/|$)|api/attachments$|api/bench(?:/|$)|api/engine/(?:preview|plan)$|api/flags/explain$|v1/)").is_match(path) {
+    // what the default right allows beyond reading: chat, and computing a command preview
+    if re(r"^/(?:api/chats(?:/|$)|api/attachments$|api/engine/(?:preview|plan)$|api/flags/explain$|v1/)").is_match(path) {
         return None;
     }
     if client["admin"] != true {

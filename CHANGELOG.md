@@ -2,6 +2,81 @@
 
 ## Unreleased
 
+- **You see how far a start is.** While FLE Link installs the engine for a first start, and while the model loads, the
+  card at the bottom left shows what is happening, a bar, the percentage, megabytes done of the total and the speed
+  ("Installing the engine · 60 % · 351 MB / 590 MB · 3.6 MB/s"). On a phone, where the sidebar is hidden, the same shows
+  at the top of the page. Until now the first start of a 590 MB engine showed a toast for six seconds and the working
+  logo, nothing else. Checked with a real engine on a 16 GB card.
+- **Found with a real engine.** The expert cache page and ring now go by what the engine reports in `/metrics`, not by
+  the start plan, which passes the expert cache flag to every model (a dense Llama 3.2 1B showed the page). In the normal
+  view the chat sends no tools: their switch is hidden there, and a small model wrote a tool call the engine could not
+  read.
+
+- **Normal and Expert, one switch at the top of every page.** Normal shows what everyone needs. In the chat that is the
+  message box with attach and thinking, and the live panel opens from its button. The Models page lists the recipes
+  that fit, with the one for this computer first. The Engine page shows Start, the cockpit, the address for your tools
+  and the log. Settings shows appearance, the models folder, chat and about. Expert shows everything: sampling and tools
+  in the message box, the live panel always open beside the chat, recipes that do not fit with their repository and run
+  command, the catalog quants, the Hugging Face search, the command preview, profiles, engines, servers that already
+  run, requests, access, plugins and the frozen features. The choice stays in this browser; the Engine page's own
+  Simple/Advanced switch is gone, and an "Advanced" choice there carries over as Expert. The tempo is no longer in the
+  card at the bottom left, so the live panel and the cockpit no longer show two different numbers for the same moment.
+  The sampling values appear only when you set your own. Settings is left-aligned like the other pages.
+
+- **A shorter Engine page in Simple.** Simple now shows the status with Start, the cockpit, how to use the model from
+  your tools once one runs, the model and context, and the log. The command preview, the FLE card (the cockpit's
+  numbers again), the request table and the MCP entry for the agent moved to Advanced, where everything stays. The tool
+  setup no longer comes before any model is loaded. Without a model, the page links to the Models page instead of an
+  empty list. While attached to a server FLE Link did not start, the model form is hidden, because that server
+  decides model and context.
+
+- **Recipes say how fast they are on your card.** A recipe can carry short `name` for lists and `[[measured]]` speeds,
+  each for a range of GPU memory with where and how it was measured (see [docs/RECIPES.md](docs/RECIPES.md)). The
+  Models page and the first run show the speed whose range holds this machine ("239.5 tok/s · measured on a card this
+  size", the source in the tooltip), on another machine the card size it was measured on. The built-in recipes carry
+  the numbers flelink.run shows: Tess 239.5 tok/s on 32 GB, the smaller Tess 244.0 on 24 GB (simulated) and 76.1 on 16 GB,
+  Kate 174.0 on 32 GB, Katy 104 from 20 GB, Rin 53.4 and DeepSeek V4.1 Flash with DSpark 49.9 on 32 GB with 128 GB RAM.
+  Lists show "Tess 35B-A3B (Qwen 4)" instead of the repository name. A recipe file that uses the new fields is refused
+  by FLE Link 0.1.22 and older (unknown fields), as `[[extra]]` was before 0.1.22.
+- **The first run suggests the model made for your computer.** Until now it offered the smallest model that fits, so a
+  32 GB card got Llama 3.2 1B. Now the first suggestion is the measured recipe with the highest GPU requirement that
+  still fits (Tess on 32 GB, the smaller Tess on 24 and 16 GB, Kate on 12 GB; downloads of 60 GB and more never come
+  first), with the small model beside it to try FLE Link quickly. Without an NVIDIA card it stays the small model. The
+  Models page shows the same recipe first, marked "Recommended for this computer". Rule and test: `web/studio/js/pick.js`,
+  `tests/pick.test.mjs`.
+- **Quieter pages.** The expert cache page and its sidebar entry appear only while an engine with the FLE expert cache
+  runs (elsewhere it showed four dashes and a developer note); the live panel shows one sentence instead of empty tiles
+  until a model runs, and no empty expert cache ring for engines without one; the machine switch at the top of the
+  sidebar appears only once another machine is paired. Pink is left for the main button and what is running: the
+  toggles in the composer, the API box, the second chart colour and the model's name in the greeting are neutral now.
+- **The suggestions speak your language.** Their second lines were English in every language, and a click sent the
+  English text to the model; now they are translated and the prompt is the text on the button.
+- **Phones.** The composer shows its chips as icons, so the send button stays on screen; the language and other
+  choices in Settings wrap instead of running off the card; a model's name no longer breaks in the middle.
+
+- **A cockpit at the top of the Engine page.** What the engine does now (waiting, reading the prompt, writing a reply,
+  queued requests) and the context of the busy slot as one strip; decode speed large with its last minute and a half;
+  tiles for prefill, the draft (tokens per step and the acceptance of every draft position), the prompt cache and the
+  prompt time; one tile per GPU, RAM, KV cache and the expert cache. It is the same picture as the overview of
+  `fle-status` in the terminal and reads the same numbers: `/api/live` now carries a `detail` object with the FLE
+  counters that need their labels (draft positions, devices, expert cache) and the shown slot, taken from the `/metrics`
+  and `/slots` answers the live sampler gets anyway, so the engine is not asked more often. Pink marks only what is
+  running right now.
+- **Frozen: the agent, tools, accounts and remote access move to Settings > Advanced.** They stay in the program and keep
+  working, but get no new work and may be removed in a later release (the Studio says so). The sidebar now shows Chat,
+  Models, Engine and Settings; the Agent page (FLE Durable) is opened from Settings > Advanced, as are the chat's
+  tools and MCP servers, the MCP hub, the GitHub, iCloud and Google accounts and Remote access. `flelink code` and
+  `flelink mcp` are no longer in the `flelink --help` overview (they still work). FLE Durable is no longer on the front page of flelink.run.
+- **Smaller FLE Link: the Forge and the experiment tools are gone.** FLE Link is now the part everyone needs: pick a
+  model (recipes, the Hugging Face search, the models you already have), install, start and stop, chat, and the API.
+  Removed, not hidden: the **Forge** (hybrid quants, quantizing, expert pruning, KL checks, `/api/forge`), the **Lab**
+  (speed test, tuner "Best for my machine", A/B/A comparisons, quality probes, `/api/bench`,
+  `/api/tuning`, `/api/quality`), the start-plan chips above the command, the shareable result forms and
+  the `flelink bench` command (use the server's own timings, see CONTRIBUTING.md). The live panel (speed, accepted
+  drafts) and the expert-cache view stay: they show how the server is doing. Result folders an earlier version wrote (`bench/`, `tuning/`, `quality/`, `forge/` in the data folder, the Forge's output in `forge/` of the models folder)
+  are no longer read and can be deleted by hand. Why: less to carry, build and break, a smaller binary and a faster
+  start; the quants and measurements these tools made are done with our own tools now.
+
 ## 0.1.22 (2026-12-08)
 
 - **Kate reads images.** A recipe can now bring the model's vision encoder (`[mmproj]`, same fields as `[draft]`, path

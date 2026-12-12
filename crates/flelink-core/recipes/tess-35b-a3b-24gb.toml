@@ -1,5 +1,6 @@
 id = "tess-35b-a3b-24gb"
 title = "Tess - Qwen4 35B A3B - FLE - GGUF (24 GB and 16 GB, abliterated, MTP v2)"
+name = "Tess 35B-A3B (Qwen 4), 24 and 16 GB"
 # Tess v1 fuer 24- und 16-GB-Karten (Max Nr. 1765/1788): abliterierter Quant mix-iq4xs-hc16 (Experten IQ4_XS, Rest Q8_0,
 # Hyper-Connections F16) + MTP v2 n3. Gemessen 07.12.2026 [M], Agent-Satz, T 1,0, A-B-B-A, FLE v1.5.0:
 #  - 24 GB (auf der 32-GB-Karte mit 8 GB Ballast nachgebildet, 24.564 MiB frei wie RTX 4090), 64k, ub512, Bildteil auf der CPU:
@@ -81,3 +82,17 @@ args = ["-ncmoe", "0", "--moe-cache-mib", "0", "-b", "512", "-ub", "512"]
 ram_gib = 32
 vram_gib = 16
 vram_is_minimum = true
+
+# Gemessen (12.12.2026 aus flelink.run übernommen, site/fit.js): die Oberfläche zeigt das Tempo der passenden Kartengröße.
+
+[[measured]]
+tok_s = 244
+gpu_gib = 23
+gpu_gib_max = 30
+on = "24 GB simulated on a 32 GB card (memory of an RTX 4090; no real 24 GB card was at hand), 64k context, vision on the CPU, 7 Dec 2026; 194.5 with Qwen's own draft head"
+
+[[measured]]
+tok_s = 76.1
+gpu_gib = 15
+gpu_gib_max = 20
+on = "16 GB RTX PRO 2000, experts in RAM with a 9.5 GB cache on the card, 40k context, Ryzen 9 9950X3D with 128 GB RAM, 7 Dec 2026; 66.0 with Qwen's own draft head; a slower CPU will be slower"

@@ -11,8 +11,9 @@ happened.
 
 ## Measurements
 
-Speed numbers are only comparable when they are measured the same way. Use `flelink bench --url http://127.0.0.1:8080
---runs 3 --output bench.json` against a running `flelink run MODEL`, and give the GPU, RAM, model file and FLE Link version.
+Speed numbers are only comparable when they are measured the same way. Run the same prompt three times against a running
+`flelink run MODEL`, read decode and prompt speed from the server's own timings (the `/v1` answers carry them, the Engine
+page lists them per request), and give the GPU, RAM, model file, the start command and the FLE Link version.
 
 ## Code
 

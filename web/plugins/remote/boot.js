@@ -265,7 +265,9 @@ export async function initHosts() {
   } catch { return; }
   if (activeHostId() && !current) { remember("", ""); location.href = "/"; return; }
   const anchor = document.getElementById("new-chat");
-  if (anchor && !document.getElementById("host-switch")) {
+  // the machine switch only once there is another machine to switch to (hosts are added under Settings > Advanced);
+  // before, every sidebar started with a "This computer" menu that had nothing else in it (12 Dec 2026)
+  if (anchor && !document.getElementById("host-switch") && (hosts.length || current)) {
     const btn = h("button", { class: "host-switch", id: "host-switch", type: "button", "aria-haspopup": "menu",
       title: "Choose the machine that computes", onclick: () => openSwitcher(btn) },
     h("span", { class: "host-dot", id: "host-dot" }), h("span", { class: "grow host-name", id: "host-name" }), icon("down", "sm"));
