@@ -72,6 +72,30 @@ details.small p{text-align:left;line-height:1.55}
 
 /* hero */
 .hero{padding:80px 0 0;text-align:center;overflow:hidden}
+/* FLE 2.0 (decisions 2061, 2065): the whole top area is a slab of pink marble (procedural, media/marmor-hero.jpg), the mark
+   in black and white above the line. A thin white veil keeps the text at 4.5:1 over the darkest vein. */
+.hero.platte{position:relative;padding:112px 0 104px;background:#f6dce7 url("media/marmor-hero.jpg") center/cover no-repeat}
+.hero.platte::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.3)}
+.hero.platte .wrap{position:relative}
+.hero.platte .lead{color:var(--muted)}
+.hero.platte .install{background:rgba(255,255,255,.92);box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.hero.platte .cmd{background:var(--tile)}
+.hero.platte .fine{color:var(--muted)}
+.mark-big{display:block;width:76px;height:76px;margin:0 auto 20px}
+.then{display:grid;gap:3px;padding:10px 14px 6px;font:400 13px var(--mono);color:var(--faint);letter-spacing:0}
+.then b{color:var(--ink);font-weight:500;margin-right:10px}
+.run-wrap{padding-top:40px;text-align:center}
+.run-wrap .cast.run{margin-top:20px}
+
+/* one package, three parts */
+.pack{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:64px;text-align:left}
+.pack .part{background:#fff;border-radius:28px;padding:36px}
+.pack .part code{display:block;font-size:13px;color:var(--faint);margin-bottom:8px}
+.pack .part h3{font-size:24px;margin-bottom:6px}
+.pack .part p{color:var(--faint);font-size:17px;line-height:1.47}
+.pack .monitor{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.5fr;gap:34px;align-items:center}
+.pack .monitor figure{margin:0;border-radius:14px;overflow:hidden;background:#0b0e14;box-shadow:0 22px 50px rgba(0,0,0,.22)}
+@media (max-width:860px){.pack{grid-template-columns:1fr}.pack .monitor{grid-template-columns:1fr}}
 
 /* a recording (player.js). Without JavaScript the <pre> shows the end state and there are no controls. */
 .cast{margin:0;background:#161617;border-radius:18px;min-width:0;text-align:left;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.22)}
