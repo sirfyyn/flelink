@@ -2,7 +2,7 @@
 // and the live panel with the engine's numbers.
 
 import { get, hostUrl, post, put, streamChat, upload } from "./api.js";
-import { emit, engineModelName, engineUp, modelMenuProviders, navigate, on, refreshChats, refreshState, store, topbar, withEngine } from "./app.js";
+import { emit, engineModelName, engineUp, isExpert, modelMenuProviders, navigate, on, refreshChats, refreshState, store, topbar, withEngine } from "./app.js";
 import { attachmentsEl, createAttach } from "./attach.js";
 import { attachmentBlock, buildRequest, estimateRequest, estimateTokens, usedImages } from "./chat-request.js";
 import { addChild, ensureTree, indexOf, newId, pathOf, removeBranch, siblingsOf, switchTo } from "./chat-tree.js";
@@ -237,7 +237,9 @@ function mountDirect(main, chatId, { seg }) {
 
   // Function declarations, not consts: the first render above runs before this point is reached.
   function toolsActive() {
-    return toolInfo.enabled && toolInfo.tools.length > 0 && caps.tools !== false && !brokenTools.has(store.engine?.model?.id);
+    // tools only in the expert view, where their switch is: in the normal view they were hidden but still sent, and a
+    // small model (Llama 3.2 1B) wrote a tool call the engine could not read (seen with a real engine, 12 Dec 2026)
+    return isExpert() && toolInfo.enabled && toolInfo.tools.length > 0 && caps.tools !== false && !brokenTools.has(store.engine?.model?.id);
   }
   function infoFor(name) { return toolInfo.tools.find((t) => t.name === name); }
 

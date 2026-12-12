@@ -1,6 +1,6 @@
 // The live panel: what the engine does right now (speed, accepted drafts, expert cache, GPUs, memory). The direct chat and the agent chat
 // both show it, so the numbers do not vanish when the agent answers.
-import { on, store } from "./app.js";
+import { expertCacheOn, on, store } from "./app.js";
 import { clear, countTo, debounce, fmt, h, icon, meter, ring, sparkline, stateBadge } from "./ui.js";
 
 export function createLivePanel() {
@@ -32,7 +32,7 @@ export function createLivePanel() {
     if (accept === null && lr?.draft_n) accept = (lr.draft_n_accepted || 0) / lr.draft_n;
     const cacheHit = meta.cache?.hit_rate !== undefined && meta.cache?.hit_rate !== null ? meta.cache.hit_rate / 100 : null;
     const svc = e.service || null;
-    const fle = (e.plan?.args || []).includes("--moe-expert-cache-inserts") || cacheHit !== null || !!svc?.expert_cache;
+    const fle = expertCacheOn(); // what the engine reports (app.js), not the start plan
 
     const tiles = [];
     tiles.push(h("div", { class: "row between" }, h("h4", null, "Live"), stateBadge(e.state)));

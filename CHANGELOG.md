@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **You see how far a start is.** While FLE Link installs the engine for a first start, and while the model loads, the
+  card at the bottom left shows what is happening, a bar, the percentage, megabytes done of the total and the speed
+  ("Installing the engine · 60 % · 351 MB / 590 MB · 3.6 MB/s"). On a phone, where the sidebar is hidden, the same shows
+  at the top of the page. Until now the first start of a 590 MB engine showed a toast for six seconds and the working
+  logo, nothing else. Checked with a real engine on a 16 GB card.
+- **Found with a real engine.** The expert cache page and ring now go by what the engine reports in `/metrics`, not by
+  the start plan, which passes the expert cache flag to every model (a dense Llama 3.2 1B showed the page). In the normal
+  view the chat sends no tools: their switch is hidden there, and a small model wrote a tool call the engine could not
+  read.
+
 - **Normal and Expert, one switch at the top of every page.** Normal shows what everyone needs. In the chat that is the
   message box with attach and thinking, and the live panel opens from its button. The Models page lists the recipes
   that fit, with the one for this computer first. The Engine page shows Start, the cockpit, the address for your tools

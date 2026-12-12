@@ -198,7 +198,8 @@ async function tick() {
     emit("live");
     renderEngineCard();
 
-    const wantDl = store.downloads.some((d) => ACTIVE_DL.has(d.state)) || /^\/(models|engine)/.test(location.pathname);
+    // while an engine installs, from any page: its progress is in the sidebar and the busy pill (busyNow)
+    const wantDl = installingEngine || store.downloads.some((d) => ACTIVE_DL.has(d.state)) || /^\/(models|engine)/.test(location.pathname);
     if (wantDl) {
       const before = new Map(store.downloads.map((d) => [d.id, d.state]));
       const r = await get("/api/downloads");
@@ -287,10 +288,13 @@ const NAV = [["/", "chat", "Chat"], ["/models", "models", "Models"], ["/engine",
 const CACHE = ["/cache", "grid", "Expert cache"];
 const SETTINGS = ["/settings", "settings", "Settings"];
 
+// What the engine reports, not what the start plan asked for: the auto plan passes --moe-expert-cache-inserts to every
+// model, so a dense Llama 1B showed the page too (seen with a real engine, 12 Dec 2026). /metrics carries moe_cache_*
+// only where there is an expert cache (the cockpit reads the same), the log carries the hit rate.
 export function expertCacheOn() {
   const e = store.engine || {};
   const hit = store.liveMeta?.cache?.hit_rate;
-  return (e.plan?.args || []).includes("--moe-expert-cache-inserts") || (hit !== undefined && hit !== null) || !!e.service?.expert_cache;
+  return store.liveMeta?.detail?.moe?.hits !== undefined || (hit !== undefined && hit !== null) || !!e.service?.expert_cache;
 }
 
 let navKey = "";
@@ -353,10 +357,57 @@ export function renderChatList() {
   clear(list, out);
 }
 
+// What a start waits for (Max 12.12.2026: "fortschritt ist wichtig"): the engine being installed (its download job:
+// progress, bytes, speed) or the model being loaded (the engine's own load progress). Until then the page showed a
+// toast for six seconds and the working logo, nothing else, while 590 MB came down. Null when nothing runs.
+export function busyNow() {
+  const job = store.downloads.find((d) => d.kind === "engine" && ACTIVE_DL.has(d.state));
+  if (job) {
+    return { what: job.state === "installing" || job.state === "verifying" ? "Unpacking the engine" : "Installing the engine",
+      title: job.title, progress: job.progress || 0, done: job.bytes_done, total: job.bytes_total, speed: job.speed };
+  }
+  const e = store.engine || {};
+  if (e.state === "starting") {
+    return { what: e.phase || "Loading the model", title: engineModelName(), progress: e.load?.progress || 0,
+      done: e.load?.read, total: e.load?.total, speed: null, indet: !e.load?.progress };
+  }
+  return null;
+}
+
+// the bar and one line of numbers for busyNow(): "60 % · 351 MB / 590 MB · 3.6 MB/s"
+function busyBits(b) {
+  const pct = Math.round((b.progress || 0) * 100);
+  const nums = [b.indet ? "" : `${pct} %`, b.total ? `${fmt.bytes(b.done || 0)} / ${fmt.bytes(b.total)}` : "",
+    b.speed ? `${fmt.bytes(b.speed)}/s` : ""].filter(Boolean).join(" · ");
+  return [h("div", { class: `bar busy-bar${b.indet ? " indet" : ""}` }, h("i", { style: { width: `${b.indet ? 35 : pct}%` } })),
+    nums ? h("div", { class: "small muted num" }, nums) : null];
+}
+
+// On a phone the sidebar is hidden, so the same progress floats at the top of the page (app.css hides it on wide screens).
+let busyPill = null;
+function renderBusyPill(b) {
+  if (!busyPill) {
+    busyPill = h("div", { class: "busy-pill", role: "status", "aria-live": "polite" });
+    document.body.append(busyPill);
+  }
+  busyPill.hidden = !b;
+  if (b) clear(busyPill, h("div", { class: "small" }, h("b", null, b.what), b.title ? h("span", { class: "muted" }, ` · ${b.title}`) : null), ...busyBits(b));
+}
+
 function renderEngineCard() {
   const card = document.getElementById("engine-card");
   const e = store.engine;
   if (!e) return;
+  const busy = busyNow();
+  renderBusyPill(busy);
+  if (busy) {
+    clear(card,
+      h("div", { class: "row" }, stateBadge("starting"), h("span", { class: "grow" })),
+      h("div", { class: "model", title: busy.title || "" }, busy.what),
+      busy.title ? h("div", { class: "small muted", style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, busy.title) : null,
+      ...busyBits(busy));
+    return;
+  }
   const name = engineModelName();
   // no speed here: the live panel and the cockpit show it, and a third number from another moment disagreed with them
   // (231 here, 226 in the panel at the same time, 12 Dec 2026)

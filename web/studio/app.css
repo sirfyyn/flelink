@@ -930,3 +930,13 @@ body:not(.view-expert) .expert-only { display: none !important; }
 body:not(.view-expert) .live-panel:not(.open) { display: none; }
 @media (max-width: 520px) { .view-switch button { padding: 4px 8px; font-size: 12px; } }
 .settings-col > * { width: 100%; max-width: 860px; }
+
+/* Progress while a start waits (app.js busyNow): the bar in the sidebar card, and on narrow screens, where the sidebar is
+   hidden, the same in a pill at the top of the page. */
+.busy-bar { margin-top: 8px; }
+.engine-card .num { margin-top: 4px; font-variant-numeric: tabular-nums; }
+.busy-pill { position: fixed; z-index: 50; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top, 0px) + 62px); width: min(420px, calc(100vw - 32px));
+  background: var(--card); border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); }
+.busy-pill .busy-bar { margin-top: 6px; }
+@media (min-width: 861px) { .busy-pill { display: none; } }
