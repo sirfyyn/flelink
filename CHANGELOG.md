@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The time on a message and the notes under an answer follow your language.** "just now", "3 min ago" and notes like
+  "Answered without tools" stayed English in every language, because the chat's messages are left out of the page's
+  translation on purpose; they are translated where they are drawn now.
 - **A new terminal, `flelink` without a command.** Four screens with the same keys everywhere: digits for the screens,
   `?` for help, `Esc` back, a footer that always says what works, and the mouse to select and scroll. **Start** shows
   what runs on this computer and the model suggested for it with the speed its recipe measured on a card like yours

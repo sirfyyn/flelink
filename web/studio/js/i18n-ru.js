@@ -54,6 +54,7 @@ export const T = {
   "What should": "Над чем",
   "work on?": "работать?",
   "Explain mixture-of-experts": "Объясни mixture-of-experts",
+  "just now": "только что",
   "Installing the engine": "Установка движка",
   "Unpacking the engine": "Распаковка движка",
   "Loading the model": "Загрузка модели",
@@ -860,6 +861,7 @@ export const T = {
 };
 
 export const P = [
+  [/^(\d+) min ago$/, "$1 мин назад"], [/^(\d+) h ago$/, "$1 ч назад"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "Измерено при $1 ГБ RAM и GPU на $2 ГБ; у этого компьютера $3 ГБ RAM, общей с GPU."],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "Измерено при $1 ГБ RAM и GPU на $2 ГБ; у этого компьютера $3 ГБ RAM и GPU на $4 ГБ."],
   [/^Download (\d[\d.,]* [KMGT]?B)$/, "Скачать ($1)"],

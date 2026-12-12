@@ -54,6 +54,7 @@ export const T = {
   "What should": "¿En qué debe",
   "work on?": "trabajar?",
   "Explain mixture-of-experts": "Explica mixture-of-experts",
+  "just now": "ahora mismo",
   "Installing the engine": "Instalando el motor",
   "Unpacking the engine": "Descomprimiendo el motor",
   "Loading the model": "Cargando el modelo",
@@ -859,6 +860,7 @@ export const T = {
 };
 
 export const P = [
+  [/^(\d+) min ago$/, "hace $1 min"], [/^(\d+) h ago$/, "hace $1 h"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "Medido con $1 GB de RAM y una GPU de $2 GB; este equipo tiene $3 GB de RAM compartidos con la GPU."],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "Medido con $1 GB de RAM y una GPU de $2 GB; este equipo tiene $3 GB de RAM y una GPU de $4 GB."],
   [/^Download (\d[\d.,]* [KMGT]?B)$/, "Descargar ($1)"],

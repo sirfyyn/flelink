@@ -12,6 +12,7 @@ import { showAppNow, toolCardEl, waitForApproval } from "./tools-ui.js";
 import { clear, confirmDialog, copyText, fmt, h, icon, mark, meter, openMenu, speedLine, toast } from "./ui.js";
 import { loopGuardOn, repeatsItself } from "./loop-guard.js";
 import { createLivePanel } from "./live-panel.js";
+import { tr } from "./i18n.js";
 import { recommended, smallest } from "./pick.js";
 
 const SUGGESTIONS = [
@@ -556,7 +557,7 @@ function mountDirect(main, chatId, { seg }) {
     if (isLive) { streaming.els = {}; streaming.shape = shapeOf(streaming); }
     const cont = v.idx.byId.get(m.parent)?.role === "assistant"; // the answer goes on after a tool call
     const body = h("div", { class: "body", style: { display: "grid", gap: "8px", minWidth: 0 } });
-    if (!cont) body.append(h("div", { class: "who" }, m.model || "Assistant", m.t ? h("span", { class: "faint", style: { fontWeight: 400 } }, fmt.ago(m.t)) : null));
+    if (!cont) body.append(h("div", { class: "who" }, m.model || "Assistant", m.t ? h("span", { class: "faint", style: { fontWeight: 400 } }, tr(fmt.ago(m.t))) : null));
     if (m.reasoning || (isLive && streaming.thinking)) body.append(thinkEl(m, isLive));
     const hasCalls = (m.tool_calls || []).length > 0;
     if (m.content || isLive || !hasCalls) { // a step that only calls tools shows just its tool cards
@@ -570,7 +571,8 @@ function mountDirect(main, chatId, { seg }) {
     }
     for (const call of m.tool_calls || []) body.append(toolCardEl(call, infoFor(call.name)));
     if (m.error) body.append(h("div", { class: "callout bad" }, icon("alert"), h("div", null, m.error)));
-    if (m.note) body.append(h("div", { class: "small faint" }, m.note));
+    // tr(): the page walk skips .msg, so the header time and this note stayed English (12 Dec 2026)
+    if (m.note) body.append(h("div", { class: "small faint" }, tr(m.note)));
     if (m.stopped) body.append(h("div", { class: "small faint" }, "Stopped."));
     const stats = statsEl(m);
     if (stats) body.append(stats);
