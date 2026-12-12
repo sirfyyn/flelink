@@ -53,7 +53,7 @@
   --accent-soft: rgba(255, 45, 149, 0.15);
   --cyan: #22d3ee;
   --fuchsia: #ff2d95;
-  --violet: #ffb3d9;
+  --violet: #8b9bb4; /* the second series colour (prefill, memory): slate, not a second pink (decision 1051) */
   --good: #34d399;
   --warn: #fbbf24;
   --bad: #f87171;
@@ -92,7 +92,7 @@
     --accent-soft: rgba(214, 0, 122, 0.1);
     --cyan: #0891b2;
     --fuchsia: #d6007a;
-    --violet: #e05aa3;
+    --violet: #7a8699;
     --good: #059669;
     --warn: #b45309;
     --bad: #dc2626;
@@ -128,7 +128,7 @@
   --accent-soft: rgba(214, 0, 122, 0.1);
   --cyan: #0891b2;
   --fuchsia: #d6007a;
-  --violet: #e05aa3;
+  --violet: #7a8699;
   --good: #059669;
   --warn: #b45309;
   --bad: #dc2626;
@@ -315,7 +315,7 @@ svg.i.lg { width: 22px; height: 22px; }
 .switch input:checked + i { background: var(--accent); }
 .switch input:checked + i::after { transform: translateX(14px); }
 .switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
-.seg { display: inline-flex; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
 .seg button { border: 0; background: transparent; color: var(--muted); padding: 5px 12px; border-radius: 7px; cursor: pointer; font-weight: 500; }
 .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
 
@@ -347,7 +347,7 @@ svg.i.lg { width: 22px; height: 22px; }
 .pill.good { background: var(--good-soft); color: var(--good); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
 .pill.bad { background: var(--bad-soft); color: var(--bad); }
-.pill.info { background: var(--accent-soft); color: var(--accent); }
+.pill.info { background: var(--soft-2); color: var(--text); }
 .pill.live .dot { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
@@ -372,12 +372,13 @@ svg.i.lg { width: 22px; height: 22px; }
 .callout.bad { background: var(--bad-soft); border-color: transparent; }
 .callout.warn { background: var(--warn-soft); border-color: transparent; }
 .callout.good { background: var(--good-soft); border-color: transparent; }
-.callout.info { background: var(--accent-soft); border-color: transparent; }
+/* info is neutral: pink is for the main button and what runs (decision 1051); the API box on the engine page was pink */
+.callout.info { background: var(--soft); border-color: var(--line); }
 .callout .i { margin-top: 1px; }
 .callout.bad .i { color: var(--bad); }
 .callout.warn .i { color: var(--warn); }
 .callout.good .i { color: var(--good); }
-.callout.info .i { color: var(--accent); }
+.callout.info .i { color: var(--muted); }
 
 .cmd {
   position: relative; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px;
@@ -456,7 +457,7 @@ table.t tr.click:hover td { background: var(--soft); }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px;
   border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; }
 .chip:hover { background: var(--soft); color: var(--text); }
-.chip.on { color: var(--accent); border-color: var(--accent-soft); background: var(--accent-soft); }
+.chip.on { color: var(--text); border-color: var(--line-2); background: var(--soft-2); }
 .send { width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
   background: var(--accent); color: var(--accent-ink); }
 .send:disabled { background: var(--soft-2); color: var(--faint); cursor: not-allowed; }
@@ -466,8 +467,9 @@ table.t tr.click:hover td { background: var(--soft); }
 
 .welcome { max-width: 760px; margin: 0 auto; padding: 8vh 24px 24px; display: grid; gap: 22px; }
 .welcome h2 { font-size: 30px; line-height: 1.2; margin: 0; letter-spacing: -0.02em; text-wrap: balance; font-weight: 600; }
-.welcome h2 .grad { background: linear-gradient(var(--accent), var(--accent));
-  -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* the model's name stays in one piece ("tess-s" broke into "tess-" and "s" on a phone) and is not pink (decision 1051) */
+.welcome h2 .grad { color: var(--text); white-space: nowrap; display: inline-block; max-width: 100%; overflow: hidden;
+  text-overflow: ellipsis; vertical-align: bottom; }
 .welcome p.lead { margin: 0; color: var(--muted); font-size: 15px; max-width: 62ch; }
 .suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .suggest button { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
@@ -624,7 +626,7 @@ table.t tr.click:hover td { background: var(--soft); }
 
 .mode-switch { display: inline-flex; border: 1px solid var(--line-2); border-radius: 9px; overflow: hidden; }
 .mode-switch button { background: transparent; color: var(--muted); border: 0; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-.mode-switch button.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.mode-switch button.on { background: var(--soft-2); color: var(--text); font-weight: 600; }
 
 /* expert cache view (cache.js) */
 .cache-top { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
@@ -790,6 +792,10 @@ svg.i.flip { transform: scaleX(-1); }
   /* Phones: keep the send button on the chip row; the context meter is in the live panel anyway. */
   .composer .bar-row { flex-wrap: nowrap; }
   .composer .chip { min-width: 0; overflow: hidden; white-space: nowrap; }
+  /* only the icons on a phone (the text stays for screen readers and in the tooltip); with the words the fourth chip
+     and the send button were pushed off the screen (12 Dec 2026) */
+  .composer .chip { font-size: 0; gap: 0; padding: 0 9px; flex: none; }
+  .composer .chip .i { font-size: 13px; }
   .send { flex: none; }
   .ctx-meter { display: none; }
 }
@@ -842,3 +848,95 @@ table.t tr.bad td { color: var(--bad); }
 .fle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; padding: 4px 2px 2px; }
 .fle-cell { min-width: 0; }
 .fle-num { font-size: 22px; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
+
+/* Settings > Advanced: the frozen features, folded until opened */
+.advanced { margin: 18px 0; }
+.advanced > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 600; padding: 10px 2px; }
+.advanced[open] > summary { margin-bottom: 8px; }
+.advanced > .card, .advanced > .callout { margin-bottom: 14px; }
+
+/* The cockpit on the Engine page (decision 2056): what the engine does now, the same picture as fle-status in the
+   terminal. Pink only for what is running right now, cyan while the prompt is read, grey at rest. */
+.cockpit { display: grid; gap: 14px; padding: 18px 20px; }
+.cockpit .faint { color: var(--faint); }
+.cockpit .num { font-variant-numeric: tabular-nums; }
+.ck-now { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; font-size: 13px; min-width: 0; }
+.ck-now b { font-weight: 600; }
+.ck-word { color: var(--faint); font-family: var(--mono); font-size: 12.5px; }
+.ck-word.on { color: var(--text); font-weight: 500; }
+.ck-word.on.reading { color: var(--cyan); }
+.ck-word.on.writing { color: var(--accent); }
+.ck-word.warn { color: var(--warn); }
+.ck-slot { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+.ck-strip { display: flex; height: 6px; border-radius: 3px; background: var(--soft-2); overflow: hidden; }
+.ck-strip i { display: block; height: 100%; transition: width 0.4s ease; }
+.ck-strip .p.reading { background: var(--cyan); }
+.ck-strip .p.held { background: var(--cyan); opacity: 0.45; }
+.ck-strip .r.writing { background: var(--accent); }
+.ck-strip .rest { background: var(--line-2); }
+.ck-main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
+.ck-decode, .ck-tile { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.ck-k { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12.5px; }
+.ck-hero { display: flex; align-items: flex-end; gap: 12px; margin: 6px 0 4px; }
+.ck-big { font-family: var(--mono); font-size: 56px; line-height: 1; font-weight: 500; color: var(--faint); letter-spacing: -0.02em; }
+.ck-big.live { color: var(--accent); }
+.ck-unit { display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); padding-bottom: 6px; }
+.ck-unit b { color: var(--text); font-weight: 600; }
+.ck-stats { display: flex; gap: 16px; font-size: 12.5px; font-family: var(--mono); margin-bottom: 8px; }
+.ck-cols { width: 100%; height: 96px; display: block; }
+.ck-cols rect { fill: var(--accent); opacity: 0.45; }
+.ck-cols rect.now { opacity: 1; }
+.ck-cols .base { stroke: var(--line-2); stroke-width: 1; }
+.ck-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); font-family: var(--mono); margin-top: 4px; }
+.ck-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ck-v { font-family: var(--mono); font-size: 20px; font-weight: 500; margin-top: 4px; color: var(--text); overflow-wrap: anywhere; }
+.ck-v small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.ck-tile.reading .ck-v { color: var(--cyan); }
+.ck-tile.rest .ck-v { color: var(--faint); }
+.ck-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ck-spark { display: flex; align-items: flex-end; gap: 2px; height: 26px; margin-top: 8px; }
+.ck-spark i { flex: 1; background: var(--cyan); opacity: 0.55; border-radius: 1px; }
+.ck-pos { display: grid; gap: 5px; margin-top: 8px; }
+.ck-posrow { display: grid; grid-template-columns: 12px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-size: 12px; font-family: var(--mono); }
+.ck-posrow .num { text-align: right; color: var(--muted); }
+.ck-bar { height: 6px; border-radius: 3px; background: var(--soft-2); overflow: hidden; margin-top: 8px; }
+.ck-posrow .ck-bar { margin-top: 0; }
+.ck-bar i { display: block; height: 100%; background: var(--faint); }
+.ck-bar.draft i { background: var(--muted); }
+.ck-bar.warn i { background: var(--warn); }
+.ck-mem { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+@media (max-width: 960px) { .ck-main { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .ck-tiles { grid-template-columns: minmax(0, 1fr); } .ck-big { font-size: 44px; } }
+@media (prefers-reduced-motion: reduce) { .ck-strip i { transition: none; } }
+.ck-mem .ck-v { font-size: 15px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.ck-mem .ck-k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ck-v small { margin-left: 5px; }
+
+/* 12 Dec 2026: the recipe made for this computer (pick.js) on the Models page, and the live panel without an engine */
+.card.cat.best { border-color: var(--line-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.best-line { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; }
+.best-line .i { color: var(--warn); }
+.live-empty { margin: 4px 2px 0; }
+.speed { font-size: 13px; color: var(--text); }
+.speed b { font-weight: 600; font-family: var(--mono); }
+.speed.elsewhere { color: var(--muted); }
+
+/* The view switch at the top of every page (decision 2077): Normal shows what everyone needs, Expert everything.
+   Elements with .expert-only appear in the expert view only; in the normal view the live panel opens on request. */
+.view-switch { flex: none; padding: 2px; border-radius: 9px; }
+.view-switch button { padding: 4px 11px; font-size: 13px; }
+.view-switch button.on { font-weight: 600; color: var(--text); }
+body:not(.view-expert) .expert-only { display: none !important; }
+body:not(.view-expert) .live-panel:not(.open) { display: none; }
+@media (max-width: 520px) { .view-switch button { padding: 4px 8px; font-size: 12px; } }
+.settings-col > * { width: 100%; max-width: 860px; }
+
+/* Progress while a start waits (app.js busyNow): the bar in the sidebar card, and on narrow screens, where the sidebar is
+   hidden, the same in a pill at the top of the page. */
+.busy-bar { margin-top: 8px; }
+.engine-card .num { margin-top: 4px; font-variant-numeric: tabular-nums; }
+.busy-pill { position: fixed; z-index: 50; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top, 0px) + 62px); width: min(420px, calc(100vw - 32px));
+  background: var(--card); border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); }
+.busy-pill .busy-bar { margin-top: 6px; }
+@media (min-width: 861px) { .busy-pill { display: none; } }

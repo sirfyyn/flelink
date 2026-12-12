@@ -33,6 +33,46 @@ export function emit(topic) {
   }
 }
 
+// ----------------------------------------------------------------------------------------------- the view
+// One switch at the top of every page (Max, decision 2077, 12 Dec 2026): "normal" shows what everyone needs (chat, the
+// recommended model, Start, the cockpit), "expert" everything (the command, profiles, engines, the catalog, Hugging Face,
+// tools, sampling, requests, the frozen features). Kept in this browser. Elements only the expert view shows carry the
+// class "expert-only" (app.css); pages that build differently listen to the "view" topic. It replaces the Engine page's
+// own Simple/Advanced switch, whose "advanced" choice carries over.
+const VIEW_KEY = "fle-view";
+export function viewMode() {
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    if (v === "expert" || v === "normal") return v;
+    return localStorage.getItem("fle-engine-mode") === "advanced" ? "expert" : "normal";
+  } catch { return "normal"; }
+}
+export const isExpert = () => viewMode() === "expert";
+export function setView(v) {
+  try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: this page only */ }
+  viewNow = v;
+  applyView();
+  emit("view");
+}
+let viewNow = null;
+function applyView() {
+  const v = viewNow || viewMode();
+  document.body.classList.toggle("view-expert", v === "expert");
+  for (const sw of document.querySelectorAll(".view-switch button")) {
+    const on = sw.dataset.view === v;
+    sw.classList.toggle("on", on);
+    sw.setAttribute("aria-pressed", String(on));
+  }
+}
+function viewSwitch() {
+  const v = viewNow || viewMode();
+  return h("div", { class: "view-switch seg", role: "group", "aria-label": "View" },
+    [["normal", "Normal"], ["expert", "Expert"]].map(([id, label]) => h("button", { type: "button", "data-view": id,
+      class: v === id ? "on" : "", "aria-pressed": String(v === id),
+      title: id === "normal" ? "What everyone needs" : "Every setting, the command, engines, the catalog and tools",
+      onclick: () => { if ((viewNow || viewMode()) !== id) setView(id); } }, label)));
+}
+
 export async function refreshState() {
   const st = await get("/api/state");
   store.state = st;
@@ -154,11 +194,12 @@ async function tick() {
       lastLive = live.history[live.history.length - 1].t;
     }
     store.liveMeta = { metrics_available: live.metrics_available, last_response: live.last_response,
-      totals: live.totals, cache: live.cache, accept_logged: live.accept_logged };
+      totals: live.totals, cache: live.cache, accept_logged: live.accept_logged, detail: live.detail || {} };
     emit("live");
     renderEngineCard();
 
-    const wantDl = store.downloads.some((d) => ACTIVE_DL.has(d.state)) || /^\/(models|engine)/.test(location.pathname);
+    // while an engine installs, from any page: its progress is in the sidebar and the busy pill (busyNow)
+    const wantDl = installingEngine || store.downloads.some((d) => ACTIVE_DL.has(d.state)) || /^\/(models|engine)/.test(location.pathname);
     if (wantDl) {
       const before = new Map(store.downloads.map((d) => [d.id, d.state]));
       const r = await get("/api/downloads");
@@ -235,14 +276,26 @@ export function topbar(title, ...right) {
   const menuBtn = h("button", { class: "btn ghost icon menu-btn", "aria-label": "Menu",
     onclick: () => document.getElementById("app").classList.toggle("nav-open") }, icon("menu"));
   return h("header", { class: "topbar" }, menuBtn,
-    typeof title === "string" ? h("h1", null, title) : title, h("div", { class: "grow" }), ...right);
+    typeof title === "string" ? h("h1", null, title) : title, h("div", { class: "grow" }), viewSwitch(), ...right);
 }
 
 // ----------------------------------------------------------------------------------------------- sidebar
 
-// The sidebar: chat, models, engine, the expert cache (how the server is doing), the agent page when its plugin is on, settings.
-const NAV = [["/", "chat", "Chat"], ["/models", "models", "Models"], ["/engine", "engine", "Engine"], ["/cache", "grid", "Expert cache"]];
+// The sidebar: chat, models, engine, settings. Everything frozen (the agent page, tools, remote access) is under Settings > Advanced.
+// The expert cache page appears only while an engine runs with the FLE expert cache (or reports its hit rate): for a
+// dense model or a plain llama.cpp it showed four dashes and a developer note in English (12 Dec 2026).
+const NAV = [["/", "chat", "Chat"], ["/models", "models", "Models"], ["/engine", "engine", "Engine"]];
+const CACHE = ["/cache", "grid", "Expert cache"];
 const SETTINGS = ["/settings", "settings", "Settings"];
+
+// What the engine reports, not what the start plan asked for: the auto plan passes --moe-expert-cache-inserts to every
+// model, so a dense Llama 1B showed the page too (seen with a real engine, 12 Dec 2026). /metrics carries moe_cache_*
+// only where there is an expert cache (the cockpit reads the same), the log carries the hit rate.
+export function expertCacheOn() {
+  const e = store.engine || {};
+  const hit = store.liveMeta?.cache?.hit_rate;
+  return store.liveMeta?.detail?.moe?.hits !== undefined || (hit !== undefined && hit !== null) || !!e.service?.expert_cache;
+}
 
 let navKey = "";
 function renderNav() {
@@ -251,8 +304,9 @@ function renderNav() {
   const activeDl = store.downloads.filter((d) => ACTIVE_DL.has(d.state)).length;
   // The live poll calls this every few seconds on /models and /engine; rebuilding the links there
   // replaced the link under a pressed mouse button and the click got lost.
-  const pages = store.plugins.filter((p) => p.loaded && p.page && p.page.nav !== false).map((p) => [p.page.path || `/p/${p.id}`, p.page.icon, p.page.title]);
-  const main = [...NAV, ...pages.filter(([href]) => href === "/agent")];
+  // a plugin page appears here only when it asks for it (nav: true); the built-in ones are reached from Settings
+  const pages = store.plugins.filter((p) => p.loaded && p.page && p.page.nav === true).map((p) => [p.page.path || `/p/${p.id}`, p.page.icon, p.page.title]);
+  const main = [...NAV, ...(expertCacheOn() || path.startsWith("/cache") ? [CACHE] : []), ...pages];
   const isActive = (href) => (href === "/" ? path === "/" || path.startsWith("/c/") : path.startsWith(href));
   const key = `${path} ${activeDl} ${main.map((p) => p[0]).join(",")}`;
   if (key === navKey && nav.childElementCount) return;
@@ -303,13 +357,61 @@ export function renderChatList() {
   clear(list, out);
 }
 
+// What a start waits for (Max 12.12.2026: "fortschritt ist wichtig"): the engine being installed (its download job:
+// progress, bytes, speed) or the model being loaded (the engine's own load progress). Until then the page showed a
+// toast for six seconds and the working logo, nothing else, while 590 MB came down. Null when nothing runs.
+export function busyNow() {
+  const job = store.downloads.find((d) => d.kind === "engine" && ACTIVE_DL.has(d.state));
+  if (job) {
+    return { what: job.state === "installing" || job.state === "verifying" ? "Unpacking the engine" : "Installing the engine",
+      title: job.title, progress: job.progress || 0, done: job.bytes_done, total: job.bytes_total, speed: job.speed };
+  }
+  const e = store.engine || {};
+  if (e.state === "starting") {
+    return { what: e.phase || "Loading the model", title: engineModelName(), progress: e.load?.progress || 0,
+      done: e.load?.read, total: e.load?.total, speed: null, indet: !e.load?.progress };
+  }
+  return null;
+}
+
+// the bar and one line of numbers for busyNow(): "60 % · 351 MB / 590 MB · 3.6 MB/s"
+function busyBits(b) {
+  const pct = Math.round((b.progress || 0) * 100);
+  const nums = [b.indet ? "" : `${pct} %`, b.total ? `${fmt.bytes(b.done || 0)} / ${fmt.bytes(b.total)}` : "",
+    b.speed ? `${fmt.bytes(b.speed)}/s` : ""].filter(Boolean).join(" · ");
+  return [h("div", { class: `bar busy-bar${b.indet ? " indet" : ""}` }, h("i", { style: { width: `${b.indet ? 35 : pct}%` } })),
+    nums ? h("div", { class: "small muted num" }, nums) : null];
+}
+
+// On a phone the sidebar is hidden, so the same progress floats at the top of the page (app.css hides it on wide screens).
+let busyPill = null;
+function renderBusyPill(b) {
+  if (!busyPill) {
+    busyPill = h("div", { class: "busy-pill", role: "status", "aria-live": "polite" });
+    document.body.append(busyPill);
+  }
+  busyPill.hidden = !b;
+  if (b) clear(busyPill, h("div", { class: "small" }, h("b", null, b.what), b.title ? h("span", { class: "muted" }, ` · ${b.title}`) : null), ...busyBits(b));
+}
+
 function renderEngineCard() {
   const card = document.getElementById("engine-card");
   const e = store.engine;
   if (!e) return;
+  const busy = busyNow();
+  renderBusyPill(busy);
+  if (busy) {
+    clear(card,
+      h("div", { class: "row" }, stateBadge("starting"), h("span", { class: "grow" })),
+      h("div", { class: "model", title: busy.title || "" }, busy.what),
+      busy.title ? h("div", { class: "small muted", style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, busy.title) : null,
+      ...busyBits(busy));
+    return;
+  }
   const name = engineModelName();
-  const last = store.live[store.live.length - 1];
-  const rate = last && last.decode ? `${fmt.rate(last.decode)} tok/s` : "";
+  // no speed here: the live panel and the cockpit show it, and a third number from another moment disagreed with them
+  // (231 here, 226 in the panel at the same time, 12 Dec 2026)
+  const rate = "";
   let sub = "Open the engine page";
   if (e.state === "starting") sub = `${e.phase || "Loading"}${e.load?.progress ? ` · ${Math.round(e.load.progress * 100)} %` : ""}`;
   else if (e.state === "crashed") sub = e.error || "The engine stopped";
@@ -348,6 +450,7 @@ function offer(where, model, action, run) {
 
 async function start() {
   startI18n(); // German texts when the browser or the setting says so (i18n.js)
+  applyView(); // the body class for the normal or the expert view, before the first page draws
   document.getElementById("new-chat").append(icon("plus"), h("span", null, "New chat"));
   const card = document.getElementById("engine-card");
   card.addEventListener("click", () => navigate("/engine"));

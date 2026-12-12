@@ -1213,7 +1213,8 @@ impl Studio {
             .iter()
             .map(|r| {
                 let have = self.recipe_on_disk(r);
-                json!({"id": r.id, "title": r.title, "note": r.note, "repo": r.model.repo, "files": r.model.files,
+                json!({"id": r.id, "title": r.title, "name": r.name, "note": r.note, "measured": r.measured,
+                    "repo": r.model.repo, "files": r.model.files,
                     "draft": r.draft.as_ref().map(|d| json!({"file": d.file, "size": d.size})),
                     "mmproj": r.mmproj.as_ref().map(|d| json!({"file": d.file, "size": d.size})),
                     "size": r.model.size, "source": r.source, "engine": r.engine.prefer, "strict": r.engine.strict,
@@ -2614,7 +2615,7 @@ const BUILTIN_PLUGINS: [(&str, &str, &str); 3] = [
     (
         "agent",
         "Agent",
-        "FLE Durable next to your model: an always-on local agent that works from events and plans its own follow-ups.",
+        "Frozen (Settings > Advanced): FLE Durable next to your model, an always-on local agent that works from events.",
     ),
     (
         "remote",
@@ -2638,7 +2639,7 @@ fn builtin_plugins() -> Vec<Value> {
         .map(|(id, title, summary)| {
             // the agent is a page of its own and has nothing to start with the page; the others are boot scripts
             let (page, boot) = if *id == "agent" {
-                (json!({"title": "Agent", "icon": "spark", "script": "agent.js", "path": "/agent", "nav": true}), Value::Null)
+                (json!({"title": "Agent", "icon": "spark", "script": "agent.js", "path": "/agent", "nav": false}), Value::Null)
             } else {
                 (Value::Null, json!("boot.js"))
             };
