@@ -22,7 +22,14 @@ jobs:
         run: |
           pre=""; case "$TAG" in *-*) pre="--prerelease";; esac
           gh release view "$TAG" -R "$REPO" > /dev/null 2>&1 || gh release create "$TAG" -R "$REPO" --draft --verify-tag $pre --title "FLE Link $TAG" --notes ""
-          id=$(gh api "repos/$REPO/releases?per_page=30" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
+          # the id from the draft itself (its API URL ends in it); right after the create the release list did not show
+          # the draft yet and the job failed (v0.1.23, 12 Dec 2026), so ask a few times
+          id=""
+          for i in 1 2 3 4 5 6; do
+            url=$(gh release view "$TAG" -R "$REPO" --json apiUrl -q .apiUrl 2> /dev/null || true)
+            id="${url##*/}"
+            case "$id" in ''|*[!0-9]*) id=""; sleep 5;; *) break;; esac
+          done
           test -n "$id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
   build:
