@@ -77,6 +77,8 @@
   are no longer read and can be deleted by hand. Why: less to carry, build and break, a smaller binary and a faster
   start; the quants and measurements these tools made are done with our own tools now.
 
+## 0.1.22 (2026-12-08)
+
 - **Kate reads images.** A recipe can now bring the model's vision encoder (`[mmproj]`, same fields as `[draft]`, path
   `{mmproj}` in `run.args`, see [docs/RECIPES.md](docs/RECIPES.md)); it is downloaded and checked with the model.
   `kate-27b-dspine` uses it and starts with `-mm`: the encoder Kate's own production loads (931 MB, BF16). Measured on
