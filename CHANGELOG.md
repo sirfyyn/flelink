@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.25 (2026-12-13)
+
 - **Recipes with the new fields need this version.** Recipes are read strictly, so FLE Link 0.1.24 and older refuse a
   recipe file or URL that uses `license`, `run.min_context`, `model.expert_size` or `model.kv_per_token` ("not a valid
   recipe"). The built-in recipes are compiled into each version and are not affected; a shared recipe meant for older
