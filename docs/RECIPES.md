@@ -69,6 +69,8 @@ max_version = "v1.2.9" # optional emergency brake: newer releases are neither in
 
 [run]
 context = 65536                            # tokens; default: sized from free memory
+min_context = 32768                        # optional: the least context the recipe's use needs; a start with less
+                                           # (small card, automatic size) warns. Default 32768 (agent use)
 args = ["--cache-reuse", "256"]            # appended after the automatic arguments; the last value of a flag wins
                                            # {draft}: path of the draft model; {mmproj}: path of the vision
                                            # encoder (["-mm", "{mmproj}"]); {physical_cores}: cores without SMT;

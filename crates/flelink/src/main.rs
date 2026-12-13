@@ -1048,6 +1048,13 @@ fn run() -> Result<()> {
                 );
             } else {
                 eprintln!("{} {base}  (model {name})", paint("1;32", "Found:"));
+                // an agent set up for a model with a short context runs out of it after a few steps
+                let min = flelink_core::plan::AGENT_MIN_CONTEXT;
+                if let Some(w) = flelink_core::connect::context_at(&base).and_then(|n| {
+                    flelink_core::plan::context_warning(n.min(u64::from(u32::MAX)) as u32, min)
+                }) {
+                    eprintln!("{}", paint("33", &w));
+                }
             }
             let all = flelink_core::connect::snippets(&base, &name);
             let pick: Vec<_> = all

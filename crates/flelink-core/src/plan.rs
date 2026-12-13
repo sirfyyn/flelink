@@ -34,6 +34,22 @@ impl Plan {
     }
 }
 
+/// The least context agent use needs when a recipe does not say (`run.min_context`). A coding agent (Claude Code, Codex,
+/// OpenCode, pi) sends its system prompt and the definitions of its tools before the first file is read, and keeps the
+/// files it read and the command output in the conversation; with less than 32k tokens such a session hits the end of
+/// the context after a few steps. It is the most the automatic plan gives, so a recipe that sets no context of its own
+/// is not warned about on a large machine. A chat needs far less: the warning says so.
+pub const AGENT_MIN_CONTEXT: u32 = 32768;
+
+/// A warning when a start gets less context than `min` (None when it gets enough).
+pub fn context_warning(ctx: u32, min: u32) -> Option<String> {
+    (ctx < min).then(|| {
+        format!(
+            "Context {ctx} tokens is below the {min} that agent use needs: fine for a chat, but a coding agent runs out of context after a few steps. A recipe with a larger `run.context`, a smaller quant or more GPU memory gives more."
+        )
+    })
+}
+
 pub fn free_port(preferred: u16) -> u16 {
     if preferred != 0 && std::net::TcpListener::bind(("127.0.0.1", preferred)).is_ok() {
         return preferred;
@@ -191,6 +207,26 @@ mod tests {
         };
         let c = p.command_line(Path::new("/opt/llama-server"));
         assert_eq!(c, "A='x y' /opt/llama-server -m '/My Models/a.gguf'");
+    }
+    #[test]
+    fn a_context_below_the_agent_minimum_is_warned_about() {
+        assert_eq!(context_warning(32768, AGENT_MIN_CONTEXT), None);
+        assert_eq!(context_warning(65536, AGENT_MIN_CONTEXT), None);
+        let w = context_warning(8192, AGENT_MIN_CONTEXT).unwrap();
+        assert!(w.contains("8192") && w.contains("32768"), "{w}");
+        // the automatic plan of a small machine gets less than an agent needs
+        let p = auto_plan(
+            &sys(true, 8, 5),
+            "upstream",
+            Path::new("/m/a.gguf"),
+            5_000_000_000,
+            "a",
+        );
+        assert!(
+            context_warning(p.ctx, AGENT_MIN_CONTEXT).is_some(),
+            "{}",
+            p.ctx
+        );
     }
     #[test]
     fn free_port_returns_something_bindable() {

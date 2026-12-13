@@ -325,6 +325,10 @@ fn start_with(
             crate::fitcheck::check(&shape, pl.ctx, sys).line(),
         ));
     }
+    // less context than the recipe's use needs (agent work by default): say so before the start, not after a failed step
+    if let Some(w) = plan::context_warning(pl.ctx, r.min_context()) {
+        emit(Event::Step(w));
+    }
     // the engine port: 8080, or the next free one when something else holds it (and then say so)
     if pl.port != 8080 {
         emit(Event::Step(format!(

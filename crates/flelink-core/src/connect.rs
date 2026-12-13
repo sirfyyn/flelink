@@ -129,6 +129,29 @@ pub fn studio_running() -> Option<String> {
     (v["app"] == "fle-studio").then_some(base)
 }
 
+/// The context the server at `base` gives a request, in tokens: llama-server's `/props`, else the Studio's
+/// `/api/engine`. None when neither says.
+pub fn context_at(base: &str) -> Option<u64> {
+    let c = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_millis(1500))
+        .danger_accept_invalid_certs(true) // a Studio's own certificate, on this machine
+        .build()
+        .ok()?;
+    let base = base.trim_end_matches('/').trim_end_matches("/v1");
+    let get = |path: &str| -> Option<serde_json::Value> {
+        c.get(format!("{base}{path}"))
+            .send()
+            .ok()?
+            .error_for_status()
+            .ok()?
+            .json()
+            .ok()
+    };
+    get("/props")
+        .and_then(|p| p["default_generation_settings"]["n_ctx"].as_u64())
+        .or_else(|| get("/api/engine").and_then(|e| e["n_ctx"].as_u64()))
+}
+
 /// The model id an OpenAI-compatible server at `base` reports first (`GET /v1/models`).
 pub fn model_at(base: &str) -> Option<String> {
     let c = reqwest::blocking::Client::builder()

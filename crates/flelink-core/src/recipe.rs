@@ -274,6 +274,10 @@ pub struct RunSpec {
     /// Context in tokens; default: sized from the memory the model leaves free.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<u32>,
+    /// The least context the recipe's use needs, in tokens: a start that gets less (a variant, a small card) says so.
+    /// Default: [`crate::plan::AGENT_MIN_CONTEXT`] (agent use); a recipe meant for short chats can set less.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_context: Option<u32>,
     /// Extra engine arguments, appended after the automatic ones (the engine takes the last value of a flag).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
@@ -1043,6 +1047,13 @@ impl Recipe {
         }
         let size = self.total_size();
         Some(crate::catalog::size_reason(size, self.needs_fle(), sys))
+    }
+
+    /// The least context this recipe's use needs (`run.min_context`, else the agent minimum).
+    pub fn min_context(&self) -> u32 {
+        self.run
+            .min_context
+            .unwrap_or(crate::plan::AGENT_MIN_CONTEXT)
     }
 
     /// The model's shape for the fit check before the download, when the recipe gives its expert bytes or KV cache

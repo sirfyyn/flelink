@@ -10,6 +10,12 @@
   start shows it for its context, and a recipe can give `model.expert_size` and `model.kv_per_token` so the check works
   before the download. A recipe's measured `[requires]` still decides over this estimate.
 
+- **A warning when the context is too short for an agent.** A start that gets less context than its use needs said
+  nothing; a coding agent then ran out of context after a few steps. Now the start says so, and so does
+  `flelink connect` for the server it sets an agent up for. The floor is the recipe's new `run.min_context`, else
+  32768 tokens (an agent's system prompt, tool definitions, the files it reads and the command output share the
+  context; it is also the most the automatic plan gives).
+
 - **Recently used models first.** The Start screen of `flelink` lists the models you started there before (up to
   three, newest first) above the suggestion, each with the speed of your last reply measured on this computer and
   when you used it. Enter starts the first one again. The list is kept in `<data>/recent.json`.
