@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.24 (2026-12-13)
+
 - **Tess loads as Tess.** "Load" on Tess' main file (on the welcome page, in the model menu, in the library) started
   the bare GGUF without its draft head and n-gram table, and every recipe start remembers just that file as the last
   model. The main file of a recipe that brings files of its own now starts as that recipe. The library also listed
