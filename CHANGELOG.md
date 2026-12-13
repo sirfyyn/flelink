@@ -35,7 +35,9 @@
   names it with its file and how many tokens it drafts per step, and the terminal's live column labels its draft row
   with it ("MTP", "DFlash", "DSpark", "n-gram") and adds the share of drafted tokens the model accepted, from the
   engine's counters (`spec_decode_num_draft_tokens_total`, `spec_decode_num_accepted_tokens_total`); an engine that
-  does not count them shows the row as before.
+  does not count them shows the row as before. The Studio's Models page shows the draft head and the licence on every
+  recipe card, and the fit-with-experts-in-RAM line for a recipe that gives its expert bytes (`/api/recipes` has
+  `license`, `drafter`, `fit_check` and `min_context`).
 
 - **Recently used models first.** The Start screen of `flelink` lists the models you started there before (up to
   three, newest first) above the suggestion, each with the speed of your last reply measured on this computer and
