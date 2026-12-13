@@ -35,7 +35,7 @@ impl Verdict {
         match self {
             Verdict::Whole => "fits whole",
             Verdict::ExpertsInRam => "fits with the experts in RAM",
-            Verdict::No => "does not fit",
+            Verdict::No => "does not fit the GPU",
         }
     }
 
@@ -123,7 +123,7 @@ impl FitCheck {
                 gib(self.whole_need)
             ),
             Verdict::No if self.experts > 0 && self.discrete => format!(
-                "Does not fit: whole it needs {} on the GPU ({} usable); with the experts in RAM {} on the GPU and {} of RAM ({} there). A smaller context or quant helps.",
+                "Does not fit the GPU: whole it needs {} there ({} usable); with the experts in RAM {} on the GPU and {} of RAM ({} there). The engine can still run the rest on the CPU, much slower; a smaller context or quant helps.",
                 gib(self.whole_need),
                 gib(self.gpu_have),
                 gib(self.dense_need),
@@ -131,7 +131,7 @@ impl FitCheck {
                 gib(self.ram_have)
             ),
             Verdict::No => format!(
-                "Does not fit: needs {} with the KV cache for {} tokens; this machine can give {}. A smaller context or quant helps.",
+                "Does not fit the GPU whole: needs {} with the KV cache for {} tokens, {} usable. The engine can still run the layers that do not fit on the CPU, much slower; a smaller context or quant helps.",
                 gib(self.whole_need),
                 self.ctx,
                 gib(self.gpu_have)
@@ -144,8 +144,9 @@ impl FitCheck {
 pub fn check(shape: &Shape, ctx: u32, s: &SysInfo) -> FitCheck {
     let kv = shape.kv_bytes(ctx);
     // a card with memory of its own; on a Mac the GPU shares the RAM, so "experts in RAM" frees nothing
-    let discrete =
-        s.gpu_usable_bytes > 0 && !s.gpus.is_empty() && s.gpus.iter().all(|g| g.vendor != "apple");
+    // an NVIDIA card has memory of its own; an integrated GPU (Apple, Intel, AMD APU) shares the RAM, so "experts in
+    // RAM" frees nothing there
+    let discrete = s.gpu_usable_bytes > 0 && s.gpus.iter().any(|g| g.vendor == "nvidia");
     // what the model may use: the GPU's memory, or without a GPU half the RAM (the rule of `catalog::fit_size`)
     let gpu_have = if s.gpu_usable_bytes > 0 {
         s.gpu_usable_bytes

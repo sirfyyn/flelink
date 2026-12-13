@@ -992,9 +992,13 @@ impl Recipe {
             }
         });
         if ram.is_none() && vram.is_none() {
-            // a mixture-of-experts model whose expert bytes the recipe gives: the experts may stay in RAM
-            if let Some(c) = self.fit_check(sys) {
-                return c.verdict.fit();
+            // a mixture-of-experts model whose expert bytes the recipe gives: the experts may stay in RAM. When that does
+            // not fit either, the size rule below still decides (it never judges harder than before)
+            if self
+                .fit_check(sys)
+                .is_some_and(|c| c.verdict != crate::fitcheck::Verdict::No)
+            {
+                return Fit::Fits;
             }
             let size = self.total_size();
             if size == 0 {
@@ -1073,7 +1077,8 @@ impl Recipe {
     /// The model's shape for the fit check before the download, when the recipe gives its expert bytes or KV cache
     /// per token (`model.expert_size`, `model.kv_per_token`); None otherwise.
     pub fn shape(&self) -> Option<crate::fitcheck::Shape> {
-        (self.model.expert_size > 0 || self.model.kv_per_token > 0).then(|| {
+        // only a mixture-of-experts model takes the new way; a dense one keeps the size rule of the catalog
+        (self.model.expert_size > 0).then(|| {
             crate::fitcheck::Shape {
                 // the draft model sits on the GPU next to the dense part
                 total: self.model.size + self.draft.as_ref().map_or(0, |d| d.size),
@@ -1926,6 +1931,20 @@ temperature = 0.2
         };
         assert_eq!(r.fit(&models, &mac), Fit::TooBig);
         let _ = std::fs::remove_dir_all(&models);
+    }
+
+    #[test]
+    fn no_built_in_recipe_warns_about_its_own_context() {
+        for r in builtin() {
+            if let Some(c) = r.run.context {
+                assert_eq!(
+                    crate::plan::context_warning(c, r.min_context()),
+                    None,
+                    "{}",
+                    r.id
+                );
+            }
+        }
     }
 
     #[test]

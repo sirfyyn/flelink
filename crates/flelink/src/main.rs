@@ -434,8 +434,13 @@ fn print_event(e: &Event) {
             model,
             command,
         } => {
+            // an engine on the network asks for a key: say it here, where the address is
+            let key = match flelink_core::server::started_key() {
+                Some(k) => format!("API key {k}"),
+                None => "no key needed".into(),
+            };
             eprintln!(
-                "\n\n{} {model} on {engine}\n  API: {}   (OpenAI- and Anthropic-compatible, no key needed; `flelink connect` sets up your tools)\n  Command (shown, never needed):\n    {}",
+                "\n\n{} {model} on {engine}\n  API: {}   (OpenAI- and Anthropic-compatible, {key}; `flelink connect` sets up your tools)\n  Command (shown, never needed):\n    {}",
                 paint("1;32", "Ready:"),
                 paint("1", &format!("{base}/v1")),
                 paint("2", command)
@@ -682,6 +687,8 @@ fn exit(code: i32) -> Result<()> {
 fn run() -> Result<()> {
     let cli = Cli::parse();
     let home = cli.home.unwrap_or_else(data_dir);
+    // the engine's API key is kept in this data folder (an engine on the network)
+    flelink_core::server::use_key_dir(&home);
     // one anonymous count per data folder, never again after (flelink_core::count says what it sends and how to stop it)
     flelink_core::count::first_start(&home, "cli");
     match cli.cmd {
@@ -1074,7 +1081,25 @@ fn run() -> Result<()> {
                     eprintln!("{}", paint("33", &w));
                 }
             }
-            let all = flelink_core::connect::snippets(&base, &name);
+            // an engine on the network asks for the key FLE Link keeps in the data folder: the settings carry it
+            let key = if found.is_some() && flelink_core::connect::needs_key(&base) {
+                let local = flelink_core::plan::is_loopback(&flelink_core::plan::base_host(&base));
+                let k = if local {
+                    flelink_core::server::api_key()
+                } else {
+                    None
+                };
+                if k.is_none() {
+                    eprintln!(
+                        "{}",
+                        paint("33", "This server asks for an API key FLE Link does not know: put it into the settings below where they say flelink.")
+                    );
+                }
+                k
+            } else {
+                None
+            };
+            let all = flelink_core::connect::snippets_with_key(&base, &name, key.as_deref());
             let pick: Vec<_> = all
                 .iter()
                 .filter(|s| tool.as_deref().is_none_or(|t| t == s.id))

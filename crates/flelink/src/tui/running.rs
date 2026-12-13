@@ -76,7 +76,7 @@ pub fn model_name(base: &str) -> String {
     }
     reqwest::blocking::Client::builder()
         .timeout(Duration::from_millis(1500))
-        .default_headers(flelink_core::server::auth_headers())
+        .default_headers(flelink_core::server::auth_headers_for(base))
         .build()
         .ok()
         .and_then(|c| c.get(format!("{base}/props")).send().ok())
@@ -90,7 +90,7 @@ pub fn model_name(base: &str) -> String {
 pub fn poll(base: &str, gen: &AtomicU64, my: u64, tx: &Sender<Msg>, n_nvidia: usize) {
     let Ok(c) = reqwest::blocking::Client::builder()
         .timeout(Duration::from_millis(1500))
-        .default_headers(flelink_core::server::auth_headers())
+        .default_headers(flelink_core::server::auth_headers_for(base))
         .build()
     else {
         return;
@@ -431,6 +431,13 @@ impl App {
                     format!("API  {}/v1  (OpenAI and Anthropic)", r.base),
                     fg(WHITE),
                 ));
+                // an engine on the network asks for a key: the one this start set, or for an engine found running,
+                // the one FLE Link keeps in the data folder
+                if let Some(k) = flelink_core::server::started_key().filter(|_| r.owned) {
+                    lines.push((format!("Key  {k}  (Authorization: Bearer …)"), fg(WHITE)));
+                } else if let Some(k) = flelink_core::server::api_key().filter(|_| !r.owned) {
+                    lines.push((format!("Key  {k}  (if this server asks for one)"), fg(DIM)));
+                }
                 lines.push((
                     "`flelink connect` sets up Claude Code, Codex, OpenCode and pi for it.".into(),
                     fg(DIM),
@@ -581,6 +588,15 @@ impl App {
         }
         row(g, 20, "API", &format!("{short}/v1"));
         row(g, 21, "Apps", "flelink connect");
+        // the key of an engine on the network stays in view while it runs (the start log line scrolls away)
+        let owned_key = self
+            .ready
+            .as_ref()
+            .filter(|r| r.owned)
+            .and(flelink_core::server::started_key());
+        if let Some(k) = owned_key {
+            row(g, 22, "Key", &k);
+        }
         g.put(sx + 1, 23, "Ctrl+O: address and start command", fg(FAINT));
     }
 }

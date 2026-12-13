@@ -63,29 +63,98 @@ fn last_flag(args: &[String], names: &[&str]) -> Option<String> {
     v
 }
 
-fn env_of<'a>(env: &'a [(String, String)], name: &str) -> Option<&'a str> {
+/// A variable of the start: its own environment first, then the one the engine inherits from this process.
+fn env_of(env: &[(String, String)], name: &str) -> Option<String> {
     env.iter()
         .rev()
         .find(|(k, _)| k == name)
-        .map(|(_, v)| v.as_str())
+        .map(|(_, v)| v.clone())
+        .or_else(|| std::env::var(name).ok())
 }
 
-/// The address an engine start listens on: its last `--host`, else `LLAMA_ARG_HOST`, else llama-server's default
-/// `127.0.0.1`.
+/// The address an engine start listens on: its last `--host`, else `LLAMA_ARG_HOST` (the start's environment or this
+/// process'), else llama-server's default `127.0.0.1`.
 pub fn listen_host(args: &[String], env: &[(String, String)]) -> String {
     last_flag(args, &["--host"])
-        .or_else(|| env_of(env, "LLAMA_ARG_HOST").map(String::from))
+        .or_else(|| env_of(env, "LLAMA_ARG_HOST"))
         .unwrap_or_else(|| "127.0.0.1".into())
 }
 
-/// Only this machine can reach it: `127.x.x.x`, `localhost`, `::1`, or a Unix socket path.
+/// Only this machine can reach it: `localhost`, a loopback address (`127.x.x.x`, `::1`, `::ffff:127.0.0.1`), or a Unix
+/// socket path.
 pub fn is_loopback(host: &str) -> bool {
     let h = host.trim().trim_start_matches('[').trim_end_matches(']');
     h.eq_ignore_ascii_case("localhost")
-        || h == "::1"
         || h.ends_with(".sock")
-        || h.parse::<std::net::Ipv4Addr>()
-            .is_ok_and(|ip| ip.is_loopback())
+        || h.parse::<std::net::IpAddr>().is_ok_and(|ip| match ip {
+            std::net::IpAddr::V4(v4) => v4.is_loopback(),
+            std::net::IpAddr::V6(v6) => {
+                v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+            }
+        })
+}
+
+/// The host of a base address (`http://127.0.0.1:8080/v1` → `127.0.0.1`, `http://[::1]:8080` → `::1`).
+pub fn base_host(base: &str) -> String {
+    let rest = base.split_once("://").map_or(base, |(_, r)| r);
+    let auth = rest.split('/').next().unwrap_or("");
+    let auth = auth.rsplit_once('@').map_or(auth, |(_, h)| h);
+    if let Some(v6) = auth.strip_prefix('[') {
+        return v6.split(']').next().unwrap_or("").to_string();
+    }
+    auth.split(':').next().unwrap_or("").to_string()
+}
+
+/// Is `binary` a llama-server (FLE or upstream)? Only those understand `--api-key`; a plugin's own program or template
+/// gets nothing added.
+pub fn is_llama_server(binary: &Path) -> bool {
+    binary
+        .file_name()
+        .map(|n| n.to_string_lossy().to_ascii_lowercase())
+        .is_some_and(|n| n.starts_with("llama-server"))
+}
+
+/// The file in the data folder that keeps the engine's API key between starts.
+pub const API_KEY_FILE: &str = "engine-api-key";
+
+/// The API key FLE Link gives an engine on the network: the one kept in `<dir>/engine-api-key`, or a new one written
+/// there (readable by this user only). Kept, so clients set up once keep working after a restart, and a later
+/// `flelink` finds the engine it left running.
+pub fn stored_api_key(dir: &Path) -> String {
+    let path = dir.join(API_KEY_FILE);
+    if let Some(k) = read_api_key(dir) {
+        return k;
+    }
+    let key = new_api_key();
+    let _ = std::fs::create_dir_all(dir);
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600);
+    }
+    if let Ok(mut f) = o.open(&path) {
+        use std::io::Write;
+        let _ = f.write_all(key.as_bytes());
+    }
+    key
+}
+
+/// The key kept in `<dir>/engine-api-key`, if there is one.
+pub fn read_api_key(dir: &Path) -> Option<String> {
+    let k = std::fs::read_to_string(dir.join(API_KEY_FILE)).ok()?;
+    let k = k.trim();
+    (k.len() >= 16 && k.chars().all(|c| c.is_ascii_alphanumeric())).then(|| k.to_string())
+}
+
+/// `text` with the key replaced, for logs and status pages (the key is shown where it is meant to be read).
+pub fn mask_key(text: &str, key: &str) -> String {
+    if key.is_empty() {
+        text.to_string()
+    } else {
+        text.replace(key, "••••")
+    }
 }
 
 /// The key an engine that listens beyond this machine asks for.
@@ -104,13 +173,17 @@ pub fn new_api_key() -> String {
 }
 
 /// An engine that other machines can reach answers only with a key. When a start listens beyond loopback and names no
-/// key (`--api-key`, `LLAMA_API_KEY`, `--api-key-file`), a new one is added to `args`. Returns the key the engine then
-/// wants (its own or the new one; the first of a list), None when it listens on loopback without a key or reads its
-/// keys from a file. An empty `--api-key ''` is the way to keep an engine on the network open on purpose: nothing is
-/// added then. `/health` stays open without a key, so the ready check needs none.
-pub fn secure_listen(args: &mut Vec<String>, env: &[(String, String)]) -> Option<ApiKey> {
-    let own =
-        last_flag(args, &["--api-key"]).or_else(|| env_of(env, "LLAMA_API_KEY").map(String::from));
+/// key (`--api-key`, `LLAMA_API_KEY`, `--api-key-file`, in the start or in this process' environment), `new_key()` is
+/// added to `args` (usually [`stored_api_key`]). Returns the key the engine then wants (its own or the added one; the
+/// first of a list), None when it listens on loopback without a key or reads its keys from a file. An empty
+/// `--api-key ''` keeps an engine on the network open on purpose: nothing is added then. `/health` stays open without a
+/// key, so the ready check needs none. Only for a llama-server ([`is_llama_server`]); the caller checks that.
+pub fn secure_listen(
+    args: &mut Vec<String>,
+    env: &[(String, String)],
+    new_key: impl FnOnce() -> String,
+) -> Option<ApiKey> {
+    let own = last_flag(args, &["--api-key"]).or_else(|| env_of(env, "LLAMA_API_KEY"));
     if let Some(k) = own {
         let first = k.split(',').map(str::trim).find(|k| !k.is_empty())?;
         return Some(ApiKey {
@@ -124,20 +197,24 @@ pub fn secure_listen(args: &mut Vec<String>, env: &[(String, String)]) -> Option
     {
         return None;
     }
-    let key = new_api_key();
+    let key = new_key();
     args.extend(["--api-key".to_string(), key.clone()]);
     Some(ApiKey { key, added: true })
 }
 
-/// What a start says about its key, for the log (the key itself is shown once, so it can be copied into a client).
+/// What a start says about its key, for the start log and the running view: the key itself, so it can be copied into
+/// a client.
 pub fn api_key_note(host: &str, k: &ApiKey) -> String {
     if k.added {
         format!(
-            "The engine listens on {host}, so other machines can reach it: FLE Link set an API key. Clients send it as `Authorization: Bearer {}`.",
+            "The engine listens on {host}, so other machines can reach it: it asks for the API key {} (kept in the data folder, file {API_KEY_FILE}). Clients send it as `Authorization: Bearer <key>`.",
             k.key
         )
     } else {
-        format!("The engine listens on {host} and asks for the API key the start sets.")
+        format!(
+            "The engine listens on {host} and asks for the API key the start sets ({}).",
+            k.key
+        )
     }
 }
 
@@ -446,16 +523,16 @@ mod tests {
         // loopback: nothing added
         for host in ["127.0.0.1", "localhost", "::1", "[::1]", "127.0.0.2"] {
             let mut a = v(&format!("-m x --host {host}"));
-            assert_eq!(secure_listen(&mut a, &[]), None, "{host}");
+            assert_eq!(secure_listen(&mut a, &[], new_api_key), None, "{host}");
             assert!(!a.iter().any(|x| x == "--api-key"));
         }
         // no --host: llama-server's default is loopback
         let mut a = v("-m x");
-        assert_eq!(secure_listen(&mut a, &[]), None);
+        assert_eq!(secure_listen(&mut a, &[], new_api_key), None);
         // the whole network: a new key, added to the arguments
         for host in ["0.0.0.0", "192.168.1.20", "::"] {
             let mut a = v(&format!("-m x --host {host}"));
-            let k = secure_listen(&mut a, &[]).unwrap();
+            let k = secure_listen(&mut a, &[], new_api_key).unwrap();
             assert!(k.added);
             assert_eq!(k.key.len(), 32);
             assert!(k.key.chars().all(|c| c.is_ascii_hexdigit()));
@@ -464,20 +541,20 @@ mod tests {
         // the host from the environment counts too, the last --host wins
         let mut a = v("-m x");
         let env = vec![("LLAMA_ARG_HOST".to_string(), "0.0.0.0".to_string())];
-        assert!(secure_listen(&mut a, &env).is_some_and(|k| k.added));
+        assert!(secure_listen(&mut a, &env, new_api_key).is_some_and(|k| k.added));
         let mut a = v("--host 0.0.0.0 -m x --host=127.0.0.1");
-        assert_eq!(secure_listen(&mut a, &[]), None);
+        assert_eq!(secure_listen(&mut a, &[], new_api_key), None);
         // a key of its own is kept and reported, the first of a list
         let mut a = v("--host 0.0.0.0 --api-key a1,b2");
-        let k = secure_listen(&mut a, &[]).unwrap();
+        let k = secure_listen(&mut a, &[], new_api_key).unwrap();
         assert_eq!((k.key.as_str(), k.added), ("a1", false));
         assert_eq!(a.len(), 4);
         let env = vec![("LLAMA_API_KEY".to_string(), "e".to_string())];
         let mut a = v("--host 0.0.0.0");
-        assert_eq!(secure_listen(&mut a, &env).unwrap().key, "e");
+        assert_eq!(secure_listen(&mut a, &env, new_api_key).unwrap().key, "e");
         // keys from a file: unknown here, nothing added
         let mut a = v("--host 0.0.0.0 --api-key-file /k");
-        assert_eq!(secure_listen(&mut a, &[]), None);
+        assert_eq!(secure_listen(&mut a, &[], new_api_key), None);
         assert_eq!(a.len(), 4);
         // an empty key on purpose: the engine stays open, nothing is added
         let mut a = vec![
@@ -486,10 +563,58 @@ mod tests {
             "--api-key".into(),
             String::new(),
         ];
-        assert_eq!(secure_listen(&mut a, &[]), None);
+        assert_eq!(secure_listen(&mut a, &[], new_api_key), None);
         assert_eq!(a.len(), 4);
         // two keys differ
         assert_ne!(new_api_key(), new_api_key());
+        // the key a start gets is the one passed in (the stored one)
+        let mut a = v("--host 0.0.0.0");
+        let k = secure_listen(&mut a, &[], || "0123456789abcdef".into()).unwrap();
+        assert_eq!(k.key, "0123456789abcdef");
+    }
+    #[test]
+    fn loopback_hosts_and_bases() {
+        for h in [
+            "127.0.0.1",
+            "localhost",
+            "::1",
+            "[::1]",
+            "::ffff:127.0.0.1",
+            "/tmp/x.sock",
+        ] {
+            assert!(is_loopback(h), "{h}");
+        }
+        for h in ["0.0.0.0", "::", "192.168.1.20", "::ffff:10.0.0.1", "titan"] {
+            assert!(!is_loopback(h), "{h}");
+        }
+        assert_eq!(base_host("http://127.0.0.1:8080/v1"), "127.0.0.1");
+        assert_eq!(base_host("https://[::1]:8642"), "::1");
+        assert_eq!(base_host("http://titan:8080"), "titan");
+        assert!(is_llama_server(Path::new("/opt/fle/bin/llama-server")));
+        assert!(is_llama_server(Path::new("C:\\fle\\llama-server.exe")) || cfg!(unix));
+        assert!(!is_llama_server(Path::new("/usr/bin/vllm")));
+        assert_eq!(mask_key("--api-key abc123", "abc123"), "--api-key ••••");
+        assert_eq!(mask_key("x", ""), "x");
+    }
+    #[test]
+    fn the_key_is_kept_between_starts() {
+        let d = std::env::temp_dir().join(format!("fle-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        assert_eq!(read_api_key(&d), None);
+        let k = stored_api_key(&d);
+        assert_eq!(k.len(), 32);
+        assert_eq!(stored_api_key(&d), k);
+        assert_eq!(read_api_key(&d).as_deref(), Some(k.as_str()));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let m = std::fs::metadata(d.join(API_KEY_FILE))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(m & 0o777, 0o600);
+        }
+        let _ = std::fs::remove_dir_all(&d);
     }
     #[test]
     fn the_draft_head_is_read_from_the_arguments() {

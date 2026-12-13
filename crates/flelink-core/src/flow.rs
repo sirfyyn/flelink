@@ -345,17 +345,25 @@ fn start_with(
     }
     // an engine other machines can reach (a recipe's `--host 0.0.0.0`) answers only with a key; the chat and the live
     // numbers of this program send it
+    // (only a llama-server knows `--api-key`; a plugin's own program is left as it is). The key is kept in the data
+    // folder, so it stays the same from start to start; the ready line and the terminal's API view (Ctrl+O) show it.
     let host = plan::listen_host(&pl.args, &pl.env);
-    let key = plan::secure_listen(&mut pl.args, &pl.env);
+    let key = if plan::is_llama_server(&program) {
+        plan::secure_listen(&mut pl.args, &pl.env, || plan::stored_api_key(home))
+    } else {
+        None
+    };
     if let Some(k) = &key {
         emit(Event::Step(plan::api_key_note(&host, k)));
     }
+    let key_text = key.as_ref().map(|k| k.key.clone()).unwrap_or_default();
     crate::server::set_api_key(key.map(|k| k.key));
     // which draft head runs, part of why this recipe is fast
     if let Some(d) = plan::drafter(&pl.args) {
         emit(Event::Step(d.line()));
     }
-    let command = pl.command_line(&program);
+    // the command as shown (ready line, Ctrl+O): the key stands on its own line there, not in the command
+    let command = plan::mask_key(&pl.command_line(&program), &key_text);
     emit(Event::Step(format!(
         "Starting the engine (context {} tokens)",
         pl.ctx

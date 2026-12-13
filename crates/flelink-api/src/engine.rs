@@ -251,9 +251,18 @@ impl Engine {
         }
         // an engine other machines can reach (Settings → engine host 0.0.0.0, or `--host` in an own command) answers
         // only with a key: its own, or a new one added here. The Studio's own requests (chat, live numbers) send it.
+        // Only a llama-server knows `--api-key`; the key is kept in the data folder, so it stays the same from start to
+        // start, and the Engine page shows it (`api_key` in the status).
         let mut plan = plan;
         let host = flelink_core::plan::listen_host(&plan.args, &plan.env);
-        let key = flelink_core::plan::secure_listen(&mut plan.args, &plan.env);
+        let data = self.log_dir.parent().unwrap_or(&self.log_dir).to_path_buf();
+        let key = if flelink_core::plan::is_llama_server(Path::new(&plan.binary)) {
+            flelink_core::plan::secure_listen(&mut plan.args, &plan.env, || {
+                flelink_core::plan::stored_api_key(&data)
+            })
+        } else {
+            None
+        };
         if let Some(k) = &key {
             plan.notes.push(flelink_core::plan::api_key_note(&host, k));
         }
@@ -582,7 +591,12 @@ impl Engine {
             // first line of the new run's log file (the failed run's file is closed by now)
             self.append(&format!("FLE Link: {}", plan.fallback));
         }
-        let start_line = format!("$ {}", plan.command_line().replace('\n', " "));
+        // the key stays out of the log (the Engine page shows it)
+        let key = self.st.lock().unwrap().api_key.clone();
+        let start_line = flelink_core::plan::mask_key(
+            &format!("$ {}", plan.command_line().replace('\n', " ")),
+            &key,
+        );
         self.append(&start_line);
         for l in self.listeners.lock().unwrap().iter() {
             l(&start_line);
@@ -1096,7 +1110,7 @@ impl Engine {
         } else {
             props["n_ctx"].clone()
         };
-        json!({
+        let mut v = json!({
             "state": s.state, "phase": s.phase, "error": s.error, "hint": s.hint, "exit_code": s.exit_code, "reachable": s.reachable,
             "attached": s.state == "attached", "service": Value::Null,
             "base_url": if matches!(s.state.as_str(), "starting" | "ready" | "attached") { s.base_url.clone() } else { String::new() },
@@ -1104,7 +1118,15 @@ impl Engine {
             "load": {"read": s.load_read, "total": s.load_total, "progress": progress, "elapsed": if starting { json!(now() - s.started) } else { Value::Null }},
             "plan": plan.map(|p| p.public()), "model": pick, "n_ctx": n_ctx, "slots": props["total_slots"], "build": props.get("build_info").cloned().unwrap_or(json!("")),
             "cache": s.cache, "accept_logged": s.accept_logged, "rss": s.rss, "log_seq": s.seq,
-        })
+        });
+        // an engine FLE Link started on the network with a key: the key as a field of its own (the Engine page shows it),
+        // and out of the command and the notes of the plan
+        if !s.api_key.is_empty() && s.state != "attached" {
+            let masked = flelink_core::plan::mask_key(&v["plan"].to_string(), &s.api_key);
+            v["plan"] = serde_json::from_str(&masked).unwrap_or(Value::Null);
+            v["api_key"] = json!(s.api_key);
+        }
+        v
     }
 
     /// The pid of the engine Studio started, if one runs.

@@ -23,7 +23,7 @@ pub fn stream(
     let body = json!({"model": model, "messages": msgs, "stream": true, "stream_options": {"include_usage": true}});
     let c = reqwest::blocking::Client::builder()
         .timeout(None)
-        .default_headers(crate::server::auth_headers())
+        .default_headers(crate::server::auth_headers_for(base))
         .build()?;
     let r = c
         .post(format!("{base}/v1/chat/completions"))
