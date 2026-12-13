@@ -131,6 +131,12 @@ struct App {
     show_cmd: bool,
     help: bool,
     quit: bool,
+    /// q with a model of ours running: keep it running, or stop it?
+    ask_quit: bool,
+    /// the pid of an engine an earlier `flelink` kept running, when that is the one open here (ours to stop)
+    kept: Option<u32>,
+    /// printed after the window closes (where the model kept running answers)
+    farewell: Option<String>,
     chat_scroll: usize,
     live: running::Live,
     live_gen: Arc<AtomicU64>,
@@ -157,11 +163,29 @@ pub fn run(home: &Path, attach: Option<&str>) -> Result<()> {
             app.open_running(base, model, false);
         }
         None => {
-            let tx = app.tx.clone();
+            let (tx, home) = (app.tx.clone(), home.to_path_buf());
             std::thread::spawn(move || {
-                let _ = tx.send(Msg::Found(flelink_core::connect::find_running()));
+                // a model an earlier flelink kept running comes first, before a Studio's or another server's
+                let kept = flelink_core::orphans::kept(&home)
+                    .into_iter()
+                    .find_map(|(_, b)| flelink_core::connect::model_at(&b).map(|m| (b, m)));
+                let _ = tx.send(Msg::Found(
+                    kept.or_else(flelink_core::connect::find_running),
+                ));
             });
         }
+    }
+    // Unix: engines started here get a process group of their own, so one kept running (q, Enter) outlives the terminal.
+    // A closed terminal (SIGHUP) or SIGTERM then has to stop the others itself, from the handler: the main thread is
+    // stuck in crossterm reading the dead terminal (read() = 0 in a loop) and would never get back to the loop.
+    #[cfg(unix)]
+    {
+        flelink_core::server::own_process_group(true);
+        let _ = ctrlc::set_handler(|| {
+            flelink_core::server::stop_all();
+            ratatui::restore();
+            std::process::exit(129);
+        });
     }
     let mut term = ratatui::init();
     let _ = crossterm::execute!(std::io::stdout(), crossterm::event::EnableMouseCapture);
@@ -169,7 +193,10 @@ pub fn run(home: &Path, attach: Option<&str>) -> Result<()> {
     let _ = crossterm::execute!(std::io::stdout(), crossterm::event::DisableMouseCapture);
     ratatui::restore();
     app.live_gen.fetch_add(1, Ordering::SeqCst);
-    drop(app.server.take()); // stops an engine this window started
+    drop(app.server.take()); // stops an engine this window started, unless q kept it running
+    if let Some(f) = &app.farewell {
+        println!("{f}");
+    }
     res
 }
 
@@ -262,6 +289,9 @@ fn new_app(home: &Path) -> App {
         show_cmd: false,
         help: false,
         quit: false,
+        ask_quit: false,
+        kept: None,
+        farewell: None,
         chat_scroll: 0,
         live: running::Live::default(),
         live_gen: Arc::new(AtomicU64::new(0)),
@@ -462,6 +492,20 @@ impl App {
             self.help = false;
             return;
         }
+        if self.ask_quit {
+            self.ask_quit = false;
+            match code {
+                KeyCode::Enter | KeyCode::Char('k') => self.quit_keeping(),
+                KeyCode::Char('s') => {
+                    if let Some(pid) = self.kept.take() {
+                        flelink_core::orphans::stop_kept(&self.home, pid);
+                    }
+                    self.quit = true; // run() stops an engine this window started
+                }
+                _ => {} // Esc or any other key: stay
+            }
+            return;
+        }
         let typing = matches!(self.screen, Screen::Search | Screen::Chat);
         // the same keys on every screen that has no text field
         if !typing {
@@ -471,7 +515,11 @@ impl App {
                     return;
                 }
                 KeyCode::Char('q') => {
-                    self.quit = true;
+                    if self.can_keep() {
+                        self.ask_quit = true;
+                    } else {
+                        self.quit = true;
+                    }
                     return;
                 }
                 KeyCode::Char('1') if self.screen != Screen::Loading => {
@@ -671,6 +719,9 @@ impl App {
             KeyCode::Char('e') if ctrl => {
                 self.live_gen.fetch_add(1, Ordering::SeqCst);
                 drop(self.server.take());
+                if let Some(pid) = self.kept.take() {
+                    flelink_core::orphans::stop_kept(&self.home, pid); // kept running by an earlier flelink: ours
+                }
                 if self.ready.as_ref().is_some_and(|r| !r.owned) {
                     self.found = None;
                 }
@@ -705,6 +756,12 @@ impl App {
     }
 
     fn on_mouse(&mut self, m: MouseEvent) {
+        if self.ask_quit {
+            if matches!(m.kind, MouseEventKind::Down(_)) {
+                self.ask_quit = false;
+            }
+            return;
+        }
         if self.help {
             if matches!(m.kind, MouseEventKind::Down(_)) {
                 self.help = false;
@@ -764,7 +821,53 @@ impl App {
     }
 
     /// Show the chat for a model that serves at `base`; `owned` when this window started it.
+    /// Whether q asks first: a model of ours is open (started here, or kept running by an earlier `flelink`). Not on
+    /// Windows, where nothing would find the engine again.
+    fn can_keep(&self) -> bool {
+        cfg!(unix)
+            && self.ready.is_some()
+            && (self.ready.as_ref().is_some_and(|r| r.owned) && self.server.is_some()
+                || self.kept.is_some())
+    }
+
+    /// The model's name as the header shows it: a recipe's short name, else what the engine says.
+    fn shown_model(&self) -> String {
+        let Some(r) = &self.ready else {
+            return String::new();
+        };
+        self.rows
+            .iter()
+            .find(|row| row.recipe.id == r.model && !row.recipe.name.is_empty())
+            .map(|row| row.recipe.name.clone())
+            .unwrap_or_else(|| r.model.clone())
+    }
+
+    /// q, then Enter: close the window and leave the model running for the next `flelink` and any program on its API.
+    fn quit_keeping(&mut self) {
+        let base = self
+            .ready
+            .as_ref()
+            .map(|r| r.base.clone())
+            .unwrap_or_default();
+        let name = self.shown_model();
+        if let Some(s) = self.server.take() {
+            s.keep_running();
+        }
+        self.farewell = Some(format!(
+            "{name} keeps running: {base}/v1 (OpenAI API). Run `flelink` to open it again; quit there with q, then s, to stop it."
+        ));
+        self.quit = true;
+    }
+
     fn open_running(&mut self, base: String, model: String, owned: bool) {
+        self.kept = if owned {
+            None
+        } else {
+            flelink_core::orphans::kept(&self.home)
+                .into_iter()
+                .find(|(_, b)| *b == base)
+                .map(|(pid, _)| pid)
+        };
         self.ready = Some(Ready {
             base,
             engine: if owned {
@@ -821,6 +924,7 @@ impl App {
         // one engine at a time: one started here stops first; one that was already running is only let go of
         self.live_gen.fetch_add(1, Ordering::SeqCst);
         drop(self.server.take());
+        self.kept = None; // the start clears away an engine kept running before (orphans::reap)
         self.ready = None;
         self.turns.clear();
         self.err = None;
@@ -949,6 +1053,15 @@ impl App {
             let rows = self.help_rows();
             draw::help_box(&mut g, "Keys", &rows);
         }
+        if self.ask_quit {
+            let keep = format!("keep {} running in the background", self.shown_model());
+            let rows = [
+                ("Enter", keep.as_str()),
+                ("s", "stop it and quit"),
+                ("Esc", "stay here"),
+            ];
+            draw::help_box(&mut g, "Quit", &rows);
+        }
     }
 
     fn help_rows(&self) -> Vec<(&'static str, &'static str)> {
@@ -989,7 +1102,7 @@ impl App {
         if !matches!(self.screen, Screen::Search | Screen::Chat) {
             v.push(("1 2 3 4", "Start, Models, Loading, Chat"));
             v.push(("?", "this help"));
-            v.push(("q", "quit"));
+            v.push(("q", "quit; a model of ours may keep running"));
         }
         v.push((
             "Ctrl+C",
@@ -1082,6 +1195,49 @@ mod screen_tests {
             rows.join("\n")
         );
         let _ = std::fs::write(PathBuf::from(dir).join(format!("{name}.html")), page);
+    }
+
+    #[test]
+    #[cfg(unix)] // on Windows q stops as before: nothing there would find the engine again
+    fn q_asks_before_leaving_a_model_of_ours_running() {
+        let home = std::env::temp_dir().join(format!("flelink-tui-quit-{}", std::process::id()));
+        let mut app = new_app(&home);
+        app.looked = true;
+        let open = |app: &mut App, kept: Option<u32>| {
+            app.ready = Some(Ready {
+                base: "http://127.0.0.1:8080".into(),
+                engine: "already running".into(),
+                model: "tess".into(),
+                command: String::new(),
+                owned: false,
+            });
+            app.kept = kept;
+            app.screen = Screen::Start;
+            app.quit = false;
+        };
+        // a model someone else started: q simply quits, it keeps running as before
+        open(&mut app, None);
+        app.on_key(KeyCode::Char('q'), KeyModifiers::NONE);
+        assert!(app.quit && !app.ask_quit && app.farewell.is_none());
+        // one an earlier flelink kept running: q asks; Esc stays
+        open(&mut app, Some(999_999_996));
+        app.on_key(KeyCode::Char('q'), KeyModifiers::NONE);
+        assert!(app.ask_quit && !app.quit);
+        let t = text(&render(&mut app));
+        assert!(t.contains("keep tess running") && t.contains("stop it and quit"));
+        app.on_key(KeyCode::Esc, KeyModifiers::NONE);
+        assert!(!app.ask_quit && !app.quit);
+        // Enter keeps it and says where it answers
+        app.on_key(KeyCode::Char('q'), KeyModifiers::NONE);
+        app.on_key(KeyCode::Enter, KeyModifiers::NONE);
+        assert!(app.quit);
+        let said = app.farewell.clone().unwrap_or_default();
+        assert!(said.contains("http://127.0.0.1:8080/v1"), "{said}");
+        // s stops it (here: a pid that no longer runs, so only its note goes)
+        open(&mut app, Some(999_999_996));
+        app.on_key(KeyCode::Char('q'), KeyModifiers::NONE);
+        app.on_key(KeyCode::Char('s'), KeyModifiers::NONE);
+        assert!(app.quit && app.kept.is_none());
     }
 
     #[test]
