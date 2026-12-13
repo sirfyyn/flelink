@@ -34,9 +34,9 @@ const PAGES = [
     slug: "deepseek-v4.1-flash", ids: ["deepseek-v41-ista-dspark", "rin-deepseek-v41-dspark"],
     name: "DeepSeek V4.1 Flash",
     title: "Run DeepSeek V4.1 Flash on one 32 GB GPU",
-    desc: "DeepSeek V4.1 Flash (763B) on one 32 GB GPU with 128 GB RAM: about 50 tokens/s with FLE Link. One command, JSON and tool calls tested at 2 bit.",
-    lead: "DeepSeek V4.1 Flash is a mixture-of-experts model with 763 billion parameters. As a 2-bit GGUF it is 232 GiB, seven times the memory of a 32 GB card. FLE Link runs it anyway: the FLE engine keeps the experts in RAM, puts the busiest ones on the GPU and lets a small draft model (DSpark) propose tokens that the big model checks.",
-    needs: "One NVIDIA card with 32 GB, 128 GB of RAM and about 260 GB on a fast NVMe. Of the 128 GB the model takes 120 GB, pinned so it cannot be swapped out; 8 GB stay with the system. FLE Link installs the FLE engine (v1.2.5 or newer) by itself.",
+    desc: "DeepSeek V4.1 Flash (763B) on one 32 GB GPU with 128 GB RAM: about 50 tokens/s with FLE. One command, JSON and tool calls tested at 2 bit.",
+    lead: "DeepSeek V4.1 Flash is a mixture-of-experts model with 763 billion parameters. As a 2-bit GGUF it is 232 GiB, seven times the memory of a 32 GB card. FLE runs it anyway: the FLE engine keeps the experts in RAM, puts the busiest ones on the GPU and lets a small draft model (DSpark) propose tokens that the big model checks.",
+    needs: "One NVIDIA card with 32 GB, 128 GB of RAM and about 260 GB on a fast NVMe. Of the 128 GB the model takes 120 GB, pinned so it cannot be swapped out; 8 GB stay with the system. Both recipes run on the 1.2 line of the FLE engine (v1.2.5 or newer, Rin v1.2.6 or newer), which FLE 2.0 brings along in its package.",
     more: [
       "The recipe <code>deepseek-v41-ista-dspark</code> uses ISTA DASLab's GSQ-RCO quant (IQ2_XXS) with the DSpark draft model. The draft does not change the answer: the model checks every drafted token.",
       "<b>Rin</b> (<code>rin-deepseek-v41-dspark</code>) is the same model split into a hot half that stays on the GPU and a cold half served from RAM. It is a little faster and a little worse than the quant it is made from; the model card has the numbers.",
@@ -63,12 +63,12 @@ const PAGES = [
     slug: "qwen3.8-flash-next", ids: ["fle-iq3-m"],
     name: "Qwen3.8-Flash-Next",
     title: "Run Qwen3.8-Flash-Next locally on one GPU",
-    desc: "Qwen3.8-Flash-Next (125B MoE, 88.9 GB GGUF) with FLE Link: about 90 tokens/s on one 32 GB GPU, about 15 on a 16 GB card with 64 GB RAM. One command.",
+    desc: "Qwen3.8-Flash-Next (125B MoE, 88.9 GB GGUF) with FLE: about 90 tokens/s on one 32 GB GPU, about 15 on a 16 GB card with 64 GB RAM. One command.",
     lead: "Qwen3.8-Flash-Next is a mixture-of-experts model with 125 billion parameters. The FLE quant (FLE-IQ3_M) is an 88.9 GB file, far more than a graphics card holds. The FLE engine keeps the experts in RAM and the busiest ones on the GPU, so the model runs from a 16 GB card and 64 GB of RAM.",
     needs: "One NVIDIA card from 16 GB and 64 GB of RAM; the top speed was measured with 32 GB and 128 GB of RAM.",
     more: [
       "On the same file and the same 32 GB card the FLE engine decoded at 91 tokens/s, Strata at 74 and llama.cpp at 36 (median over six tasks, 6 Oct 2026).",
-      "The 91 tokens/s were measured with the engine's MTP draft head started by hand; <code>flelink run</code> starts the model without the head so far.",
+      "The 91 tokens/s were measured with the engine's MTP draft head started by hand; <code>fle run</code> starts the model without the head so far.",
     ],
     links: [
       ["https://huggingface.co/sirfyyn/Qwen3.8-Flash-Next-FLE-GGUF", "The FLE quant on Hugging Face"],
@@ -80,7 +80,7 @@ const PAGES = [
     slug: "katy-27b", ids: ["katy-27b-dflash"],
     name: "Katy 27B",
     title: "Run Katy 27B on a 12 to 32 GB GPU",
-    desc: "Katy 27B (IQ4_XS, DFlash2 draft) with FLE Link: 104 tokens/s from 20 GB of GPU memory, 19.4 on a 16 GB card, 11.2 on 12 GB. One command.",
+    desc: "Katy 27B (IQ4_XS, DFlash2 draft) with FLE: 104 tokens/s from 20 GB of GPU memory, 19.4 on a 16 GB card, 11.2 on 12 GB. One command.",
     lead: "Katy is a quantization of Swift-1.5-Qwen3.8-27B, a dense 27B model, as IQ4_XS with the DFlash2 draft model. From 20 GB of GPU memory all 66 layers are on the card; below that the rest runs on the CPU, which is slower.",
     needs: "One NVIDIA card from 12 GB and 24 GB of RAM. A 12 GB card is the minimum the recipe was measured with.",
     more: [
@@ -96,13 +96,13 @@ const PAGES = [
     slug: "kate-27b", ids: ["kate-27b-dspine"],
     name: "Kate 27B",
     title: "Run Kate 27B (abliterated) on 12–32 GB",
-    desc: "Kate 27B (abliterated, IQ4_XS, DSpine draft head) with FLE Link: 174.0 tokens/s on a 32 GB card, 37.3 on 16 GB, 14.1 on 12 GB. One command.",
+    desc: "Kate 27B (abliterated, IQ4_XS, DSpine draft head) with FLE: 174.0 tokens/s on a 32 GB card, 37.3 on 16 GB, 14.1 on 12 GB. One command.",
     lead: "Kate is Katy (Swift-1.5-Qwen3.8-27B) with the refusal direction removed from the weights, as IQ4_XS in bartowski's tensor layout with our own importance matrix, plus the public DSpine b16 draft head. Version 2 heals that quant block by block against Kate's BF16: same size and speed, KL divergence on held-out text −4.0 %, better on 5 of 8 kinds of text, worse on none. Requests that only sound unsafe are no longer refused (OR-Bench hard: 88 of 100 for Katy, 1 for Kate); clearly harmful ones still are, 70 of 100.",
-    needs: "One NVIDIA card from 12 GB and 24 GB of RAM, and FLE v1.4.1 (the dense engine line), which FLE Link installs for this recipe.",
+    needs: "One NVIDIA card from 12 GB and 24 GB of RAM, and FLE v1.4.1 or newer (the dense engine line, which continues as FLE 2.0 and comes in its package).",
     more: [
       "Kate no longer refuses requests the original model refused for safety reasons. You are responsible for what you do with it.",
       "Kate v2 against v1 on the same build: ARC-Challenge 94.5 % (94.2), GSM8K 96.8 % (97.6), LiveCodeBench 49 (44); no difference is significant. v1 against Katy: ARC-Challenge 94.2 % (94.3), GSM8K 97.6 % (97.2).",
-      "The 32 GB number was measured with the recipe of FLE Link 0.1.21 on engine v1.4.1 (release package; from 30 GiB of GPU memory the recipe keeps the KV cache in f16 with 64k context; agent tasks, temperature 1.0, 23 tasks, 4 runs each, 2 Dec 2026), paired against the 0.1.20 recipe at 160.8 in the same run; earlier releases measured 164.8 (2 runs), 163.6 and, with engine v1.3.1, 135.7. The 16 and 12 GB numbers are an earlier measurement (FLE v1.3.0 source) with the memory limit simulated on a 32 GB card, in a Ryzen 9 9950X3D with 128 GB RAM: below 20 GB the speed depends on the CPU and the RAM, and a slower machine will be slower.",
+      "The 32 GB number was measured on engine FLE v1.4.1 (release package) with the recipe of 2 Dec 2026 (from 30 GiB of GPU memory it keeps the KV cache in f16 with 64k context; agent tasks, temperature 1.0, 23 tasks, 4 runs each), paired against the recipe before it at 160.8 in the same run; earlier recipes measured 164.8 (2 runs), 163.6 and, with engine v1.3.1, 135.7. The 16 and 12 GB numbers are an earlier measurement (FLE v1.3.0 source) with the memory limit simulated on a 32 GB card, in a Ryzen 9 9950X3D with 128 GB RAM: below 20 GB the speed depends on the CPU and the RAM, and a slower machine will be slower.",
       "Kate reads images: the recipe downloads her vision encoder (931 MB) and starts her with it. On 900 public image questions (MMMU and ChartQA, temperature 0, 5 Dec 2026) she answered 85.8 % correctly at reasoning effort low and 87.0 % at medium. Below 20 GB of GPU memory the encoder runs on the CPU: on a 16 GB card it would cost 27 % of the speed on the GPU, on the CPU an image takes about 0.6 s longer (6 Dec 2026).",
       "Licence of the model: Swift Open License v1.0, the DSpine head Apache-2.0, see the model page.",
     ],
@@ -126,12 +126,12 @@ const PAGES = [
     slug: "qwen4-35b", ids: ["tess-35b-a3b", "tess-35b-a3b-24gb", "qwen4-35b-a3b-ista", "swift-qwen4-35b-a3b"],
     name: "Qwen 4 35B (Tess, ISTA, Swift)",
     title: "Run Qwen 4 35B on a 16, 24 or 32 GB GPU",
-    desc: "Qwen 4 35B-A3B with FLE Link: 123.5 tokens/s fully on a 16 GB card (ISTA 3-bit), Tess at 239.5 on 32 GB and 244.0 on 24 GB. One command.",
+    desc: "Qwen 4 35B-A3B with FLE: 123.5 tokens/s fully on a 16 GB card (ISTA 3-bit), Tess at 239.5 on 32 GB and 244.0 on 24 GB. One command.",
     lead: "Qwen 4 35B-A3B is a mixture-of-experts model with 35 billion parameters, of which about 3 billion work on each token. Tess is our quant of it: the experts at four to five bits, the hyper-connections at sixteen, the refusal direction removed, plus our own draft head (MTP v2) that proposes three tokens at a time. On a 32 GB card that head makes Tess 26 % faster than Qwen's own head does (239.5 against 189.5 tokens/s). With the same head, Tess and unsloth's UD-Q4_K_XL of the same size are equally fast, so the speed comes from the head, not from the quant. On a 16 GB card a 3-bit quant fits entirely on the card instead: ISTA DASLab's, and UkisAI's Swift Qwen 4 in the same layout (<a href=\"#on-16gb\">below</a>).",
     // Dateien [M, Model und Speedup 07.12.]: Quant 32 GB 24.640.475.296 B, 24/16 GB 21.024.985.248 B; dazu n-Gramm/PLE-Tabelle
     // 40.960.920.384 B (von der NVMe, nicht im VRAM), MTP-v2-Kopf 2.006.806.272 B, Bildteil 902.822.112 B → 65 bis 69 GB [R].
     // Rezept-Id Arbeitsname tess-35b-a3b (noch kein Rezept), Engine FLE v1.5.0 (Tag Fr 11.12.); endgültige Zahlen Do abends.
-    needs: "For Tess one NVIDIA card from 16 GB, 32 GB of RAM and 65 to 69 GB on a fast NVMe: Qwen 4 brings a 41 GB n-gram table that is read from the disk, not held on the card. FLE Link installs the FLE engine v1.5.0 for this recipe. On 16 GB the experts that do not fit on the card stay in RAM. The 3-bit recipes (ISTA, Swift) need one NVIDIA card from 16 GB and about 57 GB on a fast NVMe; they share the n-gram table with Tess, and their RAM use was not measured.",
+    needs: "For Tess one NVIDIA card from 16 GB, 32 GB of RAM and 65 to 69 GB on a fast NVMe: Qwen 4 brings a 41 GB n-gram table that is read from the disk, not held on the card. The recipe needs FLE v1.5.0 or newer, which FLE 2.0 includes. On 16 GB the experts that do not fit on the card stay in RAM. The 3-bit recipes (ISTA, Swift) need one NVIDIA card from 16 GB and about 57 GB on a fast NVMe; they share the n-gram table with Tess, and their RAM use was not measured.",
     more: [
       "Tess no longer refuses requests the original model refused for safety reasons. You are responsible for what you do with it.",
       "How close to the original (mean KL divergence over four kinds of text against the original BF16, lower is closer): at the same 4-bit n-gram table, Tess is on par with unsloth's UD-Q4_K_XL (0.0433 against 0.0439). Tess ships with that table in full precision (38 GiB, in system memory or on disk, not in VRAM), which brings it to 0.0370, 16 % closer. The download also has the refusal direction removed, which on purpose moves it to 0.0480 against the original.",
@@ -148,9 +148,9 @@ const PAGES = [
     extra: `<h2 id="on-16gb">Qwen 4 entirely on a 16 GB card</h2>
 <p>Tess keeps its experts in RAM on a 16 GB card. ISTA DASLab's 3-bit quant (GSQ-RCO IQ3_XXS, 15.5 GB) is small enough to put all 40 layers on the card, and it carries Qwen's MTP layer as its own draft head, which proposes three tokens at a time. UkisAI's Swift Qwen 4, Qwen 4 retrained to think less, comes in the same layout. This is the setup of <a href="https://youtu.be/HCzIV8wGINM">Newsticker #2</a> (<a href="https://sirfyyn.de/en/blog/newsticker-2/">the article</a>).</p>
 <div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">On one 16 GB card</th><th scope="col">Decode, no thinking</th><th scope="col">Thinking per agent task, median</th><th scope="col">Drift from the original</th></tr></thead><tbody>
-<tr><th scope="row">ISTA IQ3_XXS<small><code>flelink run qwen4-35b-a3b-ista</code></small></th><td><b>${tok16("qwen4-35b-a3b-ista")}</b> tok/s</td><td>822 tokens</td><td>0.140</td></tr>
-<tr><th scope="row">Swift IQ3_XXS (UkisAI)<small><code>flelink run swift-qwen4-35b-a3b</code></small></th><td><b>${tok16("swift-qwen4-35b-a3b")}</b> tok/s</td><td>396 tokens</td><td>0.143</td></tr>
-<tr><th scope="row">Tess, experts in RAM<small><code>flelink run tess-35b-a3b-24gb</code></small></th><td><b>${tok16("tess-35b-a3b-24gb")}</b> tok/s</td><td>not measured</td><td>not comparable: abliterated</td></tr>
+<tr><th scope="row">ISTA IQ3_XXS<small><code>fle run qwen4-35b-a3b-ista</code></small></th><td><b>${tok16("qwen4-35b-a3b-ista")}</b> tok/s</td><td>822 tokens</td><td>0.140</td></tr>
+<tr><th scope="row">Swift IQ3_XXS (UkisAI)<small><code>fle run swift-qwen4-35b-a3b</code></small></th><td><b>${tok16("swift-qwen4-35b-a3b")}</b> tok/s</td><td>396 tokens</td><td>0.143</td></tr>
+<tr><th scope="row">Tess, experts in RAM<small><code>fle run tess-35b-a3b-24gb</code></small></th><td><b>${tok16("tess-35b-a3b-24gb")}</b> tok/s</td><td>not measured</td><td>not comparable: abliterated</td></tr>
 </tbody></table></div>
 <p class="fine">One RTX PRO 2000 (16 GB, no screen attached) in a Ryzen 9 9950X3D with 128 GB RAM, FLE engine v1.5.0, 10 to 12 Dec 2026. Decode: 12 agent tasks without thinking, temperature 1.0, four runs each, paired A → B → B → A, 24k context. ISTA against Swift: −2.9 % for Swift, within the noise (95 % −12.2 to +4.9). ISTA against Tess (11 Dec): 124.6 against 76.1 tok/s, +63.6 %. Thinking: the same 12 tasks with thinking at the default effort, one run with one seed, so a hint, not a verdict; the means were 2,128 and 1,609 tokens. Drift: mean KL divergence over four kinds of text against Qwen's original BF16, lower is closer; for Swift it includes the changes its retraining made on purpose. Both recipes start with the 32k context of the video: model, context and draft head then took about 15,600 of the card's 16,311 MiB. On a card that also drives your screen, close other programs that use the GPU first.</p>
 <p>At 3 bits the quant drifts further from the original than Tess' 4-bit quants (above). ISTA's model card reports this build at 100.2 % of the original's average over five benchmarks (AIME25, GPQA-Diamond, LiveCodeBench v6, Terminal-Bench 2.1, DeepSWE 1.1); UkisAI's card reports 54 % fewer thinking tokens for Swift on Terminal-Bench 2.1 (median). We did not repeat those benchmarks.</p>`,
@@ -170,10 +170,10 @@ const PAGES = [
     slug: "llama-3.2-1b", ids: ["llama-3.2-1b"],
     name: "Llama 3.2 1B",
     title: "Run Llama 3.2 1B locally on any laptop",
-    desc: "Llama 3.2 1B (Q4_K_M, 0.8 GiB) with FLE Link: 68 seconds from an empty laptop to the first answer, 91 tokens/s on a MacBook Air M2 with 8 GB. One command.",
+    desc: "Llama 3.2 1B (Q4_K_M, 0.8 GiB): 68 seconds from an empty laptop to the first answer, 91 tokens/s on a MacBook Air M2 with 8 GB (llama.cpp, Metal). One command.",
     lead: "Llama 3.2 1B Instruct is the smallest model in the catalog: a 0.8 GiB file that runs on any laptop, with or without a GPU. It is the model of the first-run recording on the main page: 68 seconds from an empty home folder to the first answer.",
-    needs: "Any machine: macOS, Linux or Windows, no GPU required.",
-    more: ["Good for trying FLE Link out before a download of tens of gigabytes."],
+    needs: "Any machine: macOS, Linux or Windows, no GPU required. On a Mac and on a machine without a GPU it runs on llama.cpp (Metal or CPU); the FLE engine needs an NVIDIA card.",
+    more: ["Good for trying FLE out before a download of tens of gigabytes."],
     links: [["https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF", "The GGUF on Hugging Face"]],
   },
 ];
@@ -182,16 +182,16 @@ const head = (title, desc, path, ld) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(title)} · FLE Link</title>
+<title>${esc(title)} · FLE</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="${BASE}${path}">
 <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="../favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="../favicon-64.png?v=2" type="image/png" sizes="64x64">
-<meta property="og:title" content="${esc(title)} · FLE Link">
+<meta property="og:title" content="${esc(title)} · FLE">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${BASE}${path}">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="FLE Link">
+<meta property="og:site_name" content="FLE">
 <meta property="og:image" content="${BASE}og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -201,18 +201,18 @@ const head = (title, desc, path, ld) => `<!doctype html>
 </head>
 <body>
 <header class="top"><div class="wrap top-in">
-  <a class="brand" href="../" aria-label="FLE Link home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> Link</span></a>
+  <a class="brand" href="../" aria-label="FLE home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> 2.0</span></a>
   <nav class="top-nav" aria-label="Main"><a href="../models/">Models</a><a href="../gpu/">Your card</a><a class="btn ghost" href="../#install">Install</a></nav>
 </div></header>
 `;
 
-const foot = `<h2>Install FLE Link</h2>
+const foot = `<h2>Install FLE 2.0</h2>
 <div class="cmd"><code>curl -fsSL https://flelink.run/install.sh | sh</code></div>
-<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. Open source, MIT. No account, no tracking: one anonymous count per install. <a href="../">What FLE Link does →</a></p>
+<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. One package: the engine, the FLE Link app and a status monitor. Open source, MIT. No account, no tracking: one anonymous count per install. <a href="../">What FLE does →</a></p>
 </main>
 <footer class="foot"><div class="wrap foot-in">
-  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> Link</span></div>
-  <nav aria-label="Links"><a href="../">FLE Link</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/flelink">Source</a><a href="https://github.com/sirfyyn/FastLocalExperts">FLE engine</a><a href="https://sirfyyn.de/en/#newsletter">Weekly email</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
+  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> 2.0</span></div>
+  <nav aria-label="Links"><a href="../">FLE</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/FastLocalExperts">Source</a><a href="https://sirfyyn.de/en/#newsletter">Weekly email</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
   <nav aria-label="Legal"><a href="../impressum.html">Impressum</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../datenschutz.html">Datenschutz</a></nav>
   <p class="fine">MIT licence · no cookies, no third-party trackers · © 2026 Max Bitzer</p>
 </div></footer>
@@ -227,7 +227,7 @@ const crumbs = (items) => ({
 const article = (title, desc, path) => ({
   "@type": "TechArticle", headline: title, description: desc, url: BASE + path, inLanguage: "en",
   author: { "@type": "Person", name: "Max Bitzer", url: "https://sirfyyn.de/" },
-  about: { "@type": "SoftwareApplication", name: "FLE Link", url: BASE },
+  about: { "@type": "SoftwareApplication", name: "FLE", url: BASE },
 });
 const ld = (title, desc, path, trail) => ({ "@context": "https://schema.org", "@graph": [article(title, desc, path), crumbs(trail)] });
 
@@ -236,9 +236,9 @@ const RULE = `<p class="fine">The verdicts are the rule FLE Link applies before 
 function modelPage(p) {
   const path = `models/${p.slug}.html`;
   const ms = p.ids.map(model);
-  let h = head(p.title, p.desc, path, ld(p.title, p.desc, path, [["FLE Link", ""], ["Models", "models/"], [p.name, path]]));
-  h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a> / <a href="./">Models</a></p>\n<h1>${esc(p.title)}</h1>\n<p>${p.lead}</p>\n`;
-  for (const m of ms) h += `<div class="cmd"><code>flelink run ${m.id}</code></div>\n`;
+  let h = head(p.title, p.desc, path, ld(p.title, p.desc, path, [["FLE", ""], ["Models", "models/"], [p.name, path]]));
+  h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a> / <a href="./">Models</a></p>\n<h1>${esc(p.title)}</h1>\n<p>${p.lead}</p>\n`;
+  for (const m of ms) h += `<div class="cmd"><code>fle run ${m.id}</code></div>\n`;
   h += `<h2>What you need</h2>\n<p>${p.needs}</p>\n`;
   h += `<h2>Measured speed</h2>\n<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">Recipe</th><th scope="col">Decode</th><th scope="col">Measured on</th></tr></thead><tbody>\n`;
   for (const m of ms)
@@ -262,16 +262,16 @@ function modelPage(p) {
 // come from MEASURED like everywhere else.
 const CARD_NOTE = {
   16: () =>
-    `<p>Qwen 4 35B-A3B fits entirely on a 16 GB card in 3 bits: ISTA DASLab's GSQ-RCO quant puts all 40 layers and its own draft head on the card and writes <b>${tok16("qwen4-35b-a3b-ista")}</b> tokens/s (<code>flelink run qwen4-35b-a3b-ista</code>), against ${tok16("tess-35b-a3b-24gb")} for Tess with its experts in RAM. UkisAI's Swift Qwen 4 in the same layout was as fast within the noise and, in one run, thought about half as long (<code>flelink run swift-qwen4-35b-a3b</code>). Shown in <a href="https://youtu.be/HCzIV8wGINM">Newsticker #2</a> (<a href="https://sirfyyn.de/en/blog/newsticker-2/">the article</a>); <a href="../models/qwen4-35b.html#on-16gb">how both were measured →</a></p>`,
+    `<p>Qwen 4 35B-A3B fits entirely on a 16 GB card in 3 bits: ISTA DASLab's GSQ-RCO quant puts all 40 layers and its own draft head on the card and writes <b>${tok16("qwen4-35b-a3b-ista")}</b> tokens/s (<code>fle run qwen4-35b-a3b-ista</code>), against ${tok16("tess-35b-a3b-24gb")} for Tess with its experts in RAM. UkisAI's Swift Qwen 4 in the same layout was as fast within the noise and, in one run, thought about half as long (<code>fle run swift-qwen4-35b-a3b</code>). Shown in <a href="https://youtu.be/HCzIV8wGINM">Newsticker #2</a> (<a href="https://sirfyyn.de/en/blog/newsticker-2/">the article</a>); <a href="../models/qwen4-35b.html#on-16gb">how both were measured →</a></p>`,
 };
 
 function gpuPage(c) {
   const path = `gpu/${c}gb.html`;
   const title = `What runs on a ${c} GB GPU: local AI models`;
   const best = [...fit.MODELS].reverse().find((m) => verdict(m.id, "nvidia", c, 128) === "fits");
-  const desc = `Local AI models for a ${c} GB NVIDIA card: what FLE Link fits with 32–128 GB RAM, measured speed, one command. Biggest: ${best.title}.`;
-  let h = head(title, desc, path, ld(title, desc, path, [["FLE Link", ""], ["Your card", "gpu/"], [`${c} GB`, path]]));
-  h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a> / <a href="./">Your card</a></p>\n<h1>${esc(title)}</h1>\n`;
+  const desc = `Local AI models for a ${c} GB NVIDIA card: what FLE fits with 32–128 GB RAM, measured speed, one command. Biggest: ${best.title}.`;
+  let h = head(title, desc, path, ld(title, desc, path, [["FLE", ""], ["Your card", "gpu/"], [`${c} GB`, path]]));
+  h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a> / <a href="./">Your card</a></p>\n<h1>${esc(title)}</h1>\n`;
   h += `<p>A ${c} GB NVIDIA card runs more than its memory suggests. For mixture-of-experts models the FLE engine keeps the experts in RAM and only the busiest ones on the GPU, so the RAM decides which model fits. With 128 GB of RAM the biggest model in the catalog that fits a ${c} GB card is <a href="../models/${PAGES.find((p) => p.ids.includes(best.id)).slug}.html">${esc(best.title)}</a>.</p>\n`;
   if (CARD_NOTE[c]) h += CARD_NOTE[c]() + "\n";
   for (const r of RAMS) {
@@ -283,24 +283,25 @@ function gpuPage(c) {
       const slug = PAGES.find((p) => p.ids.includes(m.id)).slug;
       h += `<tr${v === "too big" ? ' class="off"' : ""}><th scope="row"><a href="../models/${slug}.html">${esc(m.title)}</a><small>${esc(m.what)}</small></th><td>${mark(v)}</td>`;
       h += s ? `<td><b>${s.about ? "about " : ""}${s.tok}</b> tok/s<small>${esc(s.note)}</small></td>` : `<td class="none">not measured on this size</td>`;
-      h += `<td><code>flelink run ${m.id}</code></td></tr>\n`;
+      h += `<td><code>fle run ${m.id}</code></td></tr>\n`;
     }
     h += `</tbody></table></div>\n`;
   }
-  h += RULE + `\n<p>Other sizes: ${CARDS.filter((x) => x !== c).map((x) => `<a href="${x}gb.html">${x} GB</a>`).join(" · ")}. Any other GGUF on Hugging Face can be searched, checked for fit and downloaded in the Studio (<code>flelink studio</code>); the <a href="../#fit">calculator on the main page</a> takes any size, an Apple Silicon Mac or no GPU.</p>\n`;
+  h += RULE + `\n<p>Other sizes: ${CARDS.filter((x) => x !== c).map((x) => `<a href="${x}gb.html">${x} GB</a>`).join(" · ")}. Any other GGUF on Hugging Face can be searched, checked for fit and downloaded in FLE Link, in the terminal or in the browser (<code>fle studio</code>); the <a href="../#fit">calculator on the main page</a> takes any size, an Apple Silicon Mac or no GPU.</p>\n`;
   return [path, h + foot];
 }
 
 function indexPage(dir, title, desc, crumbName, body) {
   const path = `${dir}/`;
-  let h = head(title, desc, path, ld(title, desc, path, [["FLE Link", ""], [crumbName, path]]));
-  h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a></p>\n<h1>${esc(title)}</h1>\n${body}\n`;
+  let h = head(title, desc, path, ld(title, desc, path, [["FLE", ""], [crumbName, path]]));
+  h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a></p>\n<h1>${esc(title)}</h1>\n${body}\n`;
   return [`${dir}/index.html`, h + foot];
 }
 
 // The comparison page. Every cell comes from the project's own README or docs at the versions named in VERSIONS (sources in
 // COMPARE_SOURCES; the collected quotes with line numbers were checked on 1 Dec 2026). "Not in the docs" says only that, not
 // that a thing cannot be done. No speed duel: Ollama was not measured, and the last llama.cpp comparison predates v1.0.
+// For FLE 2.0 (Dec 2026) the column is named FLE, and what 2.0 drops from FLE Link 0.1.21 (the tuner) is left out.
 const LC = "https://github.com/ggml-org/llama.cpp/blob/v1.1.0/";
 const OL = "https://github.com/ollama/ollama/blob/v0.40.19/";
 const FL = "https://github.com/sirfyyn/flelink/blob/main/";
@@ -309,11 +310,11 @@ const COMPARE_ROWS = [
   ["Install",
     "Script (curl or PowerShell), winget, Homebrew, MacPorts, Nix, conda-forge, Docker or release binaries",
     "Script or installer on macOS and Windows, script or archive on Linux, Docker",
-    "Script (curl or PowerShell), a desktop app for macOS, Linux and Windows, Docker"],
+    "Script (curl or PowerShell) for one package with the engine, a desktop app for macOS, Linux and Windows, Docker"],
   ["Getting a model",
     "Straight from Hugging Face (<code>-hf user/model:quant</code>) or a file (<code>-m</code>)",
     "Its own library at ollama.com; your own GGUF through a Modelfile (<code>FROM</code>) and <code>ollama create</code>",
-    "Built-in catalog and recipes (<code>flelink run kate-27b-dspine</code>); any GGUF on Hugging Face from the Studio; finds the GGUF files already on disk, Ollama's and LM Studio's included"],
+    "Built-in catalog and recipes (<code>fle run kate-27b-dspine</code>); any GGUF on Hugging Face from the terminal or the browser interface; finds the GGUF files already on disk, Ollama's and LM Studio's included"],
   ["API",
     "OpenAI (chat, completions, responses, embeddings, speech) and Anthropic Messages",
     "Its own API, OpenAI (chat, completions, responses, embeddings, audio) and a subset of Anthropic Messages",
@@ -329,11 +330,11 @@ const COMPARE_ROWS = [
   ["Fitting your memory",
     "<code>--fit</code>, on by default, fits the options you did not set to the device memory",
     "Picks the context length by VRAM (4k, 32k or 256k) and splits the model across CPU and GPU",
-    "Checks the fit before the download, sizes the context to the free memory"],
+    "Checks the fit before the download and sizes the context to the free memory"],
   ["Interface",
     "A built-in web chat (Llama Chat)",
     "A desktop app for macOS and Windows; web interfaces come from other projects",
-    "A browser Studio, a desktop app for macOS, Linux and Windows, a terminal interface"],
+    "FLE Link: a terminal interface, a browser interface and a desktop app for macOS, Linux and Windows"],
   ["Licence", "MIT", "MIT", "MIT"],
 ];
 const COMPARE_SOURCES = [
@@ -350,21 +351,21 @@ const COMPARE_SOURCES = [
 
 function comparePage() {
   const path = "compare/llama-cpp-vs-ollama.html";
-  const title = "llama.cpp vs Ollama vs FLE Link, compared";
-  const desc = "llama.cpp, Ollama and FLE Link compared from their own docs: install, models, API, draft models, experts in RAM, fitting your memory, app, licence.";
+  const title = "llama.cpp vs Ollama vs FLE, compared";
+  const desc = "llama.cpp, Ollama and FLE compared from their own docs: install, models, API, draft models, experts in RAM, fitting your memory, app, licence.";
   const kate = fit.MEASURED.find((x) => x.id === "kate-27b-dspine" && x.tok > 100);
-  let h = head(title, desc, path, ld(title, desc, path, [["FLE Link", ""], ["llama.cpp vs Ollama", path]]));
-  h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a></p>\n<h1>${esc(title)}</h1>\n`;
-  h += `<p>All three run GGUF models on your own computer, all three answer the OpenAI API, and all three are MIT licensed. They differ in who chooses the settings. <b>llama.cpp</b> is the engine and gives you every switch. <b>Ollama</b> wraps an engine in a model library and an app and chooses for you. <b>FLE Link</b> picks the engine, the model, the draft model and the switches from a recipe that was measured, and checks before the download that it fits.</p>\n`;
-  h += `<p class="fine">FLE Link is my project (Max Bitzer), so read this with that in mind. Every cell comes from the project's own README and docs, read at ${VERSIONS}; the links are at the end. "Not in the docs" means it is not described there, not that it cannot be done.</p>\n`;
-  h += `<h2>Side by side</h2>\n<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col"></th><th scope="col">llama.cpp</th><th scope="col">Ollama</th><th scope="col">FLE Link</th></tr></thead><tbody>\n`;
+  let h = head(title, desc, path, ld(title, desc, path, [["FLE", ""], ["llama.cpp vs Ollama", path]]));
+  h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a></p>\n<h1>${esc(title)}</h1>\n`;
+  h += `<p>All three run GGUF models on your own computer, all three answer the OpenAI API, and all three are MIT licensed. They differ in who chooses the settings. <b>llama.cpp</b> is the engine and gives you every switch. <b>Ollama</b> wraps an engine in a model library and an app and chooses for you. <b>FLE</b> brings its own engine and the FLE Link app in one package, picks the model, the draft model and the switches from a recipe that was measured, and checks before the download that it fits.</p>\n`;
+  h += `<p class="fine">FLE is my project (Max Bitzer), so read this with that in mind. Every cell comes from the project's own README and docs, read at ${VERSIONS}; for FLE, what version 2.0 drops is left out. The links are at the end. "Not in the docs" means it is not described there, not that it cannot be done.</p>\n`;
+  h += `<h2>Side by side</h2>\n<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col"></th><th scope="col">llama.cpp</th><th scope="col">Ollama</th><th scope="col">FLE</th></tr></thead><tbody>\n`;
   for (const [what, ...cells] of COMPARE_ROWS) h += `<tr><th scope="row">${esc(what)}</th>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>\n`;
   h += `</tbody></table></div>\n`;
-  h += `<h2>What runs underneath</h2>\n<p>FLE Link is not a third engine next to llama.cpp. It installs the FLE engine where there is a build for your machine (NVIDIA CUDA) and plain llama.cpp everywhere else; your own llama-server compatible build works too. The FLE engine is itself built on llama.cpp: its line for dense models is upstream llama.cpp v1.1.0 plus our changes, its line for big mixture-of-experts models keeps the experts in RAM.</p>\n`;
+  h += `<h2>What runs underneath</h2>\n<p>FLE 2.0 is one package: the FLE engine, the FLE Link app and a status monitor. The FLE engine is built on llama.cpp: upstream llama.cpp v1.1.0 plus our changes. It needs an NVIDIA card (CUDA); on a Mac (Metal) and on a machine without a GPU, FLE runs plain llama.cpp. Your own llama-server compatible build works too. DeepSeek V4.1 Flash and Rin run on the older 1.2 line of the engine, which keeps the experts in RAM and comes along in the package.</p>\n`;
   h += `<h2>Which one to pick</h2>\n<ul>`;
-  h += `<li><b>llama.cpp</b> if you want every switch and the newest model support first. FLE Link's engines build on it.</li>`;
+  h += `<li><b>llama.cpp</b> if you want every switch and the newest model support first. The FLE engine builds on it.</li>`;
   h += `<li><b>Ollama</b> if you want a large model library, a desktop app on a Mac or Windows PC and the many tools that already talk to it.</li>`;
-  h += `<li><b>FLE Link</b> if you want one command that brings settings someone measured, a mixture-of-experts model far bigger than your card, or a draft model set up for you. Looking for an Ollama alternative but keeping your downloads? FLE Link finds the models Ollama and LM Studio already stored.</li>`;
+  h += `<li><b>FLE</b> if you want one command that brings settings someone measured, a mixture-of-experts model far bigger than your card, or a draft model set up for you. Looking for an Ollama alternative but keeping your downloads? FLE Link finds the models Ollama and LM Studio already stored.</li>`;
   h += `</ul>\n`;
   h += `<h2>Speed: what we measured, and what not</h2>\n<p>Kate, a 27B model with the DSpine draft head, writes <b>${kate.tok} tokens/s</b>. Measured ${esc(kate.note)}. We have not measured Ollama, and our last comparison with llama.cpp (6 Oct 2026) is older than llama.cpp v1.0, which has since gained <code>--fit</code>, a MoE cache and DSpark and DFlash drafts. So this page shows no head-to-head numbers. <a href="../models/">Every measured model →</a></p>\n`;
   h += `<h2>Sources</h2>\n<ul>${COMPARE_SOURCES.map(([who, links]) => `<li><b>${who}</b>: ${links.map(([u, t]) => `<a href="${u}">${esc(t)}</a>`).join(" · ")}</li>`).join("")}</ul>\n`;
@@ -376,13 +377,13 @@ function allPages() {
   out.push(comparePage());
   // Überschrift „Open Weights“ (Max 07.12., Nr. 1800), die Adresse bleibt /models/
   out.push(indexPage("models", "Local AI models you can run in one command",
-    "FLE Link's models, from a 1B model for any laptop to DeepSeek V4.1 Flash (763B) on one 32 GB GPU: size, measured speed and the command for each.",
+    "FLE's models, from a 1B model for any laptop to DeepSeek V4.1 Flash (763B) on one 32 GB GPU: size, measured speed and the command for each.",
     "Models",
-    `<p>FLE Link reads your machine, installs the engine that fits and downloads the model. These are the models of the built-in catalog and recipes; any other GGUF on Hugging Face can be searched, checked for fit and downloaded in the Studio (<code>flelink studio</code>), and the GGUF files you already have are found there too.</p>\n<ul class="doc-list">${PAGES.map((p) => `<li><a href="${p.slug}.html"><b>${esc(p.name)}</b></a> ${esc(p.ids.map((id) => model(id).what).join("; "))}</li>`).join("")}</ul>\n<p>Not sure what fits? <a href="../gpu/">Start from your card →</a></p>`));
+    `<p>FLE reads your machine, checks what fits and downloads the model. The FLE engine comes in the same package and runs on an NVIDIA card; on a Mac (Metal) or without a GPU, FLE runs llama.cpp. These are the models of the built-in catalog and recipes; any other GGUF on Hugging Face can be searched, checked for fit and downloaded in FLE Link, in the terminal or in the browser (<code>fle studio</code>), and the GGUF files you already have are found there too.</p>\n<ul class="doc-list">${PAGES.map((p) => `<li><a href="${p.slug}.html"><b>${esc(p.name)}</b></a> ${esc(p.ids.map((id) => model(id).what).join("; "))}</li>`).join("")}</ul>\n<p>Not sure what fits? <a href="../gpu/">Start from your card →</a></p>`));
   out.push(indexPage("gpu", "Which local AI model fits your GPU",
-    "Pick your NVIDIA card size (12, 16, 24 or 32 GB) and see which local AI models FLE Link runs on it, with measured tokens per second and one command.",
+    "Pick your NVIDIA card size (12, 16, 24 or 32 GB) and see which local AI models FLE runs on it, with measured tokens per second and one command.",
     "Your card",
-    `<p>FLE Link checks the memory before it downloads anything. These pages show the same verdict for the common card sizes; the <a href="../#fit">calculator on the main page</a> takes any size, an Apple Silicon Mac or a machine without a GPU.</p>\n<ul class="doc-list">${CARDS.map((c) => `<li><a href="${c}gb.html"><b>${c} GB NVIDIA card</b></a> biggest that fits with 128 GB of RAM: ${esc([...fit.MODELS].reverse().find((m) => verdict(m.id, "nvidia", c, 128) === "fits").title)}</li>`).join("")}</ul>\n<p><a href="../models/">All models →</a></p>`));
+    `<p>FLE checks the memory before it downloads anything. These pages show the same verdict for the common card sizes; the <a href="../#fit">calculator on the main page</a> takes any size, an Apple Silicon Mac or a machine without a GPU.</p>\n<ul class="doc-list">${CARDS.map((c) => `<li><a href="${c}gb.html"><b>${c} GB NVIDIA card</b></a> biggest that fits with 128 GB of RAM: ${esc([...fit.MODELS].reverse().find((m) => verdict(m.id, "nvidia", c, 128) === "fits").title)}</li>`).join("")}</ul>\n<p><a href="../models/">All models →</a></p>`));
   return out;
 }
 
