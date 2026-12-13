@@ -14,6 +14,8 @@ pub struct Model {
     pub sha256: Option<&'static str>,
     /// Needs the FLE engine (experts in RAM, hot ones cached on the GPU).
     pub fle_only: bool,
+    /// The licence the model's publisher names; empty when not checked (the lists then point to the model page).
+    pub license: &'static str,
 }
 
 pub fn builtin() -> Vec<Model> {
@@ -28,6 +30,7 @@ pub fn builtin() -> Vec<Model> {
             size: 807_694_464,
             sha256: Some("6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83"),
             fle_only: false,
+            license: "Llama 3.2 Community License",
         },
         Model {
             id: "llama-3.2-1b-q8",
@@ -39,6 +42,7 @@ pub fn builtin() -> Vec<Model> {
             size: 1_321_083_008,
             sha256: Some("432f310a77f4650a88d0fd59ecdd7cebed8d684bafea53cbff0473542964f0c3"),
             fle_only: false,
+            license: "Llama 3.2 Community License",
         },
         Model {
             id: "fle-iq3-m",
@@ -53,6 +57,7 @@ pub fn builtin() -> Vec<Model> {
             size: 88_872_241_728,
             sha256: None,
             fle_only: true,
+            license: "",
         },
     ]
 }

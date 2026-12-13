@@ -12,6 +12,7 @@ pub mod count;
 pub mod doctor;
 pub mod download;
 pub mod engines;
+pub mod fitcheck;
 pub mod gguf;
 pub mod launch;
 pub mod locate;

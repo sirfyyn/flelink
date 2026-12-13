@@ -1209,11 +1209,26 @@ impl Studio {
     pub fn recipes(&self) -> Value {
         let (all, problems) = flelink_core::recipe::load_all(&self.opts.home);
         let sys = self.sysinfo();
+        // the MoE-aware check needs the machine only for recipes that give their expert bytes
+        let core_sys = all
+            .iter()
+            .any(|r| r.shape().is_some())
+            .then(|| flelink_core::system::detect(&self.opts.home));
         let list: Vec<Value> = all
             .iter()
             .map(|r| {
                 let have = self.recipe_on_disk(r);
+                let fit_check = core_sys.as_ref().and_then(|s| r.fit_check(s)).map(|c| {
+                    json!({"verdict": c.verdict.label(), "line": c.line(), "ctx": c.ctx})
+                });
+                let drafter =
+                    flelink_core::plan::drafter(&r.run_args(&self.models_dir())).map(|d| {
+                        json!({"kinds": &d.kinds, "file": &d.file, "n_max": d.n_max, "short": d.short(),
+                            "line": d.line()})
+                    });
                 json!({"id": r.id, "title": r.title, "name": r.name, "note": r.note, "measured": r.measured,
+                    "license": r.license, "license_line": r.license_line(), "min_context": r.min_context(),
+                    "drafter": drafter, "fit_check": fit_check,
                     "repo": r.model.repo, "files": r.model.files,
                     "draft": r.draft.as_ref().map(|d| json!({"file": d.file, "size": d.size})),
                     "mmproj": r.mmproj.as_ref().map(|d| json!({"file": d.file, "size": d.size})),

@@ -1,6 +1,7 @@
 id = "tess-35b-a3b-24gb"
 title = "Tess - Qwen4 35B A3B - FLE - GGUF (24 GB and 16 GB, abliterated, MTP v2)"
 name = "Tess 35B-A3B (Qwen 4), 24 and 16 GB"
+license = "Apache-2.0"
 # Tess v1 fuer 24- und 16-GB-Karten (Max Nr. 1765/1788): abliterierter Quant mix-iq4xs-hc16 (Experten IQ4_XS, Rest Q8_0,
 # Hyper-Connections F16) + MTP v2 n3. Gemessen 07.12.2026 [M], Agent-Satz, T 1,0, A-B-B-A, FLE v1.5.0:
 #  - 24 GB (auf der 32-GB-Karte mit 8 GB Ballast nachgebildet, 24.564 MiB frei wie RTX 4090), 64k, ub512, Bildteil auf der CPU:

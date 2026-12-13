@@ -133,13 +133,16 @@ enum Cmd {
         #[arg(long)]
         model: Option<String>,
     },
-    /// Read a model's header: architecture, parts, expert bytes, KV cache (no weights are loaded)
+    /// Read a model's header: architecture, parts, expert bytes, KV cache, and whether it fits here (no weights are loaded)
     #[command(display_order = 20)]
     Inspect {
         /// model file, first shard, or the folder that contains the shards
         model: std::path::PathBuf,
         #[arg(long)]
         json: bool,
+        /// context in tokens for the fit check (default: the model's own, at most 32768)
+        #[arg(long)]
+        ctx: Option<u32>,
     },
     /// Check parts, tensor count, offsets and tensor types of a model file
     #[command(display_order = 21)]
@@ -431,8 +434,13 @@ fn print_event(e: &Event) {
             model,
             command,
         } => {
+            // an engine on the network asks for a key: say it here, where the address is
+            let key = match flelink_core::server::started_key() {
+                Some(k) => format!("API key {k}"),
+                None => "no key needed".into(),
+            };
             eprintln!(
-                "\n\n{} {model} on {engine}\n  API: {}   (OpenAI- and Anthropic-compatible, no key needed; `flelink connect` sets up your tools)\n  Command (shown, never needed):\n    {}",
+                "\n\n{} {model} on {engine}\n  API: {}   (OpenAI- and Anthropic-compatible, {key}; `flelink connect` sets up your tools)\n  Command (shown, never needed):\n    {}",
                 paint("1;32", "Ready:"),
                 paint("1", &format!("{base}/v1")),
                 paint("2", command)
@@ -593,8 +601,18 @@ fn print_recipes(home: &std::path::Path) {
         } else {
             format!("  ({})", r.source)
         };
+        // a mixture-of-experts model that fits only with its experts in RAM says so (without a measured [requires])
+        let in_ram = r.requires.ram_gib.is_none()
+            && r.requires.vram_gib.is_none()
+            && r.fit_check(&s)
+                .is_some_and(|c| c.verdict == flelink_core::fitcheck::Verdict::ExpertsInRam);
+        let license = if r.license.is_empty() {
+            String::new()
+        } else {
+            format!("  · {}", r.license)
+        };
         println!(
-            "{:<w$} {:>9}  {:<8} {}{}{}",
+            "{:<w$} {:>9}  {:<8} {}{}{}{}{}",
             r.id,
             if r.model.size > 0 {
                 system::gib(r.model.size)
@@ -603,6 +621,8 @@ fn print_recipes(home: &std::path::Path) {
             },
             fit,
             r.title,
+            if in_ram { "  [experts in RAM]" } else { "" },
+            license,
             if have { "  [downloaded]" } else { "" },
             from,
             w = w
@@ -631,6 +651,7 @@ fn recipe_to_start(
     }
     eprintln!("This recipe comes from {what}. It would download and start:");
     eprintln!("  model: {} ({})", r.model.repo, r.model.files.join(", "));
+    eprintln!("  {}", r.license_line());
     if let Some(d) = &r.draft {
         eprintln!("  draft: {} ({})", d.repo, d.file);
     }
@@ -666,6 +687,8 @@ fn exit(code: i32) -> Result<()> {
 fn run() -> Result<()> {
     let cli = Cli::parse();
     let home = cli.home.unwrap_or_else(data_dir);
+    // the engine's API key is kept in this data folder (an engine on the network)
+    flelink_core::server::use_key_dir(&home);
     // one anonymous count per data folder, never again after (flelink_core::count says what it sends and how to stop it)
     flelink_core::count::first_start(&home, "cli");
     match cli.cmd {
@@ -877,7 +900,7 @@ fn run() -> Result<()> {
             }
             Ok(())
         }
-        Some(Cmd::Inspect { model, json }) => {
+        Some(Cmd::Inspect { model, json, ctx }) => {
             let m = flelink_core::gguf::read_model(&model)?;
             let sm = m.summary();
             if json {
@@ -909,6 +932,21 @@ fn run() -> Result<()> {
                 "  KV cache    {} bytes/token (q8_0)   {} (f16)",
                 n("kv_bytes_per_token_q8"),
                 n("kv_bytes_per_token_f16")
+            );
+            // whole on the GPU, experts in RAM, or no: a 35B-A3B model is not "too big" for a card its dense part fits
+            let ctx = ctx.unwrap_or_else(|| {
+                m.context_length()
+                    .map_or(flelink_core::fitcheck::DEFAULT_CTX, |c| {
+                        c.min(u64::from(flelink_core::fitcheck::DEFAULT_CTX)) as u32
+                    })
+            });
+            let shape = flelink_core::fitcheck::Shape::from_gguf(&m, "f16", "f16");
+            let c = flelink_core::fitcheck::check(&shape, ctx, &system::detect(&home));
+            println!("  here        {}", c.line());
+            println!(
+                "  licence     {}",
+                m.license()
+                    .unwrap_or_else(|| "not named in the file; see the model page".into())
             );
             println!("  quant types:");
             for (t, (c, b)) in &m.type_histogram {
@@ -1035,8 +1073,33 @@ fn run() -> Result<()> {
                 );
             } else {
                 eprintln!("{} {base}  (model {name})", paint("1;32", "Found:"));
+                // an agent set up for a model with a short context runs out of it after a few steps
+                let min = flelink_core::plan::AGENT_MIN_CONTEXT;
+                if let Some(w) = flelink_core::connect::context_at(&base).and_then(|n| {
+                    flelink_core::plan::context_warning(n.min(u64::from(u32::MAX)) as u32, min)
+                }) {
+                    eprintln!("{}", paint("33", &w));
+                }
             }
-            let all = flelink_core::connect::snippets(&base, &name);
+            // an engine on the network asks for the key FLE Link keeps in the data folder: the settings carry it
+            let key = if found.is_some() && flelink_core::connect::needs_key(&base) {
+                let local = flelink_core::plan::is_loopback(&flelink_core::plan::base_host(&base));
+                let k = if local {
+                    flelink_core::server::api_key()
+                } else {
+                    None
+                };
+                if k.is_none() {
+                    eprintln!(
+                        "{}",
+                        paint("33", "This server asks for an API key FLE Link does not know: put it into the settings below where they say flelink.")
+                    );
+                }
+                k
+            } else {
+                None
+            };
+            let all = flelink_core::connect::snippets_with_key(&base, &name, key.as_deref());
             let pick: Vec<_> = all
                 .iter()
                 .filter(|s| tool.as_deref().is_none_or(|t| t == s.id))

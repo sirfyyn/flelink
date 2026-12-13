@@ -22,6 +22,8 @@ id = "qwen38-fle-long"                # letters, digits, . _ - ; also the name f
 title = "Qwen3.8-Flash-Next FLE, 64k context"
 name = "Qwen3.8 long context"         # optional: the short name lists show; empty: the title
 note = "For long documents on a 32 GB card."
+license = "Apache-2.0"                # optional: the model's licence as its publisher names it; shown before the
+                                      # download and at every start (empty: FLE Link points to the model page)
 
 [model]
 repo = "sirfyyn/Qwen3.8-Flash-Next-FLE-GGUF"       # Hugging Face owner/name
@@ -31,6 +33,10 @@ files = [                                           # every part; the first is p
   "IQ3_M/Qwen3.8-Flash-Next-FLE-IQ3_M-00002-of-00002.gguf",
 ]
 size = 88872241728                                  # bytes of all files: the fit check runs before any download
+expert_size = 0                                     # optional: bytes of the routed experts (`flelink inspect --json`,
+                                                    # expert_bytes); without [requires] the fit check then knows the
+                                                    # experts can stay in RAM ("fits with the experts in RAM")
+kv_per_token = 0                                    # optional: KV cache bytes per token at f16 (kv_bytes_per_token_f16)
 [model.sha256]                                      # optional, per file
 "IQ3_M/Qwen3.8-Flash-Next-FLE-IQ3_M-00001-of-00002.gguf" = "…"
 
@@ -65,6 +71,8 @@ max_version = "v1.2.9" # optional emergency brake: newer releases are neither in
 
 [run]
 context = 65536                            # tokens; default: sized from free memory
+min_context = 32768                        # optional: the least context the recipe's use needs; a start with less
+                                           # (small card, automatic size) warns. Default 32768 (agent use)
 args = ["--cache-reuse", "256"]            # appended after the automatic arguments; the last value of a flag wins
                                            # {draft}: path of the draft model; {mmproj}: path of the vision
                                            # encoder (["-mm", "{mmproj}"]); {physical_cores}: cores without SMT;

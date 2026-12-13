@@ -60,6 +60,8 @@ pub struct Live {
     prefill: Option<f64>,
     /// tokens per step with the draft, and the acceptance per draft position
     tok_step: Option<f64>,
+    /// the share of drafted tokens accepted since the start, when the engine counts them
+    accept: Option<f64>,
     pos: Vec<f64>,
     kv: Option<(f64, f64)>,
     gpu: Option<(String, f64, f64)>,
@@ -74,6 +76,7 @@ pub fn model_name(base: &str) -> String {
     }
     reqwest::blocking::Client::builder()
         .timeout(Duration::from_millis(1500))
+        .default_headers(flelink_core::server::auth_headers_for(base))
         .build()
         .ok()
         .and_then(|c| c.get(format!("{base}/props")).send().ok())
@@ -87,6 +90,7 @@ pub fn model_name(base: &str) -> String {
 pub fn poll(base: &str, gen: &AtomicU64, my: u64, tx: &Sender<Msg>, n_nvidia: usize) {
     let Ok(c) = reqwest::blocking::Client::builder()
         .timeout(Duration::from_millis(1500))
+        .default_headers(flelink_core::server::auth_headers_for(base))
         .build()
     else {
         return;
@@ -262,6 +266,12 @@ impl Live {
                 self.tok_step = Some(1.0 + acc / drafts);
             }
         }
+        if let Some(a) = flelink_core::plan::acceptance(
+            g(&s.counters, "spec_decode_num_draft_tokens_total"),
+            g(&s.counters, "spec_decode_num_accepted_tokens_total"),
+        ) {
+            self.accept = Some(a);
+        }
         let drafts_total = g(&s.counters, "spec_decode_num_drafts_total");
         if drafts_total > 0.0 {
             self.pos = s
@@ -421,6 +431,13 @@ impl App {
                     format!("API  {}/v1  (OpenAI and Anthropic)", r.base),
                     fg(WHITE),
                 ));
+                // an engine on the network asks for a key: the one this start set, or for an engine found running,
+                // the one FLE Link keeps in the data folder
+                if let Some(k) = flelink_core::server::started_key().filter(|_| r.owned) {
+                    lines.push((format!("Key  {k}  (Authorization: Bearer …)"), fg(WHITE)));
+                } else if let Some(k) = flelink_core::server::api_key().filter(|_| !r.owned) {
+                    lines.push((format!("Key  {k}  (if this server asks for one)"), fg(DIM)));
+                }
                 lines.push((
                     "`flelink connect` sets up Claude Code, Codex, OpenCode and pi for it.".into(),
                     fg(DIM),
@@ -506,9 +523,21 @@ impl App {
             g.put(sx + 1, y, &pad(k, 10), fg(DIM));
             g.put(sx + 11, y, v, fg(FG));
         };
+        // which draft head runs (from the start command), and the share of its tokens the model accepted
+        let head = self
+            .ready
+            .as_ref()
+            .and_then(|r| {
+                flelink_core::plan::drafter(&flelink_core::plan::split_command(&r.command))
+            })
+            .map_or("Draft", |d| d.short());
+        let accept = l
+            .accept
+            .map(|a| format!(" · {:.0} % acc.", a * 100.0))
+            .unwrap_or_default();
         match l.tok_step {
             Some(t) => {
-                row(g, 13, "Draft", &format!("{t:.1} tok / step"));
+                row(g, 13, head, &format!("{t:.1} tok / step{accept}"));
                 let mut x = sx + 11;
                 for (i, p) in l.pos.iter().take(4).enumerate() {
                     x = g.put(x, 14, &format!("{} ", i + 1), fg(FAINT));
@@ -516,7 +545,7 @@ impl App {
                     x += 5;
                 }
             }
-            None => row(g, 13, "Draft", "–"),
+            None => row(g, 13, head, "–"),
         }
         row(
             g,
@@ -559,6 +588,15 @@ impl App {
         }
         row(g, 20, "API", &format!("{short}/v1"));
         row(g, 21, "Apps", "flelink connect");
+        // the key of an engine on the network stays in view while it runs (the start log line scrolls away)
+        let owned_key = self
+            .ready
+            .as_ref()
+            .filter(|r| r.owned)
+            .and(flelink_core::server::started_key());
+        if let Some(k) = owned_key {
+            row(g, 22, "Key", &k);
+        }
         g.put(sx + 1, 23, "Ctrl+O: address and start command", fg(FAINT));
     }
 }

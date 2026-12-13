@@ -212,6 +212,8 @@ export function mount(main) {
         e.attached ? kv("Server", e.base_url + (e.reachable ? "" : " (not answering)")) : kv("Engine", `${plan.engine || "–"} · ${plan.binary || ""}`),
         plan.profile ? kv("Start", plan.profile === "auto" ? "Automatic settings" : profileName(plan.profile)) : null,
         e.build ? kv("Build", e.build) : null,
+        // an engine other machines can reach asks for this key (FLE Link set it; clients send `Authorization: Bearer …`)
+        e.api_key ? kv("API key", e.api_key) : null,
         e.rss ? kv("Engine memory", fmt.mem(e.rss)) : null,
         e.ready_at && !e.attached ? kv("Up", `${fmt.dur(Date.now() / 1000 - e.ready_at)} · loaded in ${fmt.dur(e.ready_at - e.started)}`) : null);
     } else if (e.state === "stopped" && svc) {
