@@ -60,6 +60,8 @@ pub struct Live {
     prefill: Option<f64>,
     /// tokens per step with the draft, and the acceptance per draft position
     tok_step: Option<f64>,
+    /// the share of drafted tokens accepted since the start, when the engine counts them
+    accept: Option<f64>,
     pos: Vec<f64>,
     kv: Option<(f64, f64)>,
     gpu: Option<(String, f64, f64)>,
@@ -263,6 +265,12 @@ impl Live {
             if drafts > 0.0 && acc >= 0.0 {
                 self.tok_step = Some(1.0 + acc / drafts);
             }
+        }
+        if let Some(a) = flelink_core::plan::acceptance(
+            g(&s.counters, "spec_decode_num_draft_tokens_total"),
+            g(&s.counters, "spec_decode_num_accepted_tokens_total"),
+        ) {
+            self.accept = Some(a);
         }
         let drafts_total = g(&s.counters, "spec_decode_num_drafts_total");
         if drafts_total > 0.0 {
@@ -508,9 +516,21 @@ impl App {
             g.put(sx + 1, y, &pad(k, 10), fg(DIM));
             g.put(sx + 11, y, v, fg(FG));
         };
+        // which draft head runs (from the start command), and the share of its tokens the model accepted
+        let head = self
+            .ready
+            .as_ref()
+            .and_then(|r| {
+                flelink_core::plan::drafter(&flelink_core::plan::split_command(&r.command))
+            })
+            .map_or("Draft", |d| d.short());
+        let accept = l
+            .accept
+            .map(|a| format!(" · {:.0} % acc.", a * 100.0))
+            .unwrap_or_default();
         match l.tok_step {
             Some(t) => {
-                row(g, 13, "Draft", &format!("{t:.1} tok / step"));
+                row(g, 13, head, &format!("{t:.1} tok / step{accept}"));
                 let mut x = sx + 11;
                 for (i, p) in l.pos.iter().take(4).enumerate() {
                     x = g.put(x, 14, &format!("{} ", i + 1), fg(FAINT));
@@ -518,7 +538,7 @@ impl App {
                     x += 5;
                 }
             }
-            None => row(g, 13, "Draft", "–"),
+            None => row(g, 13, head, "–"),
         }
         row(
             g,

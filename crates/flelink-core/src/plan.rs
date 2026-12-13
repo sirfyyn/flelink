@@ -140,6 +140,127 @@ pub fn api_key_note(host: &str, k: &ApiKey) -> String {
     }
 }
 
+/// What drafts tokens for speculative decoding in a start, read from its arguments.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drafter {
+    /// the kinds of `--spec-type` in words ("MTP head", "DSpark draft model", "n-gram lookup"), in order
+    pub kinds: Vec<String>,
+    /// the draft model's file name (`-md`), without its folder
+    pub file: Option<String>,
+    /// the most drafted tokens per step (`--spec-draft-n-max`)
+    pub n_max: Option<u32>,
+}
+
+impl Drafter {
+    /// A short name for a narrow column: "MTP", "DSpark", "DFlash", "n-gram", "Draft".
+    pub fn short(&self) -> &'static str {
+        let k = self.kinds.first().map(String::as_str).unwrap_or("");
+        if k.starts_with("MTP") {
+            "MTP"
+        } else if k.starts_with("DSpark") {
+            "DSpark"
+        } else if k.starts_with("DFlash") {
+            "DFlash"
+        } else if k.starts_with("n-gram") {
+            "n-gram"
+        } else {
+            "Draft"
+        }
+    }
+
+    /// One line for the start log: which draft head runs and how far it drafts.
+    pub fn line(&self) -> String {
+        let file = self
+            .file
+            .as_deref()
+            .map(|f| format!(" ({f})"))
+            .unwrap_or_default();
+        let n = self
+            .n_max
+            .map(|n| format!(", up to {n} drafted tokens per step"))
+            .unwrap_or_default();
+        format!(
+            "Draft head: {}{file}{n}. It proposes tokens the model checks in one step: the more it gets accepted, the faster the answer (the live numbers show the share).",
+            self.kinds.join(" + ")
+        )
+    }
+}
+
+fn draft_kind(t: &str) -> String {
+    match t {
+        "draft-mtp" | "mtp" => "MTP head".into(),
+        "draft-dspark" => "DSpark draft model".into(),
+        "draft-dflash" => "DFlash draft model".into(),
+        "draft" | "draft-simple" => "draft model".into(),
+        t if t.starts_with("ngram") => "n-gram lookup".into(),
+        t => t.to_string(),
+    }
+}
+
+/// The draft head of a start (`--spec-type`, `-md`, `--spec-draft-n-max`), None when it drafts nothing.
+pub fn drafter(args: &[String]) -> Option<Drafter> {
+    let file = last_flag(args, &["-md", "--model-draft", "--spec-draft-model"]).map(|f| {
+        f.rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(f.as_str())
+            .to_string()
+    });
+    let kinds: Vec<String> = match last_flag(args, &["--spec-type"]) {
+        Some(t) => t
+            .split(',')
+            .map(str::trim)
+            .filter(|k| !k.is_empty() && *k != "none")
+            .map(draft_kind)
+            .collect(),
+        None if file.is_some() => vec!["draft model".into()],
+        None => vec![],
+    };
+    if kinds.is_empty() {
+        return None;
+    }
+    let n_max = last_flag(
+        args,
+        &["--spec-draft-n-max", "--draft-max", "--draft-n", "--draft"],
+    )
+    .and_then(|v| v.parse().ok());
+    Some(Drafter { kinds, file, n_max })
+}
+
+/// The share of drafted tokens the model accepted, from the engine's counters (`spec_decode_num_draft_tokens_total`,
+/// `spec_decode_num_accepted_tokens_total`); None before anything was drafted.
+pub fn acceptance(drafted: f64, accepted: f64) -> Option<f64> {
+    (drafted > 0.0 && accepted >= 0.0).then(|| (accepted / drafted).min(1.0))
+}
+
+/// The words of a command line as [`Plan::command_line`] writes it (single quotes around what needs them).
+pub fn split_command(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let (mut quoted, mut any) = (false, false);
+    for c in line.chars() {
+        match c {
+            '\'' => {
+                quoted = !quoted;
+                any = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if any {
+                    out.push(std::mem::take(&mut cur));
+                    any = false;
+                }
+            }
+            c => {
+                cur.push(c);
+                any = true;
+            }
+        }
+    }
+    if any {
+        out.push(cur);
+    }
+    out
+}
+
 pub fn free_port(preferred: u16) -> u16 {
     if preferred != 0 && std::net::TcpListener::bind(("127.0.0.1", preferred)).is_ok() {
         return preferred;
@@ -359,6 +480,66 @@ mod tests {
         assert_eq!(a.len(), 4);
         // two keys differ
         assert_ne!(new_api_key(), new_api_key());
+    }
+    #[test]
+    fn the_draft_head_is_read_from_the_arguments() {
+        let v = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(drafter(&v("-m x -c 4096")), None);
+        // Tess: the MTP head with three tokens
+        let d = drafter(&v(
+            "-m x --spec-type draft-mtp -md /models/t/Tess-MTPv2-Q8_0.gguf --spec-draft-n-max 3",
+        ))
+        .unwrap();
+        assert_eq!(d.kinds, ["MTP head"]);
+        assert_eq!(d.file.as_deref(), Some("Tess-MTPv2-Q8_0.gguf"));
+        assert_eq!(d.n_max, Some(3));
+        assert_eq!(d.short(), "MTP");
+        let l = d.line();
+        assert!(
+            l.contains("MTP head (Tess-MTPv2-Q8_0.gguf), up to 3 drafted"),
+            "{l}"
+        );
+        // Kate: DFlash with n-gram lookup
+        let d = drafter(&v(
+            "-md k.gguf --spec-type draft-dflash,ngram-mod --spec-draft-n-max 15",
+        ))
+        .unwrap();
+        assert_eq!(d.kinds, ["DFlash draft model", "n-gram lookup"]);
+        assert_eq!(d.short(), "DFlash");
+        // a draft model without a type, and a type without a model
+        assert_eq!(drafter(&v("-md d.gguf")).unwrap().kinds, ["draft model"]);
+        assert_eq!(
+            drafter(&v("--spec-type ngram-simple")).unwrap().short(),
+            "n-gram"
+        );
+        assert_eq!(drafter(&v("--spec-type none")), None);
+    }
+    #[test]
+    fn acceptance_is_accepted_over_drafted() {
+        assert_eq!(acceptance(0.0, 0.0), None);
+        assert_eq!(acceptance(200.0, 170.0), Some(0.85));
+        assert_eq!(acceptance(10.0, 12.0), Some(1.0));
+    }
+    #[test]
+    fn a_command_line_splits_back_into_its_words() {
+        let p = Plan {
+            env: vec![],
+            args: vec![
+                "-m".into(),
+                "/My Models/a.gguf".into(),
+                "--spec-type".into(),
+                "draft-mtp".into(),
+                "-md".into(),
+                "/m/d.gguf".into(),
+            ],
+            port: 1,
+            ctx: 2048,
+        };
+        let line = p.command_line(Path::new("/opt/llama-server"));
+        let words = split_command(&line);
+        assert_eq!(words[0], "/opt/llama-server");
+        assert_eq!(words[1..], p.args[..]);
+        assert_eq!(drafter(&words).unwrap().file.as_deref(), Some("d.gguf"));
     }
     #[test]
     fn free_port_returns_something_bindable() {

@@ -29,6 +29,13 @@
   file shows it before it asks, and `flelink inspect` reads it from the file's header (`general.license`). A recipe
   that names none points to its model page.
 
+- **Which draft head runs, and how much of it is accepted.** Part of why a recipe is fast is its draft head (Tess' MTP
+  head, Kate's DFlash model with n-gram lookup, Rin's DSpark model), and nothing said which one ran. Every start now
+  names it with its file and how many tokens it drafts per step, and the terminal's live column labels its draft row
+  with it ("MTP", "DFlash", "DSpark", "n-gram") and adds the share of drafted tokens the model accepted, from the
+  engine's counters (`spec_decode_num_draft_tokens_total`, `spec_decode_num_accepted_tokens_total`); an engine that
+  does not count them shows the row as before.
+
 - **Recently used models first.** The Start screen of `flelink` lists the models you started there before (up to
   three, newest first) above the suggestion, each with the speed of your last reply measured on this computer and
   when you used it. Enter starts the first one again. The list is kept in `<data>/recent.json`.

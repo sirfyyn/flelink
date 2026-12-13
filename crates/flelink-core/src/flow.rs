@@ -346,6 +346,10 @@ fn start_with(
         emit(Event::Step(plan::api_key_note(&host, k)));
     }
     crate::server::set_api_key(key.map(|k| k.key));
+    // which draft head runs, part of why this recipe is fast
+    if let Some(d) = plan::drafter(&pl.args) {
+        emit(Event::Step(d.line()));
+    }
     let command = pl.command_line(&program);
     emit(Event::Step(format!(
         "Starting the engine (context {} tokens)",
