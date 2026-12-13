@@ -1663,7 +1663,6 @@ temperature = 0.2
             ("v1.3.4", Dense),
             ("v1.4.0", Dense),
             ("v1.10.0", Dense),
-            ("v2.0.0", Dense),
             ("fle-cuda-v1.2.6", Moe),
             ("fle-cuda-v1.3.0", Dense),
             (
@@ -1675,6 +1674,9 @@ temperature = 0.2
             assert_eq!(EngineLine::of(t), Some(l), "{t}");
         }
         assert_eq!(EngineLine::of("/usr/local/bin/llama-server"), None);
+        // FLE 2.x is a package of its own: in neither line, and no line admits it
+        assert_eq!(EngineLine::of("v2.0.0"), None);
+        assert!(!Dense.admits("v2.0.0") && !Moe.admits("fle-cuda-v2.1.0"));
         assert!(
             Dense.admits("/usr/local/bin/llama-server"),
             "an own build is not refused"
