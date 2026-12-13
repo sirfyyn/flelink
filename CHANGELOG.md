@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.26 (2026-12-13)
+
 - **Qwen 4 entirely on a 16 GB card: 123.5 tok/s.** Two new recipes for 16 GB cards, both on engine v1.5.0:
   `qwen4-35b-a3b-ista` runs ISTA DASLab's 3-bit GSQ-RCO quant of Qwen4-35B-A3B (IQ3_XXS, 15.5 GB) with all 40 layers on
   the card and drafts with the MTP layer inside the model file (three tokens ahead, no separate draft model);
