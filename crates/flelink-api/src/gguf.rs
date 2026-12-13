@@ -410,7 +410,7 @@ pub fn inspect(first: &Path) -> R<ModelInfo> {
     };
     let fname = first.file_name().unwrap().to_string_lossy().to_string();
     let name = match head.meta.get("general.name") {
-        Some(Value::String(s)) if !s.is_empty() => s.clone(),
+        Some(Value::String(s)) if flelink_core::gguf::useful_name(s) => s.clone(),
         _ => {
             let base = split_match(&fname)
                 .map(|(b, _, _)| b)

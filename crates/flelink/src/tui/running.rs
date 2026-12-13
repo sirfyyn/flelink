@@ -2,6 +2,11 @@
 //! draft, prefill, context, GPU memory, API address). The numbers come from the engine's `/metrics` and `/slots`, read
 //! about twice a second by a thread of their own (`poll`), with the same parsing as the web page's cockpit
 //! (`flelink_api::live`).
+//!
+//! A real engine adds to `tokens_predicted_total` only when an answer ends (FLE v1.2 and v1.5 alike, seen 13 Dec 2026), and the
+//! dense line reports neither KV cells nor device memory. So while an answer is written the speed is the busy slot's
+//! `n_decoded` over the wall clock, the context is that slot's tokens against its `n_ctx`, and the GPU memory comes from one
+//! long-lived `nvidia-smi -l 2` (as in the web page). The counters still give the exact number once the answer is done.
 use super::draw::{
     self, bold, fg, pad, CYAN, DIM, DRAFT, FAINT, FG, G, LINE, METER, PINK, PINK_DIM, RED, WHITE,
 };
@@ -10,7 +15,7 @@ use serde_json::{Map, Value};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Phase {
@@ -26,6 +31,21 @@ pub struct Sample {
     counters: HashMap<String, f64>,
     detail: Map<String, Value>,
     phase: Option<Phase>,
+    slot: Option<SlotNow>,
+    at: Instant,
+    /// `nvidia-smi` readings, only when the engine does not report its device memory
+    gpus: Vec<Value>,
+}
+
+/// The slot `/slots` shows: the busy one, else the first.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlotNow {
+    busy: bool,
+    task: i64,
+    decoded: f64,
+    /// prompt plus reply in tokens, and the slot's context
+    used: Option<f64>,
+    n_ctx: Option<f64>,
 }
 
 #[derive(Default)]
@@ -43,6 +63,8 @@ pub struct Live {
     pos: Vec<f64>,
     kv: Option<(f64, f64)>,
     gpu: Option<(String, f64, f64)>,
+    /// the busy slot at the last reading: task, decoded tokens, time
+    prev_slot: Option<(i64, f64, Instant)>,
 }
 
 /// The model name a server reports (`/v1/models`), else its alias in `/props`, else "model".
@@ -60,14 +82,16 @@ pub fn model_name(base: &str) -> String {
         .unwrap_or_else(|| "model".into())
 }
 
-/// Read `/metrics` and `/slots` about twice a second until `gen` moves on from `my`.
-pub fn poll(base: &str, gen: &AtomicU64, my: u64, tx: &Sender<Msg>) {
+/// Read `/metrics` and `/slots` about twice a second until `gen` moves on from `my`. `n_nvidia` NVIDIA GPUs: when the engine
+/// does not report device memory, one `nvidia-smi -l 2` runs while this reader does (it ends with it).
+pub fn poll(base: &str, gen: &AtomicU64, my: u64, tx: &Sender<Msg>, n_nvidia: usize) {
     let Ok(c) = reqwest::blocking::Client::builder()
         .timeout(Duration::from_millis(1500))
         .build()
     else {
         return;
     };
+    let (mut smi, mut tried) = (None::<flelink_api::system::GpuStream>, false);
     while gen.load(Ordering::SeqCst) == my {
         let text = c
             .get(format!("{base}/metrics"))
@@ -75,18 +99,26 @@ pub fn poll(base: &str, gen: &AtomicU64, my: u64, tx: &Sender<Msg>) {
             .ok()
             .filter(|r| r.status().is_success())
             .and_then(|r| r.text().ok());
-        let phase = c
+        let slots = c
             .get(format!("{base}/slots"))
             .send()
             .ok()
             .filter(|r| r.status().is_success())
-            .and_then(|r| r.json::<Value>().ok())
-            .and_then(|v| slot_phase(&v));
+            .and_then(|r| r.json::<Value>().ok());
+        let at = Instant::now();
         if let Some(t) = text {
+            let detail = flelink_api::live::fle_detail(&t);
+            if !tried && !detail.contains_key("devices") {
+                tried = true;
+                smi = flelink_api::system::GpuStream::start(n_nvidia, 2);
+            }
             let s = Sample {
                 counters: flelink_api::live::parse_prometheus(&t),
-                detail: flelink_api::live::fle_detail(&t),
-                phase,
+                detail,
+                phase: slots.as_ref().and_then(slot_phase),
+                slot: slots.as_ref().and_then(slot_now),
+                at,
+                gpus: smi.as_ref().map(|s| s.latest()).unwrap_or_default(),
             };
             if gen.load(Ordering::SeqCst) != my || tx.send(Msg::Live(s)).is_err() {
                 return;
@@ -116,6 +148,53 @@ fn slot_phase(v: &Value) -> Option<Phase> {
     })
 }
 
+/// The busy slot (else the first): its task, decoded tokens and how full its context is.
+fn slot_now(v: &Value) -> Option<SlotNow> {
+    let slots = v.as_array()?;
+    let s = slots
+        .iter()
+        .find(|s| s["is_processing"] == true)
+        .or_else(|| slots.first())?;
+    let n = |k: &str| s.get(k).and_then(Value::as_f64);
+    let decoded = s["next_token"]
+        .get(0)
+        .and_then(|t| t["n_decoded"].as_f64())
+        .unwrap_or(0.0);
+    let prompt = match (n("n_prompt_tokens_processed"), n("n_prompt_tokens_cache")) {
+        (Some(p), c) => Some(p + c.unwrap_or(0.0)),
+        _ => n("n_prompt_tokens"),
+    };
+    Some(SlotNow {
+        busy: s["is_processing"] == true,
+        task: s["id_task"].as_i64().unwrap_or(-1),
+        decoded,
+        used: prompt.map(|p| p + decoded),
+        n_ctx: n("n_ctx").filter(|c| *c > 0.0),
+    })
+}
+
+/// The GPU the engine most likely uses: the first one `CUDA_VISIBLE_DEVICES` names, else the one with the most memory in use.
+fn pick_gpu(gpus: &[Value], wanted: Option<i64>) -> Option<(String, f64, f64)> {
+    let g = wanted
+        .and_then(|i| gpus.iter().find(|g| g["index"].as_i64() == Some(i)))
+        .or_else(|| {
+            gpus.iter().max_by(|a, b| {
+                let u = |g: &Value| g["memory_used"].as_f64().unwrap_or(0.0);
+                u(a).total_cmp(&u(b))
+            })
+        })?;
+    let name = g["name"]
+        .as_str()
+        .unwrap_or("GPU")
+        .replace("NVIDIA ", "")
+        .replace("GeForce ", "");
+    Some((
+        name,
+        g["memory_used"].as_f64().unwrap_or(0.0),
+        g["memory_total"].as_f64().unwrap_or(0.0),
+    ))
+}
+
 impl Live {
     pub fn update(&mut self, s: Sample) {
         let rates = flelink_api::live::rates(self.prev.as_ref(), &s.counters);
@@ -123,14 +202,27 @@ impl Live {
             m.get(&format!("llamacpp:{k}")).copied().unwrap_or(0.0)
         };
         let busy = rates.get("busy") == Some(&Value::Bool(true));
-        let decode = rates.get("decode").and_then(Value::as_f64);
-        let phase = s.phase.unwrap_or(match (busy, decode) {
+        let counted = rates.get("decode").and_then(Value::as_f64);
+        let phase = s.phase.unwrap_or(match (busy, counted) {
             (false, _) => Phase::Idle,
             (true, Some(_)) => Phase::Writing,
             (true, None) => Phase::Reading,
         });
+        // the busy slot's new tokens over the wall clock: the only live speed of an engine that counts at the end
+        let by_slot = match (&s.slot, self.prev_slot) {
+            (Some(n), Some((task, dec, at))) if n.busy && n.task == task && n.decoded > dec => {
+                let dt = s.at.duration_since(at).as_secs_f64();
+                (dt > 0.05).then(|| (n.decoded - dec) / dt)
+            }
+            _ => None,
+        };
+        self.prev_slot = s
+            .slot
+            .as_ref()
+            .filter(|n| n.busy)
+            .map(|n| (n.task, n.decoded, s.at));
         if phase == Phase::Writing {
-            if let Some(d) = decode {
+            if let Some(d) = counted.or(by_slot) {
                 self.dec_now = d;
             }
             if self.dec_now > 0.0 {
@@ -143,6 +235,10 @@ impl Live {
             }
             self.writing.clear();
             self.dec_now = 0.0;
+            // the engine's own number for the answer that just ended (its counters move once, at the end)
+            if let Some(d) = counted {
+                self.last_reply = Some(d);
+            }
         }
         self.phase = phase;
         self.hist.push_back(if phase == Phase::Writing {
@@ -185,6 +281,8 @@ impl Live {
             s.detail.get("kv_total").and_then(Value::as_f64),
         ) {
             self.kv = Some((u, t));
+        } else if let Some((Some(u), Some(t))) = s.slot.as_ref().map(|n| (n.used, n.n_ctx)) {
+            self.kv = Some((u, t));
         }
         self.gpu = s
             .detail
@@ -202,7 +300,16 @@ impl Live {
                         x["total"].as_f64().unwrap_or(0.0),
                     )
                 })
-            });
+            })
+            .or_else(|| {
+                let wanted = std::env::var("CUDA_VISIBLE_DEVICES").ok().and_then(|v| {
+                    v.split(',')
+                        .next()
+                        .and_then(|i| i.trim().parse::<i64>().ok())
+                });
+                pick_gpu(&s.gpus, wanted)
+            })
+            .or(self.gpu.take());
         self.prev = Some(s.counters);
     }
 
@@ -220,7 +327,13 @@ impl App {
     pub(super) fn draw_chat(&mut self, g: &mut G) {
         let Some(r) = &self.ready else { return };
         let short = r.base.trim_start_matches("http://").to_string();
-        let model = r.model.clone();
+        // a model started from a recipe is called by the recipe's short name, not its id (13 Dec 2026)
+        let model = self
+            .rows
+            .iter()
+            .find(|row| row.recipe.id == r.model && !row.recipe.name.is_empty())
+            .map(|row| row.recipe.name.clone())
+            .unwrap_or_else(|| r.model.clone());
         let owned = r.owned;
         let machine = self.machine_line.clone();
         draw::header(g, &format!("{model} · {short}"), &machine);
@@ -380,7 +493,9 @@ impl App {
         } else {
             (l.last_reply, "last reply")
         };
-        let digits = num.map(|v| format!("{}", v.round() as i64));
+        let digits = num
+            .filter(|v| *v >= 0.5)
+            .map(|v| format!("{}", v.round() as i64));
         let bx = g.big(
             sx + 1,
             5,
@@ -457,6 +572,82 @@ impl App {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn sample(counters: &[(&str, f64)], slot: Option<SlotNow>, at: Instant) -> Sample {
+        Sample {
+            counters: counters
+                .iter()
+                .map(|(k, v)| (format!("llamacpp:{k}"), *v))
+                .collect(),
+            detail: Map::new(),
+            phase: Some(if slot.as_ref().is_some_and(|s| s.busy) {
+                Phase::Writing
+            } else {
+                Phase::Idle
+            }),
+            slot,
+            at,
+            gpus: vec![],
+        }
+    }
+
+    fn busy(task: i64, decoded: f64) -> Option<SlotNow> {
+        Some(SlotNow {
+            busy: true,
+            task,
+            decoded,
+            used: Some(48.0 + decoded),
+            n_ctx: Some(8192.0),
+        })
+    }
+
+    /// A real engine (FLE v1.5.1, 13 Dec 2026) counts the predicted tokens only when the answer ends: the live speed comes
+    /// from the slot, the last reply from the counters, the context from the slot.
+    #[test]
+    fn an_engine_that_counts_at_the_end_still_shows_a_live_speed() {
+        let t0 = Instant::now();
+        let zero = [
+            ("tokens_predicted_total", 0.0),
+            ("tokens_predicted_seconds_total", 0.0),
+            ("requests_processing", 1.0),
+        ];
+        let mut l = Live::default();
+        l.update(sample(&zero, busy(7, 133.0), t0));
+        l.update(sample(
+            &zero,
+            busy(7, 272.0),
+            t0 + Duration::from_millis(500),
+        ));
+        assert_eq!(l.phase, Phase::Writing);
+        assert!((l.dec_now - 278.0).abs() < 0.01, "{}", l.dec_now);
+        assert_eq!(l.kv, Some((48.0 + 272.0, 8192.0)));
+        let done = [
+            ("tokens_predicted_total", 700.0),
+            ("tokens_predicted_seconds_total", 2.5),
+            ("requests_processing", 0.0),
+        ];
+        let idle = SlotNow {
+            busy: false,
+            ..busy(7, 700.0).unwrap()
+        };
+        l.update(sample(&done, Some(idle), t0 + Duration::from_millis(1000)));
+        assert_eq!(l.phase, Phase::Idle);
+        assert_eq!(l.last_reply, Some(280.0));
+    }
+
+    #[test]
+    fn the_gpu_is_the_one_cuda_names_else_the_busiest() {
+        let gpus = vec![
+            json!({"index": 0, "name": "NVIDIA GeForce RTX 5090", "memory_used": 30e9, "memory_total": 32e9}),
+            json!({"index": 1, "name": "NVIDIA GeForce RTX 5070 Ti", "memory_used": 2e9, "memory_total": 16e9}),
+        ];
+        assert_eq!(pick_gpu(&gpus, Some(1)).unwrap().0, "RTX 5070 Ti");
+        assert_eq!(
+            pick_gpu(&gpus, None).unwrap(),
+            ("RTX 5090".into(), 30e9, 32e9)
+        );
+        assert_eq!(pick_gpu(&[], None), None);
+    }
 
     #[test]
     fn the_busy_slot_says_reading_or_writing() {
