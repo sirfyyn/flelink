@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A mixture-of-experts model is not "too big" when its dense part fits the card.** The fit check went by file size
+  alone (weights plus a quarter against the GPU memory), so a 35B-A3B model looked too big for a 16 GB card it runs on
+  with its experts in RAM. Now it says one of three things, with the numbers: fits whole on the GPU, fits with the
+  experts in RAM (dense part, KV cache for the context and buffers on the GPU, the experts in RAM), or does not fit
+  (and how much each way would need). `flelink inspect` prints it for this machine (`--ctx` for another context), every
+  start shows it for its context, and a recipe can give `model.expert_size` and `model.kv_per_token` so the check works
+  before the download. A recipe's measured `[requires]` still decides over this estimate.
+
 - **Recently used models first.** The Start screen of `flelink` lists the models you started there before (up to
   three, newest first) above the suggestion, each with the speed of your last reply measured on this computer and
   when you used it. Enter starts the first one again. The list is kept in `<data>/recent.json`.

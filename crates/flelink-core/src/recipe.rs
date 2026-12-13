@@ -74,6 +74,19 @@ pub struct ModelSpec {
     /// a split model whose last part the publisher uploaded under a name of its own.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub save_as: BTreeMap<String, String>,
+    /// Bytes of the routed expert tensors of a mixture-of-experts model (`expert_bytes` of `flelink inspect --json`):
+    /// with them the fit check knows before the download that the experts can stay in RAM while the rest runs on the
+    /// GPU, instead of calling a 35B-A3B model too big for a 16 GB card. 0: dense, or not known.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub expert_size: u64,
+    /// KV cache bytes per token at f16 (`kv_bytes_per_token_f16` of `flelink inspect --json`), for the fit check
+    /// before the download. 0: not known (a rule of thumb is used).
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub kv_per_token: u64,
+}
+
+fn is_zero_u64(x: &u64) -> bool {
+    *x == 0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -971,6 +984,10 @@ impl Recipe {
             }
         });
         if ram.is_none() && vram.is_none() {
+            // a mixture-of-experts model whose expert bytes the recipe gives: the experts may stay in RAM
+            if let Some(c) = self.fit_check(sys) {
+                return c.verdict.fit();
+            }
             let size = self.total_size();
             if size == 0 {
                 return Fit::Fits;
@@ -1021,8 +1038,32 @@ impl Recipe {
                 gib(sys.gpu_usable_bytes)
             ));
         }
+        if let Some(c) = self.fit_check(sys) {
+            return Some(c.line());
+        }
         let size = self.total_size();
         Some(crate::catalog::size_reason(size, self.needs_fle(), sys))
+    }
+
+    /// The model's shape for the fit check before the download, when the recipe gives its expert bytes or KV cache
+    /// per token (`model.expert_size`, `model.kv_per_token`); None otherwise.
+    pub fn shape(&self) -> Option<crate::fitcheck::Shape> {
+        (self.model.expert_size > 0 || self.model.kv_per_token > 0).then(|| {
+            crate::fitcheck::Shape {
+                total: self.model.size,
+                experts: self.model.expert_size.min(self.model.size),
+                kv_per_token: self.model.kv_per_token as f64,
+            }
+        })
+    }
+
+    /// Whole on the GPU, experts in RAM or no, at the recipe's context (32768 when it sets none), from the shape the
+    /// recipe gives; None without one. The draft model, vision encoder and extra files are not counted: a measured
+    /// `[requires]` is the answer for recipes that bring them.
+    pub fn fit_check(&self, sys: &crate::system::SysInfo) -> Option<crate::fitcheck::FitCheck> {
+        let shape = self.shape()?;
+        let ctx = self.run.context.unwrap_or(crate::fitcheck::DEFAULT_CTX);
+        Some(crate::fitcheck::check(&shape, ctx, sys))
     }
 
     /// Put the recipe's start values over an automatic plan; `models` is the models folder (for `{draft}`).
@@ -1101,6 +1142,8 @@ fn builtin_catalog() -> Vec<Recipe> {
                     size: m.size,
                     sizes: BTreeMap::new(),
                     save_as: BTreeMap::new(),
+                    expert_size: 0,
+                    kv_per_token: 0,
                 },
                 draft: None,
                 mmproj: None,
@@ -1856,6 +1899,56 @@ temperature = 0.2
         };
         assert_eq!(r.fit(&models, &mac), Fit::TooBig);
         let _ = std::fs::remove_dir_all(&models);
+    }
+
+    #[test]
+    fn a_moe_recipe_with_its_expert_bytes_fits_a_16_gb_card_with_the_experts_in_ram() {
+        use crate::catalog::Fit;
+        use crate::system::{Gpu, SysInfo};
+        let text = r#"
+id = "my-a3b"
+title = "A 35B-A3B quant"
+[model]
+repo = "someone/a3b-gguf"
+files = ["a3b.gguf"]
+size = 22548578304
+expert_size = 19327352832
+kv_per_token = 20480
+[run]
+context = 32768
+"#;
+        let r = Recipe::parse(text, "test").unwrap();
+        assert_eq!(Recipe::parse(&r.to_toml(), "test").unwrap(), r);
+        let mut sys = SysInfo {
+            os: "linux".into(),
+            arch: "x64".into(),
+            cpu: String::new(),
+            cores: 16,
+            ram_bytes: 32 << 30,
+            disk_free_bytes: 500 << 30,
+            avx2: true,
+            gpus: vec![Gpu {
+                vendor: "nvidia".into(),
+                name: "RTX PRO 2000".into(),
+                vram_bytes: Some(16 << 30),
+            }],
+            gpu_usable_bytes: 16 << 30,
+        };
+        let models = std::env::temp_dir().join(format!("fle-moe-fit-{}", std::process::id()));
+        // by the file size alone (21 GiB * 1.25 against 16 GiB of GPU or half of 32 GiB RAM) it was "too big"
+        let mut dense = r.clone();
+        dense.model.expert_size = 0;
+        dense.model.kv_per_token = 0;
+        assert_eq!(dense.fit(&models, &sys), Fit::TooBig);
+        assert_eq!(r.fit(&models, &sys), Fit::Fits);
+        let c = r.fit_check(&sys).unwrap();
+        assert_eq!(c.verdict, crate::fitcheck::Verdict::ExpertsInRam);
+        assert_eq!(c.ctx, 32768);
+        // too little RAM for the experts: it does not fit, and the reason says both ways
+        sys.ram_bytes = 16 << 30;
+        assert_eq!(r.fit(&models, &sys), Fit::TooBig);
+        let why = r.fit_reason(&models, &sys).unwrap();
+        assert!(why.contains("with the experts in RAM"), "{why}");
     }
 
     #[test]

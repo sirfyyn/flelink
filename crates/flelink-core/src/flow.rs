@@ -316,6 +316,15 @@ fn start_with(
         }
     };
     r.apply(&mut pl, &home.join("models"));
+    // how the model fits at this start's context, from its header (an estimate; a mixture-of-experts model that is too
+    // big for the GPU as a whole can still run with its experts in RAM, and the engine's own fit places them)
+    if let Ok(m) = crate::gguf::read_model(&path) {
+        let (k, v) = crate::fitcheck::cache_types(&pl.args);
+        let shape = crate::fitcheck::Shape::from_gguf(&m, &k, &v);
+        emit(Event::Step(
+            crate::fitcheck::check(&shape, pl.ctx, sys).line(),
+        ));
+    }
     // the engine port: 8080, or the next free one when something else holds it (and then say so)
     if pl.port != 8080 {
         emit(Event::Step(format!(

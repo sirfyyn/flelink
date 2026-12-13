@@ -133,13 +133,16 @@ enum Cmd {
         #[arg(long)]
         model: Option<String>,
     },
-    /// Read a model's header: architecture, parts, expert bytes, KV cache (no weights are loaded)
+    /// Read a model's header: architecture, parts, expert bytes, KV cache, and whether it fits here (no weights are loaded)
     #[command(display_order = 20)]
     Inspect {
         /// model file, first shard, or the folder that contains the shards
         model: std::path::PathBuf,
         #[arg(long)]
         json: bool,
+        /// context in tokens for the fit check (default: the model's own, at most 32768)
+        #[arg(long)]
+        ctx: Option<u32>,
     },
     /// Check parts, tensor count, offsets and tensor types of a model file
     #[command(display_order = 21)]
@@ -877,7 +880,7 @@ fn run() -> Result<()> {
             }
             Ok(())
         }
-        Some(Cmd::Inspect { model, json }) => {
+        Some(Cmd::Inspect { model, json, ctx }) => {
             let m = flelink_core::gguf::read_model(&model)?;
             let sm = m.summary();
             if json {
@@ -910,6 +913,16 @@ fn run() -> Result<()> {
                 n("kv_bytes_per_token_q8"),
                 n("kv_bytes_per_token_f16")
             );
+            // whole on the GPU, experts in RAM, or no: a 35B-A3B model is not "too big" for a card its dense part fits
+            let ctx = ctx.unwrap_or_else(|| {
+                m.context_length()
+                    .map_or(flelink_core::fitcheck::DEFAULT_CTX, |c| {
+                        c.min(u64::from(flelink_core::fitcheck::DEFAULT_CTX)) as u32
+                    })
+            });
+            let shape = flelink_core::fitcheck::Shape::from_gguf(&m, "f16", "f16");
+            let c = flelink_core::fitcheck::check(&shape, ctx, &system::detect(&home));
+            println!("  here        {}", c.line());
             println!("  quant types:");
             for (t, (c, b)) in &m.type_histogram {
                 println!("    {t:<8} {c:>5} tensors  {}", system::gib(*b));
