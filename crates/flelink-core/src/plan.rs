@@ -106,7 +106,8 @@ pub fn new_api_key() -> String {
 /// An engine that other machines can reach answers only with a key. When a start listens beyond loopback and names no
 /// key (`--api-key`, `LLAMA_API_KEY`, `--api-key-file`), a new one is added to `args`. Returns the key the engine then
 /// wants (its own or the new one; the first of a list), None when it listens on loopback without a key or reads its
-/// keys from a file. `/health` stays open without a key, so the ready check needs none.
+/// keys from a file. An empty `--api-key ''` is the way to keep an engine on the network open on purpose: nothing is
+/// added then. `/health` stays open without a key, so the ready check needs none.
 pub fn secure_listen(args: &mut Vec<String>, env: &[(String, String)]) -> Option<ApiKey> {
     let own =
         last_flag(args, &["--api-key"]).or_else(|| env_of(env, "LLAMA_API_KEY").map(String::from));
@@ -476,6 +477,15 @@ mod tests {
         assert_eq!(secure_listen(&mut a, &env).unwrap().key, "e");
         // keys from a file: unknown here, nothing added
         let mut a = v("--host 0.0.0.0 --api-key-file /k");
+        assert_eq!(secure_listen(&mut a, &[]), None);
+        assert_eq!(a.len(), 4);
+        // an empty key on purpose: the engine stays open, nothing is added
+        let mut a = vec![
+            "--host".to_string(),
+            "0.0.0.0".into(),
+            "--api-key".into(),
+            String::new(),
+        ];
         assert_eq!(secure_listen(&mut a, &[]), None);
         assert_eq!(a.len(), 4);
         // two keys differ

@@ -21,7 +21,8 @@
   FLE Link adds a new API key (`--api-key`, 32 hex digits) to such a start unless it names one itself (`--api-key`,
   `LLAMA_API_KEY`, `--api-key-file`), and shows it once in the start log so a client can use it
   (`Authorization: Bearer …`). The Studio, the chat and the terminal's live numbers send it themselves. An engine on
-  127.0.0.1, the default, is unchanged.
+  127.0.0.1, the default, is unchanged. Clients that reached such an engine without a key need the key now; to keep
+  one open on purpose, give it an empty key (`--api-key ''`).
 
 - **The licence of a model, before it is downloaded.** The licence stood, if at all, at the end of a recipe's note.
   Recipes have a `license` field now (Tess: Apache-2.0; Kate and Katy: Swift Open License v1.0; Llama 3.2: Llama 3.2
