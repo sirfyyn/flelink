@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Run Kate 27B (abliterated) locally on a 12 to 32 GB GPU · FLE</title>
-<meta name="description" content="Kate 27B, Katy with the refusal direction removed, as IQ4_XS with the DSpine draft head, with FLE: 174.0 tokens/s on a 32 GB card (FLE v1.4.1), 37.3 on 16 GB, 14.1 on 12 GB. One command, every number measured.">
+<title>Run Kate 27B (abliterated) on 12–32 GB · FLE</title>
+<meta name="description" content="Kate 27B (abliterated, IQ4_XS, DSpine draft head) with FLE: 174.0 tokens/s on a 32 GB card, 37.3 on 16 GB, 14.1 on 12 GB. One command.">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://flelink.run/models/kate-27b.html">
 <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="../favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="../favicon-64.png?v=2" type="image/png" sizes="64x64">
-<meta property="og:title" content="Run Kate 27B (abliterated) locally on a 12 to 32 GB GPU · FLE">
-<meta property="og:description" content="Kate 27B, Katy with the refusal direction removed, as IQ4_XS with the DSpine draft head, with FLE: 174.0 tokens/s on a 32 GB card (FLE v1.4.1), 37.3 on 16 GB, 14.1 on 12 GB. One command, every number measured.">
+<meta property="og:title" content="Run Kate 27B (abliterated) on 12–32 GB · FLE">
+<meta property="og:description" content="Kate 27B (abliterated, IQ4_XS, DSpine draft head) with FLE: 174.0 tokens/s on a 32 GB card, 37.3 on 16 GB, 14.1 on 12 GB. One command.">
 <meta property="og:url" content="https://flelink.run/models/kate-27b.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="FLE">
@@ -16,7 +16,7 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://flelink.run/og.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Run Kate 27B (abliterated) locally on a 12 to 32 GB GPU","description":"Kate 27B, Katy with the refusal direction removed, as IQ4_XS with the DSpine draft head, with FLE: 174.0 tokens/s on a 32 GB card (FLE v1.4.1), 37.3 on 16 GB, 14.1 on 12 GB. One command, every number measured.","url":"https://flelink.run/models/kate-27b.html","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Models","item":"https://flelink.run/models/"},{"@type":"ListItem","position":3,"name":"Kate 27B","item":"https://flelink.run/models/kate-27b.html"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Run Kate 27B (abliterated) on 12–32 GB","description":"Kate 27B (abliterated, IQ4_XS, DSpine draft head) with FLE: 174.0 tokens/s on a 32 GB card, 37.3 on 16 GB, 14.1 on 12 GB. One command.","url":"https://flelink.run/models/kate-27b.html","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Models","item":"https://flelink.run/models/"},{"@type":"ListItem","position":3,"name":"Kate 27B","item":"https://flelink.run/models/kate-27b.html"}]}]}</script>
 <link rel="stylesheet" href="../style.css?v=14">
 </head>
 <body>
@@ -25,7 +25,7 @@
   <nav class="top-nav" aria-label="Main"><a href="../models/">Models</a><a href="../gpu/">Your card</a><a class="btn ghost" href="../#install">Install</a></nav>
 </div></header>
 <main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a> / <a href="./">Models</a></p>
-<h1>Run Kate 27B (abliterated) locally on a 12 to 32 GB GPU</h1>
+<h1>Run Kate 27B (abliterated) on 12–32 GB</h1>
 <p>Kate is Katy (Swift-1.5-Qwen3.8-27B) with the refusal direction removed from the weights, as IQ4_XS in bartowski's tensor layout with our own importance matrix, plus the public DSpine b16 draft head. Version 2 heals that quant block by block against Kate's BF16: same size and speed, KL divergence on held-out text −4.0 %, better on 5 of 8 kinds of text, worse on none. Requests that only sound unsafe are no longer refused (OR-Bench hard: 88 of 100 for Katy, 1 for Kate); clearly harmful ones still are, 70 of 100.</p>
 <div class="cmd"><code>fle run kate-27b-dspine</code></div>
 <h2>What you need</h2>
