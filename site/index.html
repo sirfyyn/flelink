@@ -23,7 +23,7 @@
 <meta name="twitter:image" content="https://flelink.run/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "FLE Link", "url": "https://flelink.run/", "description": "FLE Link sits between an inference engine and everything that talks to it. It reads your machine, installs the engine that fits, downloads a model that fits, picks the settings and serves an OpenAI-compatible API, a browser Studio and a desktop app.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": "0.1.26", "downloadUrl": "https://github.com/sirfyyn/flelink/releases/latest", "sameAs": ["https://github.com/sirfyyn/flelink", "https://github.com/sirfyyn/FastLocalExperts", "https://huggingface.co/sirfyyn/Rin-Deepseek-V4.1-Flash-1017-FLE-GGUF"], "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "image": "https://flelink.run/og.png", "author": {"@type": "Person", "name": "Max Bitzer", "url": "https://sirfyyn.de/"}, "codeRepository": "https://github.com/sirfyyn/flelink"}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "name": "FLE Link", "url": "https://flelink.run/", "inLanguage": "en", "publisher": {"@type": "Person", "name": "Max Bitzer", "url": "https://sirfyyn.de/"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does anything leave my computer?", "acceptedAnswer": {"@type": "Answer", "text": "Nothing about you. FLE Link connects to GitHub (the engine, its checksums and a daily update check) and Hugging Face (when you download a model). On its very first start it sends one anonymous count to flelink.run: version, operating system and processor family, no ID, and the address is not logged. DO_NOT_TRACK=1 switches it off. There is no account."}}, {"@type": "Question", "name": "Which models work with FLE Link?", "acceptedAnswer": {"@type": "Answer", "text": "The built-in catalog shows what fits your machine. Beyond it, the Studio (flelink studio) searches any GGUF on Hugging Face, checks it for fit and downloads it, and lists the GGUF files you already have: the Hugging Face cache, LM Studio, Ollama, or a folder you add. Your own llama-server compatible build works as the engine."}}, {"@type": "Question", "name": "Why does macOS or Windows warn about the app?", "acceptedAnswer": {"@type": "Answer", "text": "The builds are not signed, to keep the project free of yearly fees. On macOS, right-click the app, choose Open, then confirm once. On Windows, choose More info, then Run anyway. The command-line install is checked against its SHA-256 instead."}}, {"@type": "Question", "name": "Does the agent see my Google Calendar?", "acceptedAnswer": {"@type": "Answer", "text": "Only if you connect your Google account under Settings > Accounts. FLE Link then reads the events on your computer and keeps them there; nothing goes to us."}}]}]}</script>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <script src="js.js?v=12"></script>
 </head>
 <body>
@@ -150,12 +150,12 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
         </select> GB of RAM.</p>
     </form>
     <div class="card-out" aria-live="polite">
-      <p class="card-b" id="fit-b">763B</p>
+      <p class="card-b" id="fit-b">35B</p>
       <div class="card-what">
-        <h2 id="fit-name">DeepSeek V4.1 Flash + DSpark</h2>
-        <p class="card-tok" id="fit-tok"><b>49.9</b> tok/s, measured on this hardware</p>
-        <div class="cmd"><code id="fit-cmd">flelink run deepseek-v41-ista-dspark</code><button class="copy" type="button" data-copy="#fit-cmd" aria-label="Copy the command">Copy</button></div>
-        <p class="card-note" id="fit-what">The biggest model in the catalog that fits on an NVIDIA card with 32 GB and 128 GB RAM.</p>
+        <h2 id="fit-name">Tess 35B-A3B (Qwen 4)</h2>
+        <p class="card-tok" id="fit-tok"><b>239.5</b> tok/s, measured on this hardware</p>
+        <div class="cmd"><code id="fit-cmd">flelink run tess-35b-a3b</code><button class="copy" type="button" data-copy="#fit-cmd" aria-label="Copy the command">Copy</button></div>
+        <p class="card-note" id="fit-what">What FLE Link suggests first on an NVIDIA card with 32 GB and 128 GB RAM. Bigger ones that fit are in the list below.</p>
       </div>
     </div>
     <!-- Any model on Hugging Face: site/hf.js is the program's own search (hf.rs), the verdict is fit.js. Nothing is
@@ -203,15 +203,13 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
     <p class="kick">Ways to use it</p>
     <h2>The app, or the tools<br>you already have.</h2>
     <div class="shots">
-      <figure class="shot"><video src="media/tui.mp4" poster="media/tui-poster.png" autoplay muted loop playsinline preload="metadata" aria-label="The terminal interface: the model list, then Tess 35B-A3B loads on one 32 GB GPU and writes a three.js pagoda, with the live speed, the draft head and the context on the right, then the finished scene"></video><figcaption><code>flelink</code> in the terminal</figcaption></figure>
+      <figure class="shot"><video src="media/tui.mp4?v=2" poster="media/tui-poster.png" autoplay muted loop playsinline preload="metadata" aria-label="The terminal interface: the model list, then Tess 35B-A3B loads on one 32 GB GPU and writes a three.js pagoda, with the live speed, the draft head and the context on the right, then the finished scene"></video><figcaption><code>flelink</code> in the terminal</figcaption></figure>
       <figure class="shot"><video src="media/studio.mp4" poster="media/studio-chat.png" autoplay muted loop playsinline preload="metadata" aria-label="The Studio loads Tess 35B-A3B on one GPU and writes a three.js pagoda with the live numbers in the Expert panel, then the finished scene"></video><figcaption><code>flelink studio</code> in the browser, or as a <a href="https://github.com/sirfyyn/flelink/releases/latest">desktop app</a></figcaption></figure>
     </div>
     <ul class="more">
       <li><a href="https://github.com/sirfyyn/flelink#connect-your-coding-agent"><b>OpenAI and Anthropic API</b> for Claude Code, Codex, OpenCode, pi</a></li>
       <li><a href="https://github.com/sirfyyn/flelink#connect-your-coding-agent"><b>MCP server</b> so an agent runs FLE Link itself</a></li>
-      <li><a href="https://github.com/sirfyyn/fle-durable"><b>FLE Durable</b> an agent that keeps running next to your model</a></li>
       <li><a href="https://github.com/sirfyyn/flelink#host-mode-and-remote-access"><b>Host mode</b> the GPU box computes, the laptop asks</a></li>
-      <li><a href="https://github.com/sirfyyn/flelink/blob/main/docs/ADVANCED.md#more-in-the-studio"><b>Forge</b> build and check your own quant</a></li>
       <li><a href="https://github.com/sirfyyn/flelink/blob/main/docs/RECIPES.md"><b>Recipes</b> model, engine and settings in one file</a></li>
       <li><a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md"><b>How it works</b> every rule and number</a></li>
       <li><a href="https://github.com/sirfyyn/FastLocalExperts"><b>The FLE engine</b> the server underneath, a llama.cpp fork</a></li>
@@ -412,6 +410,6 @@ verify: failed
 <script src="hf.js?v=13" defer></script>
 <script src="player.js?v=12" defer></script>
 <script src="race.js?v=12" defer></script>
-<script src="site.js?v=14" defer></script>
+<script src="site.js?v=15" defer></script>
 </body>
 </html>

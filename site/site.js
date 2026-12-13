@@ -40,7 +40,7 @@
     const nameEl = document.getElementById("fit-name"), tokEl = document.getElementById("fit-tok"), cmdEl = document.getElementById("fit-cmd");
     const anySize = document.getElementById("any-size");
     const anyOut = document.getElementById("any-out");
-    const PARAMS = { "llama-3.2-1b": 1, "katy-27b-dflash": 27, "fle-iq3-m": 125, "deepseek-v41-ista-dspark": 763, "rin-deepseek-v41-dspark": 763 };
+    const PARAMS = { "llama-3.2-1b": 1, "katy-27b-dflash": 27, "kate-27b-dspine": 27, "tess-35b-a3b": 35, "tess-35b-a3b-24gb": 35, "qwen4-35b-a3b-ista": 35, "swift-qwen4-35b-a3b": 35, "fle-iq3-m": 125, "deepseek-v41-ista-dspark": 763, "rin-deepseek-v41-dspark": 763 };
     const WORD = { fits: "fits", tight: "tight: runs, slower", "too big": "too big", "no engine": "needs an NVIDIA card" };
     const CLS = { fits: "v-fits", tight: "v-tight", "too big": "v-big", "no engine": "v-none" };
     const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -54,11 +54,11 @@
 
     const render = () => {
       const { m, vendor, gpu, ram } = machine();
-      let best = null;
+      const cands = [];
       rows.innerHTML = F.MODELS.map((model) => {
         const v = F.verdict(model, m);
         const s = v.fit === "fits" || v.fit === "tight" ? F.speed(model.id, m) : null;
-        if ((v.fit === "fits" || v.fit === "tight") && (!best || PARAMS[model.id] > PARAMS[best.model.id])) best = { model, s, fit: v.fit };
+        if (v.fit === "fits" || v.fit === "tight") cands.push({ model, s, fit: v.fit });
         const speed = s
           ? `<b>${s.about ? "~" : ""}${num(s.tok)}</b> tok/s<small>${esc(s.note)}</small>`
           : v.fit === "fits" || v.fit === "tight" ? "not measured on this size" : "";
@@ -67,16 +67,26 @@
           `<td class="${s ? "" : "none"}">${speed}</td><td><code>flelink run ${model.id}</code></td></tr>`;
       }).join("");
 
+      // The same model the program suggests first (crates/flelink/src/tui/pick.rs `recommended`, pick.js): among the recipes
+      // measured with `requires` that fit well and download less than 60 GB, the highest GPU requirement wins, then the
+      // higher RAM requirement, then the bigger file; without one, the smallest model that fits. Not the biggest model:
+      // that named a 763B model for a 32 GB card where the program suggests Tess (Max, 13 Dec 2026).
+      const good = cands.filter((c) => c.fit === "fits");
+      const measured = good.filter((c) => c.model.requires && c.model.size < 60e9);
+      measured.sort((a, b) => ((b.model.requires.vram_gib || 0) - (a.model.requires.vram_gib || 0)) ||
+        ((b.model.requires.ram_gib || 0) - (a.model.requires.ram_gib || 0)) || (b.model.size - a.model.size));
+      const smallest = (list) => list.slice().sort((a, b) => a.model.size - b.model.size)[0] || null;
+      const best = measured[0] || smallest(good) || smallest(cands);
       const name = vendor === "apple" ? `Apple Silicon with ${ram} GB` : vendor === "none" ? `no GPU and ${ram} GB RAM` : `an NVIDIA card with ${gpu} GB and ${ram} GB RAM`;
       // the scene: a huge number, the model, its speed where one was measured, the command; and the cubes (cubes.js):
       // a pile as big as the model, a card as big as the memory the GPU may use
       const cardGib = Math.round(m.gpu / F.GIB);
       if (best) {
-        big.textContent = PARAMS[best.model.id] + "B";
+        big.textContent = (PARAMS[best.model.id] || "?") + "B";
         nameEl.textContent = best.model.title;
         tokEl.innerHTML = best.s ? `<b>${best.s.about ? "~" : ""}${num(best.s.tok)}</b> tok/s, measured on this hardware` : "Nobody has measured this size yet.";
         cmdEl.textContent = "flelink run " + best.model.id;
-        what.textContent = `The biggest model in the catalog that ${best.fit === "tight" ? "runs (tight: slower)" : "fits"} on ${name}.` + (best.s ? " " + best.s.note + "." : "");
+        what.textContent = `What FLE Link suggests first on ${name}${best.fit === "tight" ? " (tight: runs, slower)" : ""}. Bigger ones that fit are in the list below.` + (best.s ? " " + best.s.note + "." : "");
         if (window.FLECubes) window.FLECubes.fit(Math.max(1, Math.round(best.model.size / F.GIB)), cardGib);
       } else {
         big.textContent = "–";
