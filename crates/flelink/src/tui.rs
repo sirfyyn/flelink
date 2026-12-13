@@ -22,6 +22,7 @@ mod found;
 mod loading;
 mod models;
 mod pick;
+mod recent;
 mod running;
 mod start;
 
@@ -113,6 +114,8 @@ struct App {
     start_sel: usize,
     model_sel: usize,
     only_local: bool,
+    /// the models this window started before, newest first (`<data>/recent.json`)
+    recent: Vec<recent::Used>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
     load: Option<loading::Load>,
@@ -271,6 +274,7 @@ fn new_app(home: &Path) -> App {
         start_sel: 0,
         model_sel: 0,
         only_local: false,
+        recent: recent::load(home),
         tx,
         rx,
         load: None,
@@ -354,6 +358,8 @@ enum StartItem {
     /// back to the chat with the model that runs (ours or found)
     Open,
     Loading,
+    /// a model started here before (row index), with your own speed
+    Recent(usize),
     Recipe(usize),
     Models,
     OwnFiles,
@@ -370,8 +376,14 @@ impl App {
         if self.ready.is_some() || self.found.is_some() {
             v.push(StartItem::Open);
         }
-        v.extend(self.rec.map(StartItem::Recipe));
-        v.extend(self.small.map(StartItem::Recipe));
+        // then the models started here before (up to three), then the suggestions not among them
+        let recent = self.recent_rows();
+        v.extend(recent.iter().map(|&i| StartItem::Recent(i)));
+        for i in [self.rec, self.small].into_iter().flatten() {
+            if !recent.contains(&i) && !v.contains(&StartItem::Recipe(i)) {
+                v.push(StartItem::Recipe(i));
+            }
+        }
         v.extend([
             StartItem::Models,
             StartItem::OwnFiles,
@@ -379,6 +391,15 @@ impl App {
             StartItem::Machine,
         ]);
         v
+    }
+
+    /// The rows of the models started here before, newest first, at most three (models no longer known are skipped).
+    fn recent_rows(&self) -> Vec<usize> {
+        self.recent
+            .iter()
+            .filter_map(|u| self.rows.iter().position(|r| r.recipe.id == u.id))
+            .take(3)
+            .collect()
     }
 
     /// The rows the model table shows (all, or only the models already on this computer).
@@ -466,6 +487,9 @@ impl App {
                     Ok(s) => {
                         if let Some(d) = s.decode_tps {
                             self.live.last_reply = Some(d);
+                            if let Some(r) = &self.ready {
+                                self.recent = recent::measured(&self.home, &r.model, d);
+                            }
                         }
                         self.stats = s;
                     }
@@ -593,7 +617,7 @@ impl App {
                 }
             }
             StartItem::Loading => self.screen = Screen::Loading,
-            StartItem::Recipe(i) => self.load_row(i),
+            StartItem::Recipe(i) | StartItem::Recent(i) => self.load_row(i),
             StartItem::Models => {
                 self.only_local = false;
                 self.screen = Screen::Models
@@ -925,6 +949,7 @@ impl App {
         self.live_gen.fetch_add(1, Ordering::SeqCst);
         drop(self.server.take());
         self.kept = None; // the start clears away an engine kept running before (orphans::reap)
+        self.recent = recent::started(&self.home, &r.id);
         self.ready = None;
         self.turns.clear();
         self.err = None;
@@ -1238,6 +1263,35 @@ mod screen_tests {
         app.on_key(KeyCode::Char('q'), KeyModifiers::NONE);
         app.on_key(KeyCode::Char('s'), KeyModifiers::NONE);
         assert!(app.quit && app.kept.is_none());
+    }
+
+    #[test]
+    fn models_started_before_come_first_with_your_own_speed() {
+        let home = std::env::temp_dir().join(format!("flelink-tui-recent-{}", std::process::id()));
+        let mut app = new_app(&home);
+        app.looked = true;
+        let rec = app.rec.unwrap_or(0);
+        let id = app.rows[rec].recipe.id.clone();
+        app.recent = vec![
+            recent::Used {
+                id: "gone-from-the-catalog".into(),
+                at: 0,
+                tok_s: None,
+            },
+            recent::Used {
+                id: id.clone(),
+                at: 1_700_000_000,
+                tok_s: Some(238.4),
+            },
+        ];
+        let items = app.start_items();
+        // the model started before is first, and the suggestion is not listed a second time
+        assert_eq!(items.first(), Some(&StartItem::Recent(rec)));
+        assert!(!items.contains(&StartItem::Recipe(rec)));
+        let t = text(&render(&mut app));
+        assert!(t.contains("Recently used") && t.contains("238.4 tok/s") && t.contains("yours ·"));
+        assert!(t.contains("For this computer") && t.contains("Enter starts"));
+        save("1-start-recent", &render(&mut app));
     }
 
     #[test]
