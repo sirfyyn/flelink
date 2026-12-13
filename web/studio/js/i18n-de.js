@@ -35,6 +35,7 @@ export const DE = {
   "Ask anything. Nothing leaves this computer.": "Frag, was du willst. Nichts verlässt diesen Rechner.",
   "What should": "Woran soll", "work on?": "arbeiten?",
   "Explain mixture-of-experts": "Erkläre Mixture-of-Experts", "Write a Python script": "Schreib ein Python-Skript",
+  "just now": "gerade eben",
   "Installing the engine": "Engine wird installiert",
   "Unpacking the engine": "Engine wird entpackt",
   "Loading the model": "Modell wird geladen",
@@ -766,6 +767,7 @@ export const DE = {
 
 // texts with a number, a size or a path in them
 export const DE_PATTERNS = [
+  [/^(\d+) min ago$/, "vor $1 min"], [/^(\d+) h ago$/, "vor $1 h"],
   // the cockpit on the Engine page (cockpit.js)
   [/^last (\d+) s$/, "letzte $1 s"], [/^queued (\d+)$/, "wartend $1"], [/^slot (\d+)$/, "Slot $1"],
   [/^Draft · (\d+) positions$/, "Entwurf · $1 Positionen"], [/^([\d.,]+ %) reused$/, "$1 wiederverwendet"],

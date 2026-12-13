@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+## 0.1.24 (2026-12-13)
+
+- **Tess loads as Tess.** "Load" on Tess' main file (on the welcome page, in the model menu, in the library) started
+  the bare GGUF without its draft head and n-gram table, and every recipe start remembers just that file as the last
+  model. The main file of a recipe that brings files of its own now starts as that recipe. The library also listed
+  Tess' draft head, vision projector and n-gram table as models of their own ("4 in your library"); they are side files
+  now, and Tess has one entry.
+- **Tess is called Tess.** The GGUF files say `general.name = "Hf"` (the folder a converter read from), and FLE Link
+  showed "Hf" in the title, the model menu and the card at the bottom left. Placeholder names like that are skipped, and
+  a recipe's main file is called by the recipe's short name ("Tess 35B-A3B (Qwen 4)"), in the terminal too.
+- **Live speed while an answer is written, with a real engine.** FLE adds to its token counter only when an answer ends,
+  so the terminal's live column showed 0 and the web page's Generation tile nothing until the answer was done. Both now
+  take the speed from the busy slot while it writes (279 tok/s after one second with Llama 3.2 1B on FLE v1.5.1, where
+  it showed nothing before), and the counters give the exact number once the answer is done. The terminal's live column
+  also shows the context and the GPU memory with engines that do not report them (the dense line).
+
+- **The time on a message and the notes under an answer follow your language.** "just now", "3 min ago" and notes like
+  "Answered without tools" stayed English in every language, because the chat's messages are left out of the page's
+  translation on purpose; they are translated where they are drawn now.
+- **A new terminal, `flelink` without a command.** Four screens with the same keys everywhere: digits for the screens,
+  `?` for help, `Esc` back, a footer that always says what works, and the mouse to select and scroll. **Start** shows
+  what runs on this computer and the model suggested for it with the speed its recipe measured on a card like yours
+  (the same rule as the web page: Tess on 32 GB, the smaller Tess on 24 and 16 GB, Kate on 12 GB, without an NVIDIA
+  card the smallest model; nothing of 60 GB and more first), then the actions. **Models** is a table instead of long
+  titles: download, GPU + RAM needed, whether it fits here and the measured speed. **Loading** lists all five steps from
+  the start (engine, model, draft head, start, warm-up) and marks the one that runs with a bar, gigabytes, MB/s and the
+  time left; `l` shows the engine log. **Running** keeps the chat on the left and a narrow live column on the right
+  from the engine's `/metrics`: state, decode big with its history, tokens per draft step and per position, prefill,
+  context, GPU memory and the API address. Pink now only marks what runs and the main choice, green only "fits" and
+  "done". A model that already runs (found on Start, or `flelink --attach URL`) is only watched: quitting leaves it
+  running. One this window started still stops when it quits; `Esc` from the chat goes back to Start without stopping
+  it.
+
 ## 0.1.23 (2026-12-12)
 
 - **You see how far a start is.** While FLE Link installs the engine for a first start, and while the model loads, the

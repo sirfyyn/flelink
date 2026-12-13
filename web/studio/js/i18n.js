@@ -43,7 +43,8 @@ function translate(text) {
 
 // One text in the chosen language, for places the page walk leaves alone on purpose (a tooltip inside the engine log).
 export function tr(text) {
-  return DICT[text] ?? text;
+  // the patterns too ("3 min ago" in a message header, 12 Dec 2026)
+  return DICT[text] ?? translate(text) ?? text;
 }
 
 const done = new WeakMap(); // node -> the German text we put there (so our own change is not translated again)

@@ -54,6 +54,7 @@ export const T = {
   "What should": "要让",
   "work on?": "做什么？",
   "Explain mixture-of-experts": "解释混合专家模型",
+  "just now": "刚刚",
   "Installing the engine": "正在安装引擎",
   "Unpacking the engine": "正在解压引擎",
   "Loading the model": "正在加载模型",
@@ -860,6 +861,7 @@ export const T = {
 };
 
 export const P = [
+  [/^(\d+) min ago$/, "$1 分钟前"], [/^(\d+) h ago$/, "$1 小时前"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "测量环境为 $1 GB 内存和 $2 GB 显卡；这台电脑有 $3 GB 与 GPU 共享的内存。"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "测量环境为 $1 GB 内存和 $2 GB 显卡；这台电脑有 $3 GB 内存和 $4 GB 显卡。"],
   [/^Download (\d[\d.,]* [KMGT]?B)$/, "下载（$1）"],

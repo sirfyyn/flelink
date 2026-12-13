@@ -359,7 +359,10 @@ export function mount(main) {
 
   async function loadModel(id) {
     try {
-      store.engine = await withEngine(() => post("/api/engine/start", { model: id }));
+      const st = await withEngine(() => post("/api/engine/start", { model: id }));
+      if (st?.installing) { toast(st.message); navigate("/engine"); return; }
+      if (st?.checking) { toast(st.message); return; }
+      store.engine = st;
       emit("engine");
       navigate("/");
     } catch (e) {

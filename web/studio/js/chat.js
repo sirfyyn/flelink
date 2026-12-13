@@ -12,6 +12,7 @@ import { showAppNow, toolCardEl, waitForApproval } from "./tools-ui.js";
 import { clear, confirmDialog, copyText, fmt, h, icon, mark, meter, openMenu, speedLine, toast } from "./ui.js";
 import { loopGuardOn, repeatsItself } from "./loop-guard.js";
 import { createLivePanel } from "./live-panel.js";
+import { tr } from "./i18n.js";
 import { recommended, smallest } from "./pick.js";
 
 const SUGGESTIONS = [
@@ -424,7 +425,10 @@ function mountDirect(main, chatId, { seg }) {
       return box;
     }
     const hasModel = models.length > 0;
-    const first = models.find((m) => m.id === st.settings?.last_model) || models[0];
+    // the last model (an id, or the path a recipe start remembers), else the biggest one a recipe made, else the first
+    const lastId = st.settings?.last_model;
+    const first = models.find((m) => lastId && (m.id === lastId || m.path === lastId))
+      || models.filter((m) => m.recipe).sort((a, b) => (b.size || 0) - (a.size || 0))[0] || models[0];
     box.append(
       h("div", { class: "hero-mark", style: { width: "44px", height: "44px" } }, mark(44)),
       // the model this machine has, not a showcase model that may not fit it
@@ -556,7 +560,7 @@ function mountDirect(main, chatId, { seg }) {
     if (isLive) { streaming.els = {}; streaming.shape = shapeOf(streaming); }
     const cont = v.idx.byId.get(m.parent)?.role === "assistant"; // the answer goes on after a tool call
     const body = h("div", { class: "body", style: { display: "grid", gap: "8px", minWidth: 0 } });
-    if (!cont) body.append(h("div", { class: "who" }, m.model || "Assistant", m.t ? h("span", { class: "faint", style: { fontWeight: 400 } }, fmt.ago(m.t)) : null));
+    if (!cont) body.append(h("div", { class: "who" }, m.model || "Assistant", m.t ? h("span", { class: "faint", style: { fontWeight: 400 } }, tr(fmt.ago(m.t))) : null));
     if (m.reasoning || (isLive && streaming.thinking)) body.append(thinkEl(m, isLive));
     const hasCalls = (m.tool_calls || []).length > 0;
     if (m.content || isLive || !hasCalls) { // a step that only calls tools shows just its tool cards
@@ -570,7 +574,8 @@ function mountDirect(main, chatId, { seg }) {
     }
     for (const call of m.tool_calls || []) body.append(toolCardEl(call, infoFor(call.name)));
     if (m.error) body.append(h("div", { class: "callout bad" }, icon("alert"), h("div", null, m.error)));
-    if (m.note) body.append(h("div", { class: "small faint" }, m.note));
+    // tr(): the page walk skips .msg, so the header time and this note stayed English (12 Dec 2026)
+    if (m.note) body.append(h("div", { class: "small faint" }, tr(m.note)));
     if (m.stopped) body.append(h("div", { class: "small faint" }, "Stopped."));
     const stats = statsEl(m);
     if (stats) body.append(stats);
@@ -1171,6 +1176,9 @@ function mountDirect(main, chatId, { seg }) {
   async function loadModel(id) {
     try {
       const st = await withEngine(() => post("/api/engine/start", { model: id }));
+      // a recipe's main file starts as its recipe, which may first install its engine or check the files (13 Dec 2026)
+      if (st?.installing) { toast(st.message); navigate("/engine"); return; }
+      if (st?.checking) { toast(st.message); return; }
       store.engine = st;
       emit("engine");
       toast("Loading the model. This can take a few minutes for large files.");

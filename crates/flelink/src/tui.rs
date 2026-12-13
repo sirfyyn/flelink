@@ -1,65 +1,42 @@
+//! `flelink` without a command: the terminal screens (ratatui, 256 colours).
+//!
+//! Four screens in the order of a first run, the same keys everywhere (digits for screens, `?` help, `Esc` back, the
+//! footer always says what works, the mouse selects and scrolls):
+//!
+//! 1. Start (`tui/start.rs`): what runs now, the model suggested for this computer with its measured speed, the actions.
+//!    The machine page (`m`) is there too.
+//! 2. Models (`tui/models.rs`): every recipe as a table (download, needs, fit here, measured speed); the Hugging Face
+//!    search is its last row (`/`).
+//! 3. Loading (`tui/loading.rs`): all steps from the start (engine, model, draft head, start, warm-up), the running one
+//!    with a bar, MB/s and the time left.
+//! 4. Running (`tui/running.rs`): the chat on the left, a narrow live column on the right from the engine's `/metrics`.
+//!
+//! This file holds the state, the event loop and the actions (load, search, send). `tui/draw.rs` has the palette and the
+//! drawing helpers, `tui/pick.rs` the suggestion rule (the same as the web page's `pick.js`), `tui/found.rs` the models
+//! on disk and the ones a search finds.
+//!
+//! A model this window started stops when the window quits (Ctrl+C, `q`), as before. A model that was already running
+//! (found on the Start screen, or `flelink --attach URL`) is only watched: quitting leaves it running.
+mod draw;
+mod found;
+mod loading;
+mod models;
+mod pick;
+mod running;
+mod start;
+
 use anyhow::Result;
-use crossterm::event::{self, Event as CEvent, KeyCode, KeyEventKind, KeyModifiers};
-use flelink_core::{catalog, chat, engines, flow, server::Server, system, Event};
-use ratatui::{
-    layout::{Constraint, Layout},
-    style::{Color, Modifier, Style},
-    text::{Line, Span, Text},
-    widgets::{Block, BorderType, Gauge, List, ListItem, ListState, Paragraph, Wrap},
-    DefaultTerminal, Frame,
+use crossterm::event::{
+    self, Event as CEvent, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+    MouseEventKind,
 };
+use flelink_core::{catalog, chat, recipe::Recipe, server::Server, system, Event};
+use ratatui::{DefaultTerminal, Frame};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::time::Duration;
-
-// The brand in 256 colours (the macOS Terminal has no 24-bit colour): the pink signal colour of flelink.run (ff2d95 is close to 198),
-// cyan as the quiet second colour, and the muted line colour for the frames.
-const CYAN: Color = Color::Indexed(51);
-const VIOLET: Color = Color::Indexed(198);
-const FUCHSIA: Color = Color::Indexed(198);
-const LINE: Color = Color::Indexed(238);
-
-/// A rounded frame in the line colour with its title in normal text.
-fn panel(title: &str) -> Block<'static> {
-    Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(LINE))
-        .title(Span::styled(
-            title.to_string(),
-            Style::new().fg(Color::Reset),
-        ))
-}
-
-/// "FLE Link" in the gradient of the logo.
-fn brand() -> Vec<Span<'static>> {
-    let colors = [
-        FUCHSIA, FUCHSIA, FUCHSIA, FUCHSIA, FUCHSIA, FUCHSIA, FUCHSIA, FUCHSIA,
-    ];
-    let mut out = vec![Span::raw(" ")];
-    for (ch, c) in "FLE Link".chars().zip(colors) {
-        out.push(Span::styled(
-            ch.to_string(),
-            Style::new().fg(c).add_modifier(Modifier::BOLD),
-        ));
-    }
-    out.push(Span::raw(" "));
-    out
-}
-
-/// Three lights that come on in turn, like the route between the active experts of the logo.
-fn lights() -> Vec<Span<'static>> {
-    let n = (std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0)
-        / 220
-        % 3) as usize;
-    [CYAN, VIOLET, FUCHSIA]
-        .iter()
-        .enumerate()
-        .map(|(i, c)| Span::styled(if i == n { "● " } else { "∙ " }, Style::new().fg(*c)))
-        .collect()
-}
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 enum Msg {
     Ev(Event),
@@ -68,11 +45,15 @@ enum Msg {
     Tok(bool, String),
     Done(Result<chat::Stats, String>),
     Hits(Result<Vec<(String, String)>, String>),
-    Picked(Result<Box<flelink_core::recipe::Recipe>, String>),
+    Picked(Result<Box<Recipe>, String>),
+    /// what serves on this computer already (base, model), looked up once at the start
+    Found(Option<(String, String)>),
+    Live(running::Sample),
 }
 
-#[derive(PartialEq, Clone, Copy)]
+#[derive(PartialEq, Clone, Copy, Debug)]
 enum Screen {
+    Start,
     Machine,
     Models,
     Search,
@@ -85,95 +66,239 @@ struct Ready {
     engine: String,
     model: String,
     command: String,
+    /// started by this window (quitting stops it); false for a model that was already running
+    owned: bool,
+}
+
+/// One row of the model table: a recipe and what it means on this computer.
+struct Row {
+    recipe: Recipe,
+    fit: pick::FitInfo,
+    /// a model found in the models folder (no recipe of its own)
+    local: bool,
+    /// bytes still to download
+    missing: u64,
+    speed: Option<(flelink_core::recipe::Measured, bool)>,
+}
+
+impl Row {
+    fn name(&self) -> &str {
+        if self.recipe.name.is_empty() {
+            &self.recipe.title
+        } else {
+            &self.recipe.name
+        }
+    }
+}
+
+/// One message of the chat.
+struct Turn {
+    user: bool,
+    text: String,
+    /// seconds the model thought before it answered
+    thought: Option<f64>,
 }
 
 struct App {
     home: PathBuf,
     screen: Screen,
+    /// where Esc on the machine page goes back to
+    back: Screen,
     sys: system::SysInfo,
-    models: Vec<catalog::Model>,
-    // the recipes that are not in the catalog (DeepSeek V4.1 Flash, Rin, ...): a row each, between the catalog and the search
-    rezepte: Vec<flelink_core::recipe::Recipe>,
-    // ids of the rows in `rezepte` that are models already on this machine (downloaded in the Studio, or by an earlier
-    // search here): nothing to download, so the disk does not count for them
-    lokal: std::collections::HashSet<String>,
-    list: ListState,
+    machine_line: String,
+    rows: Vec<Row>,
+    /// the suggested row (always the first when there is one) and the smallest that fits
+    rec: Option<usize>,
+    small: Option<usize>,
+    start_sel: usize,
+    model_sel: usize,
+    only_local: bool,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
-    steps: Vec<String>,
-    progress: Option<(String, u64, u64)>,
-    logline: String,
+    load: Option<loading::Load>,
     ready: Option<Ready>,
     server: Option<Server>,
-    history: Vec<(String, String)>,
+    found: Option<(String, String)>,
+    looked: bool,
+    turns: Vec<Turn>,
     reasoning: String,
+    sent_at: Option<Instant>,
     input: String,
     busy: bool,
     stats: chat::Stats,
     err: Option<String>,
+    info: Option<String>,
     show_cmd: bool,
+    help: bool,
     quit: bool,
-    // the search for a model on Hugging Face (the last row of the model list)
+    chat_scroll: usize,
+    live: running::Live,
+    live_gen: Arc<AtomicU64>,
+    // the search for a model on Hugging Face (the last row of the model table)
     query: String,
     hits: Vec<(String, String)>,
-    hit_list: ListState,
+    hit_sel: usize,
     in_list: bool,
     dirty: bool,
     searching: bool,
+    /// rows the mouse can click in the last frame: (screen line, item)
+    targets: Vec<(u16, usize)>,
 }
 
-pub fn run(home: &Path) -> Result<()> {
-    let sys = system::detect(home);
-    let (tx, rx) = channel();
-    let models = catalog::builtin();
-    let rezepte: Vec<_> = flelink_core::recipe::builtin()
-        .into_iter()
-        .filter(|r| !models.iter().any(|m| m.id == r.id))
-        .collect();
-    let mut rezepte = rezepte;
-    let mut lokal = std::collections::HashSet::new();
-    for r in on_disk(home, &models, &rezepte) {
-        lokal.insert(r.id.clone());
-        rezepte.push(r);
+pub fn run(home: &Path, attach: Option<&str>) -> Result<()> {
+    let mut app = new_app(home);
+    match attach {
+        Some(base) => {
+            let base = base
+                .trim_end_matches('/')
+                .trim_end_matches("/v1")
+                .to_string();
+            let model = running::model_name(&base);
+            app.open_running(base, model, false);
+        }
+        None => {
+            let tx = app.tx.clone();
+            std::thread::spawn(move || {
+                let _ = tx.send(Msg::Found(flelink_core::connect::find_running()));
+            });
+        }
     }
-    let mut list = ListState::default();
-    list.select(Some(0));
-    let mut app = App {
+    let mut term = ratatui::init();
+    let _ = crossterm::execute!(std::io::stdout(), crossterm::event::EnableMouseCapture);
+    let res = main_loop(&mut term, &mut app);
+    let _ = crossterm::execute!(std::io::stdout(), crossterm::event::DisableMouseCapture);
+    ratatui::restore();
+    app.live_gen.fetch_add(1, Ordering::SeqCst);
+    drop(app.server.take()); // stops an engine this window started
+    res
+}
+
+/// The state at the start: this computer, every recipe with its fit, the suggestion first.
+fn new_app(home: &Path) -> App {
+    let sys = system::detect(home);
+    let models_dir = home.join("models");
+    let sysj = flelink_api::system::info(&models_dir);
+    let (tx, rx) = channel();
+    let (all, _problems) = flelink_core::recipe::load_all(home);
+    let catalog_models = catalog::builtin();
+    let local = found::on_disk(home, &catalog_models, &all);
+    let mut rows: Vec<Row> = all
+        .into_iter()
+        .map(|r| (r, false))
+        .chain(local.into_iter().map(|r| (r, true)))
+        .map(|(r, local)| {
+            let fit = pick::fit_of(&r, &models_dir, &sys, &sysj);
+            let missing = if local {
+                0
+            } else {
+                r.missing_bytes(&models_dir)
+            };
+            let speed = pick::speed_for(&r, &sysj);
+            Row {
+                recipe: r,
+                fit,
+                local,
+                missing,
+                speed,
+            }
+        })
+        .collect();
+    // the suggestion in the list order (ties keep it, as on the web page), then the table order
+    let items: Vec<(&Recipe, &pick::FitInfo)> = rows.iter().map(|r| (&r.recipe, &r.fit)).collect();
+    let rec_id = pick::recommended(&items).map(|i| rows[i].recipe.id.clone());
+    let small_id =
+        pick::smallest(&items, pick::recommended(&items)).map(|i| rows[i].recipe.id.clone());
+    rows.sort_by(|a, b| {
+        let first = |r: &Row| Some(&r.recipe.id) != rec_id.as_ref();
+        let rank = |r: &Row| match r.fit.verdict {
+            pick::Verdict::Good => 0,
+            pick::Verdict::Tight => 1,
+            pick::Verdict::Unknown => 2,
+            pick::Verdict::TooBig => 3,
+        };
+        // within a fit: the downloads under 60 GB first (as for the suggestion), then measured on a card like this one,
+        // the faster first, then the bigger file
+        let huge = |r: &Row| r.recipe.model.size as f64 >= 60e9;
+        let here = |r: &Row| !r.speed.as_ref().is_some_and(|s| s.1);
+        let tok = |r: &Row| r.speed.as_ref().map_or(0.0, |s| s.0.tok_s);
+        first(a)
+            .cmp(&first(b))
+            .then(rank(a).cmp(&rank(b)))
+            .then(huge(a).cmp(&huge(b)))
+            .then(here(a).cmp(&here(b)))
+            .then(tok(b).total_cmp(&tok(a)))
+            .then(b.recipe.model.size.cmp(&a.recipe.model.size))
+    });
+    let rec = rec_id.and_then(|id| rows.iter().position(|r| r.recipe.id == id));
+    let small = small_id.and_then(|id| rows.iter().position(|r| r.recipe.id == id));
+    let machine_line = machine_line(&sys);
+    App {
         home: home.to_path_buf(),
-        // the model list is the first thing to see; the machine is one key away (m)
-        screen: Screen::Models,
+        screen: Screen::Start,
+        back: Screen::Start,
         sys,
-        models,
-        rezepte,
-        lokal,
-        list,
+        machine_line,
+        rows,
+        rec,
+        small,
+        start_sel: 0,
+        model_sel: 0,
+        only_local: false,
         tx,
         rx,
-        steps: vec![],
-        progress: None,
-        logline: String::new(),
+        load: None,
         ready: None,
         server: None,
-        history: vec![],
+        found: None,
+        looked: false,
+        turns: vec![],
         reasoning: String::new(),
+        sent_at: None,
         input: String::new(),
         busy: false,
         stats: Default::default(),
         err: None,
+        info: None,
         show_cmd: false,
+        help: false,
         quit: false,
+        chat_scroll: 0,
+        live: running::Live::default(),
+        live_gen: Arc::new(AtomicU64::new(0)),
         query: String::new(),
         hits: vec![],
-        hit_list: ListState::default(),
+        hit_sel: 0,
         in_list: false,
         dirty: false,
         searching: false,
-    };
-    let mut term = ratatui::init();
-    let res = main_loop(&mut term, &mut app);
-    ratatui::restore();
-    drop(app.server.take()); // stops the engine
-    res
+        targets: vec![],
+    }
+}
+
+/// "RTX PRO 4500 32 GB · RTX PRO 2000 16 GB · 120 GB RAM"
+fn machine_line(s: &system::SysInfo) -> String {
+    let mut parts: Vec<String> = s
+        .gpus
+        .iter()
+        .map(|g| {
+            let name = g
+                .name
+                .trim_start_matches("NVIDIA ")
+                .trim_start_matches("GeForce ")
+                .to_string();
+            match g.vram_bytes {
+                Some(b) if b > 0 && g.vendor != "apple" => {
+                    format!("{name} {} GB", (b as f64 / (1u64 << 30) as f64).round())
+                }
+                _ => name,
+            }
+        })
+        .collect();
+    parts.push(format!(
+        "{} GB RAM",
+        (s.ram_bytes as f64 / (1u64 << 30) as f64).round()
+    ));
+    parts.join(" · ")
 }
 
 fn main_loop(term: &mut DefaultTerminal, app: &mut App) -> Result<()> {
@@ -183,52 +308,103 @@ fn main_loop(term: &mut DefaultTerminal, app: &mut App) -> Result<()> {
         }
         term.draw(|f| app.draw(f))?;
         if event::poll(Duration::from_millis(60))? {
-            if let CEvent::Key(k) = event::read()? {
-                if k.kind == KeyEventKind::Press {
-                    app.on_key(k.code, k.modifiers);
-                }
+            match event::read()? {
+                CEvent::Key(k) if k.kind == KeyEventKind::Press => app.on_key(k.code, k.modifiers),
+                CEvent::Mouse(m) => app.on_mouse(m),
+                _ => {}
             }
         }
     }
     Ok(())
 }
 
+/// The items of the Start screen, top to bottom.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum StartItem {
+    /// back to the chat with the model that runs (ours or found)
+    Open,
+    Loading,
+    Recipe(usize),
+    Models,
+    OwnFiles,
+    Connect,
+    Machine,
+}
+
 impl App {
+    fn start_items(&self) -> Vec<StartItem> {
+        let mut v = vec![];
+        if self.load.is_some() && self.screen != Screen::Chat && self.ready.is_none() {
+            v.push(StartItem::Loading);
+        }
+        if self.ready.is_some() || self.found.is_some() {
+            v.push(StartItem::Open);
+        }
+        v.extend(self.rec.map(StartItem::Recipe));
+        v.extend(self.small.map(StartItem::Recipe));
+        v.extend([
+            StartItem::Models,
+            StartItem::OwnFiles,
+            StartItem::Connect,
+            StartItem::Machine,
+        ]);
+        v
+    }
+
+    /// The rows the model table shows (all, or only the models already on this computer).
+    fn visible_rows(&self) -> Vec<usize> {
+        (0..self.rows.len())
+            .filter(|&i| !self.only_local || self.rows[i].local || self.rows[i].missing == 0)
+            .collect()
+    }
+
     fn on_msg(&mut self, m: Msg) {
         match m {
-            Msg::Ev(Event::Step(s)) => {
-                self.steps.push(s);
-                self.progress = None;
-            }
-            Msg::Ev(Event::Progress { label, done, total }) => {
-                self.progress = Some((label, done, total))
-            }
-            Msg::Ev(Event::Log(l)) => self.logline = l,
             Msg::Ev(Event::Ready {
                 base,
                 engine,
                 model,
                 command,
             }) => {
+                if let Some(l) = self.load.as_mut() {
+                    l.on_event(&Event::Ready {
+                        base: base.clone(),
+                        engine: engine.clone(),
+                        model: model.clone(),
+                        command: command.clone(),
+                    });
+                }
                 self.ready = Some(Ready {
                     base,
                     engine,
                     model,
                     command,
+                    owned: true,
                 });
+                self.turns.clear();
                 self.screen = Screen::Chat;
-                self.progress = None;
+                self.start_live();
+            }
+            Msg::Ev(e) => {
+                if let Some(l) = self.load.as_mut() {
+                    l.on_event(&e);
+                }
             }
             Msg::Srv(s) => self.server = Some(s),
             Msg::Err(e) => {
                 self.err = Some(e);
+                self.load = None;
                 self.screen = Screen::Models;
             }
             Msg::Tok(r, t) => {
                 if r {
                     self.reasoning.push_str(&t)
-                } else if let Some(last) = self.history.last_mut() {
-                    last.1.push_str(&t)
+                } else if let Some(last) = self.turns.last_mut() {
+                    if last.text.is_empty() && !self.reasoning.is_empty() && last.thought.is_none()
+                    {
+                        last.thought = self.sent_at.map(|t0| t0.elapsed().as_secs_f64());
+                    }
+                    last.text.push_str(&t)
                 }
             }
             Msg::Hits(r) => {
@@ -241,8 +417,7 @@ impl App {
                         } else {
                             None
                         };
-                        self.hit_list
-                            .select(if h.is_empty() { None } else { Some(0) });
+                        self.hit_sel = 0;
                         self.hits = h;
                     }
                     Err(e) => self.err = Some(e),
@@ -258,166 +433,404 @@ impl App {
             Msg::Done(r) => {
                 self.busy = false;
                 match r {
-                    Ok(s) => self.stats = s,
+                    Ok(s) => {
+                        if let Some(d) = s.decode_tps {
+                            self.live.last_reply = Some(d);
+                        }
+                        self.stats = s;
+                    }
                     Err(e) => self.err = Some(e),
                 }
             }
+            Msg::Found(f) => {
+                self.looked = true;
+                if self.ready.is_none() {
+                    self.found = f;
+                }
+            }
+            Msg::Live(s) => self.live.update(s),
         }
     }
 
     fn on_key(&mut self, code: KeyCode, mods: KeyModifiers) {
-        if mods.contains(KeyModifiers::CONTROL) && code == KeyCode::Char('c') {
+        let ctrl = mods.contains(KeyModifiers::CONTROL);
+        if ctrl && code == KeyCode::Char('c') {
             self.quit = true;
             return;
         }
-        match self.screen {
-            Screen::Machine => match code {
-                KeyCode::Enter | KeyCode::Esc | KeyCode::Char('m') => self.screen = Screen::Models,
-                KeyCode::Char('q') => self.quit = true,
-                _ => {}
-            },
-            Screen::Models => match code {
-                KeyCode::Up => {
-                    let i = self.list.selected().unwrap_or(0);
-                    self.list.select(Some(i.saturating_sub(1)));
-                    self.err = None; // it belonged to the row before
+        if self.help {
+            self.help = false;
+            return;
+        }
+        let typing = matches!(self.screen, Screen::Search | Screen::Chat);
+        // the same keys on every screen that has no text field
+        if !typing {
+            match code {
+                KeyCode::Char('?') => {
+                    self.help = true;
+                    return;
                 }
-                KeyCode::Down => {
-                    let i = self.list.selected().unwrap_or(0);
-                    self.err = None;
-                    // one row more than the models: the search
-                    self.list
-                        .select(Some((i + 1).min(self.models.len() + self.rezepte.len())));
+                KeyCode::Char('q') => {
+                    self.quit = true;
+                    return;
                 }
-                KeyCode::Enter => {
-                    let i = self.list.selected().unwrap_or(0);
-                    if i == self.models.len() + self.rezepte.len() {
-                        self.err = None;
-                        self.screen = Screen::Search;
-                    } else if i >= self.models.len() {
-                        self.start_recipe(i - self.models.len());
-                    } else {
-                        self.start_load()
-                    }
+                KeyCode::Char('1') if self.screen != Screen::Loading => {
+                    self.screen = Screen::Start;
+                    return;
                 }
-                KeyCode::Char('m') => self.screen = Screen::Machine,
-                KeyCode::Char('q') => self.quit = true,
-                _ => {}
-            },
-            Screen::Search => match code {
-                KeyCode::Esc => {
+                KeyCode::Char('2') if self.screen != Screen::Loading => {
                     self.err = None;
                     self.screen = Screen::Models;
+                    return;
                 }
-                KeyCode::Down if !self.hits.is_empty() => {
-                    self.in_list = true;
-                    let i = self.hit_list.selected().unwrap_or(0);
-                    self.hit_list.select(Some((i + 1).min(self.hits.len() - 1)));
+                KeyCode::Char('3') if self.load.is_some() && self.ready.is_none() => {
+                    self.screen = Screen::Loading;
+                    return;
                 }
-                KeyCode::Up if self.in_list => {
-                    let i = self.hit_list.selected().unwrap_or(0);
-                    if i == 0 {
-                        self.in_list = false;
-                    } else {
-                        self.hit_list.select(Some(i - 1));
-                    }
-                }
-                KeyCode::Enter if !self.searching => {
-                    if self.in_list && !self.dirty {
-                        if let Some(i) = self.hit_list.selected() {
-                            self.pick(self.hits[i].0.clone());
-                        }
-                    } else if !self.query.trim().is_empty() {
-                        self.search();
-                    }
-                }
-                KeyCode::Backspace => {
-                    self.query.pop();
-                    self.in_list = false;
-                    self.dirty = true;
-                }
-                KeyCode::Char(c) if !mods.contains(KeyModifiers::CONTROL) => {
-                    self.query.push(c);
-                    self.in_list = false;
-                    self.dirty = true;
+                KeyCode::Char('4') if self.ready.is_some() => {
+                    self.screen = Screen::Chat;
+                    return;
                 }
                 _ => {}
-            },
-            Screen::Loading => {
-                if code == KeyCode::Char('q') {
-                    self.quit = true
+            }
+        }
+        match self.screen {
+            Screen::Start => self.start_key(code),
+            Screen::Machine => {
+                if matches!(code, KeyCode::Esc | KeyCode::Enter | KeyCode::Char('m')) {
+                    self.screen = self.back;
                 }
             }
-            Screen::Chat => match code {
-                KeyCode::Enter if !self.busy && !self.input.trim().is_empty() => self.send(),
-                KeyCode::Char('o') if mods.contains(KeyModifiers::CONTROL) => {
-                    self.show_cmd = !self.show_cmd
+            Screen::Models => self.models_key(code),
+            Screen::Search => self.search_key(code, mods),
+            Screen::Loading => {
+                if code == KeyCode::Char('l') {
+                    if let Some(l) = self.load.as_mut() {
+                        l.show_log = !l.show_log;
+                    }
                 }
-                // eject: stop the engine and choose another model, without leaving the program
-                KeyCode::Char('e') if mods.contains(KeyModifiers::CONTROL) => {
-                    drop(self.server.take());
-                    self.ready = None;
-                    self.history.clear();
-                    self.reasoning.clear();
-                    self.input.clear();
-                    self.busy = false;
-                    self.show_cmd = false;
+            }
+            Screen::Chat => self.chat_key(code, mods),
+        }
+    }
+
+    fn start_key(&mut self, code: KeyCode) {
+        let n = self.start_items().len();
+        match code {
+            KeyCode::Up | KeyCode::Char('k') => self.start_sel = self.start_sel.saturating_sub(1),
+            KeyCode::Down | KeyCode::Char('j') => self.start_sel = (self.start_sel + 1).min(n - 1),
+            KeyCode::Enter => self.start_activate(),
+            KeyCode::Char('/') => self.screen = Screen::Search,
+            KeyCode::Char('m') => {
+                self.back = Screen::Start;
+                self.screen = Screen::Machine
+            }
+            _ => {}
+        }
+    }
+
+    fn start_activate(&mut self) {
+        let items = self.start_items();
+        let Some(it) = items.get(self.start_sel.min(items.len() - 1)).copied() else {
+            return;
+        };
+        self.err = None;
+        self.info = None;
+        match it {
+            StartItem::Open => {
+                if self.ready.is_some() {
+                    self.screen = Screen::Chat;
+                } else if let Some((base, model)) = self.found.clone() {
+                    self.open_running(base, model, false);
+                }
+            }
+            StartItem::Loading => self.screen = Screen::Loading,
+            StartItem::Recipe(i) => self.load_row(i),
+            StartItem::Models => {
+                self.only_local = false;
+                self.screen = Screen::Models
+            }
+            StartItem::OwnFiles => {
+                self.only_local = true;
+                self.model_sel = 0;
+                self.screen = Screen::Models
+            }
+            StartItem::Connect => {
+                self.info = Some(match self.serving() {
+                    Some(base) => format!("In another terminal: flelink connect. It sets up Claude Code, Codex, OpenCode and pi for {base}/v1."),
+                    None => "Start a model first; then `flelink connect` in another terminal sets up Claude Code, Codex, OpenCode and pi for it.".into(),
+                })
+            }
+            StartItem::Machine => {
+                self.back = Screen::Start;
+                self.screen = Screen::Machine
+            }
+        }
+    }
+
+    /// The address of the model that serves now (ours or found), for texts.
+    fn serving(&self) -> Option<String> {
+        self.ready
+            .as_ref()
+            .map(|r| r.base.clone())
+            .or_else(|| self.found.as_ref().map(|f| f.0.clone()))
+    }
+
+    fn models_key(&mut self, code: KeyCode) {
+        let vis = self.visible_rows();
+        // one row more than the models: the search
+        let last = vis.len();
+        match code {
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.model_sel = self.model_sel.saturating_sub(1);
+                self.err = None; // it belonged to the row before
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.model_sel = (self.model_sel + 1).min(last);
+                self.err = None;
+            }
+            KeyCode::PageUp => self.model_sel = self.model_sel.saturating_sub(10),
+            KeyCode::PageDown => self.model_sel = (self.model_sel + 10).min(last),
+            KeyCode::Enter => {
+                if self.model_sel >= last {
                     self.err = None;
-                    self.screen = Screen::Models;
+                    self.screen = Screen::Search;
+                } else {
+                    self.load_row(vis[self.model_sel]);
                 }
-                KeyCode::Backspace => {
-                    self.input.pop();
+            }
+            KeyCode::Char('/') => {
+                self.err = None;
+                self.screen = Screen::Search
+            }
+            KeyCode::Char('o') => {
+                self.only_local = !self.only_local;
+                self.model_sel = 0;
+            }
+            KeyCode::Char('m') => {
+                self.back = Screen::Models;
+                self.screen = Screen::Machine
+            }
+            KeyCode::Esc => {
+                self.err = None;
+                self.screen = Screen::Start
+            }
+            _ => {}
+        }
+    }
+
+    fn search_key(&mut self, code: KeyCode, mods: KeyModifiers) {
+        match code {
+            KeyCode::Esc => {
+                self.err = None;
+                self.screen = Screen::Models;
+            }
+            KeyCode::Down if !self.hits.is_empty() => {
+                if self.in_list {
+                    self.hit_sel = (self.hit_sel + 1).min(self.hits.len() - 1);
+                } else {
+                    self.in_list = true;
                 }
-                KeyCode::Esc => self.input.clear(),
-                KeyCode::Char(c) if !mods.contains(KeyModifiers::CONTROL) => self.input.push(c),
+            }
+            KeyCode::Up if self.in_list => {
+                if self.hit_sel == 0 {
+                    self.in_list = false;
+                } else {
+                    self.hit_sel -= 1;
+                }
+            }
+            KeyCode::Enter if !self.searching => {
+                if self.in_list && !self.dirty {
+                    if let Some(h) = self.hits.get(self.hit_sel) {
+                        self.pick(h.0.clone());
+                    }
+                } else if !self.query.trim().is_empty() {
+                    self.search();
+                }
+            }
+            KeyCode::Backspace => {
+                self.query.pop();
+                self.in_list = false;
+                self.dirty = true;
+            }
+            KeyCode::Char(c) if !mods.contains(KeyModifiers::CONTROL) => {
+                self.query.push(c);
+                self.in_list = false;
+                self.dirty = true;
+            }
+            _ => {}
+        }
+    }
+
+    fn chat_key(&mut self, code: KeyCode, mods: KeyModifiers) {
+        let ctrl = mods.contains(KeyModifiers::CONTROL);
+        match code {
+            KeyCode::Enter if !self.busy && !self.input.trim().is_empty() => self.send(),
+            KeyCode::Char('o') if ctrl => self.show_cmd = !self.show_cmd,
+            // eject: stop the engine (or let go of one that was already running) and choose another model
+            KeyCode::Char('e') if ctrl => {
+                self.live_gen.fetch_add(1, Ordering::SeqCst);
+                drop(self.server.take());
+                if self.ready.as_ref().is_some_and(|r| !r.owned) {
+                    self.found = None;
+                }
+                self.ready = None;
+                self.load = None;
+                self.turns.clear();
+                self.reasoning.clear();
+                self.input.clear();
+                self.busy = false;
+                self.show_cmd = false;
+                self.err = None;
+                self.live = running::Live::default();
+                self.screen = Screen::Models;
+            }
+            KeyCode::PageUp => self.chat_scroll += 5,
+            KeyCode::PageDown => self.chat_scroll = self.chat_scroll.saturating_sub(5),
+            KeyCode::Backspace => {
+                self.input.pop();
+            }
+            KeyCode::Esc => {
+                if self.input.is_empty() {
+                    self.screen = Screen::Start; // the model keeps running; Start offers the way back
+                    self.start_sel = 0;
+                } else {
+                    self.input.clear()
+                }
+            }
+            KeyCode::Char('?') if self.input.is_empty() => self.help = true,
+            KeyCode::Char(c) if !ctrl => self.input.push(c),
+            _ => {}
+        }
+    }
+
+    fn on_mouse(&mut self, m: MouseEvent) {
+        if self.help {
+            if matches!(m.kind, MouseEventKind::Down(_)) {
+                self.help = false;
+            }
+            return;
+        }
+        match m.kind {
+            MouseEventKind::ScrollUp => match self.screen {
+                Screen::Chat => self.chat_scroll += 3,
+                Screen::Start => self.start_key(KeyCode::Up),
+                Screen::Models => self.models_key(KeyCode::Up),
+                Screen::Search => self.search_key(KeyCode::Up, KeyModifiers::NONE),
                 _ => {}
             },
+            MouseEventKind::ScrollDown => match self.screen {
+                Screen::Chat => self.chat_scroll = self.chat_scroll.saturating_sub(3),
+                Screen::Start => self.start_key(KeyCode::Down),
+                Screen::Models => self.models_key(KeyCode::Down),
+                Screen::Search => self.search_key(KeyCode::Down, KeyModifiers::NONE),
+                _ => {}
+            },
+            MouseEventKind::Down(MouseButton::Left) => {
+                let Some(&(_, i)) = self.targets.iter().find(|(y, _)| *y == m.row) else {
+                    return;
+                };
+                // a click selects, a click on the selected row opens it
+                match self.screen {
+                    Screen::Start => {
+                        if self.start_sel == i {
+                            self.start_activate();
+                        } else {
+                            self.start_sel = i;
+                        }
+                    }
+                    Screen::Models => {
+                        if self.model_sel == i {
+                            self.models_key(KeyCode::Enter);
+                        } else {
+                            self.model_sel = i;
+                            self.err = None;
+                        }
+                    }
+                    Screen::Search => {
+                        if self.in_list && self.hit_sel == i {
+                            self.search_key(KeyCode::Enter, KeyModifiers::NONE);
+                        } else {
+                            self.in_list = true;
+                            self.dirty = false;
+                            self.hit_sel = i;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
         }
     }
 
-    fn start_load(&mut self) {
-        let m = self.models[self.list.selected().unwrap_or(0)].clone();
-        if catalog::fit(&m, &self.sys) == catalog::Fit::TooBig {
-            self.err = Some(format!("{} does not fit this machine.", m.title));
+    /// Show the chat for a model that serves at `base`; `owned` when this window started it.
+    fn open_running(&mut self, base: String, model: String, owned: bool) {
+        self.ready = Some(Ready {
+            base,
+            engine: if owned {
+                String::new()
+            } else {
+                "already running".into()
+            },
+            model,
+            command: String::new(),
+            owned,
+        });
+        self.turns.clear();
+        self.screen = Screen::Chat;
+        self.start_live();
+    }
+
+    /// Read the engine's live numbers about twice a second while the chat is open (a new start ends the old reader).
+    fn start_live(&mut self) {
+        let Some(r) = &self.ready else { return };
+        let my = self.live_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        self.live = running::Live::default();
+        let (tx, gen, base) = (self.tx.clone(), self.live_gen.clone(), r.base.clone());
+        let n_nvidia = self
+            .sys
+            .gpus
+            .iter()
+            .filter(|g| g.vendor == "nvidia")
+            .count();
+        std::thread::spawn(move || running::poll(&base, &gen, my, &tx, n_nvidia));
+    }
+
+    /// Load a row of the table (or of the Start screen): refused before anything is downloaded when it is too big.
+    fn load_row(&mut self, i: usize) {
+        let row = &self.rows[i];
+        if row.fit.verdict == pick::Verdict::TooBig {
+            let why = if row.fit.by_recipe {
+                row.recipe.fit_reason(&self.home.join("models"), &self.sys)
+            } else {
+                Some(row.fit.advice.clone())
+            };
+            self.err = Some(format!(
+                "{} does not fit this computer. {}",
+                row.name(),
+                why.unwrap_or_default()
+            ));
             return;
         }
-        match flelink_core::recipe::find(&self.home, m.id) {
-            Ok(r) => self.begin_load(r),
-            Err(e) => self.err = Some(format!("{e:#}")),
-        }
-    }
-
-    /// Whether a recipe row fits. For a model already on this machine nothing is downloaded, so only the memory counts.
-    fn fit_of(&self, r: &flelink_core::recipe::Recipe) -> catalog::Fit {
-        if self.lokal.contains(&r.id) {
-            let mut s = self.sys.clone();
-            s.disk_free_bytes = 0;
-            return catalog::fit_size(r.model.size, false, &s);
-        }
-        r.fit(&self.home.join("models"), &self.sys)
-    }
-
-    /// A built-in recipe that is not in the catalog (the same check as for a model: it must fit before anything is downloaded).
-    fn start_recipe(&mut self, k: usize) {
-        let r = self.rezepte[k].clone();
-        if self.fit_of(&r) == catalog::Fit::TooBig {
-            self.err = Some(format!("{} does not fit this machine.", r.title));
-            return;
-        }
+        let r = row.recipe.clone();
         self.begin_load(r);
     }
 
-    /// Download what is missing, start the engine, open the chat: the same for a catalog model and a found one.
-    fn begin_load(&mut self, r: flelink_core::recipe::Recipe) {
+    /// Download what is missing, start the engine, open the chat: the same for a recipe and a found model.
+    fn begin_load(&mut self, r: Recipe) {
+        // one engine at a time: one started here stops first; one that was already running is only let go of
+        self.live_gen.fetch_add(1, Ordering::SeqCst);
+        drop(self.server.take());
+        self.ready = None;
+        self.turns.clear();
         self.err = None;
-        self.steps.clear();
-        self.progress = None;
-        self.logline.clear();
+        self.info = None;
+        self.load = Some(loading::Load::new(&r, &self.home.join("models")));
         self.screen = Screen::Loading;
         let (tx, home) = (self.tx.clone(), self.home.clone());
         std::thread::spawn(move || {
             let tx2 = tx.clone();
-            match flow::ensure_and_start_recipe(&home, &r, &mut |e| {
+            match flelink_core::flow::ensure_and_start_recipe(&home, &r, &mut |e| {
                 let _ = tx2.send(Msg::Ev(e));
             }) {
                 Ok(srv) => {
@@ -440,7 +853,7 @@ impl App {
                     .map(|h| {
                         let id = h["id"].as_str().unwrap_or("").to_string();
                         let dl = h["downloads"].as_u64().unwrap_or(0);
-                        (id.clone(), format!("{:>6}  {id}", compact(dl)))
+                        (id.clone(), format!("{:>8}   {id}", found::compact(dl)))
                     })
                     .filter(|(id, _)| !id.is_empty())
                     .collect()
@@ -458,7 +871,7 @@ impl App {
             let r = (|| {
                 let files = flelink_api::hf::tree(&repo, "main", "")?;
                 let groups = flelink_api::hf::gguf_groups(&files, "Q4_K_M");
-                let g = pick_group(&groups, ram).ok_or_else(|| {
+                let g = found::pick_group(&groups, ram).ok_or_else(|| {
                     format!(
                         "No quantisation of {repo} fits this machine ({} memory).",
                         system::gib(ram)
@@ -470,8 +883,8 @@ impl App {
                     .flatten()
                     .filter_map(|f| f["path"].as_str().map(|p| p.to_string()))
                     .collect();
-                let toml = recipe_toml(&repo, &paths, g["size"].as_u64().unwrap_or(0));
-                flelink_core::recipe::Recipe::parse(&toml, "search")
+                let toml = found::recipe_toml(&repo, &paths, g["size"].as_u64().unwrap_or(0));
+                Recipe::parse(&toml, "search")
                     .map(Box::new)
                     .map_err(|e| format!("{e:#}"))
             })();
@@ -482,12 +895,31 @@ impl App {
     fn send(&mut self) {
         let Some(r) = &self.ready else { return };
         let text = std::mem::take(&mut self.input);
-        self.history.push(("user".into(), text));
-        let hist = self.history.clone();
-        self.history.push(("assistant".into(), String::new()));
+        self.turns.push(Turn {
+            user: true,
+            text,
+            thought: None,
+        });
+        let hist: Vec<(String, String)> = self
+            .turns
+            .iter()
+            .map(|t| {
+                (
+                    if t.user { "user" } else { "assistant" }.to_string(),
+                    t.text.clone(),
+                )
+            })
+            .collect();
+        self.turns.push(Turn {
+            user: false,
+            text: String::new(),
+            thought: None,
+        });
         self.reasoning.clear();
+        self.sent_at = Some(Instant::now());
         self.busy = true;
         self.err = None;
+        self.chat_scroll = 0;
         let (tx, base, model) = (self.tx.clone(), r.base.clone(), r.model.clone());
         std::thread::spawn(move || {
             let t2 = tx.clone();
@@ -500,609 +932,235 @@ impl App {
 
     fn draw(&mut self, f: &mut Frame) {
         let area = f.area();
-        let [head, body, foot] = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Min(3),
-            Constraint::Length(1),
-        ])
-        .areas(area);
-        let mut title = brand();
-        title.push(Span::styled(
-            match self.screen {
-                Screen::Machine => "· this machine",
-                Screen::Models => "· choose a model",
-                Screen::Search => "· search Hugging Face",
-                Screen::Loading => "· loading ",
-                Screen::Chat => "· chat",
-            },
-            Style::new().fg(Color::DarkGray),
-        ));
-        if matches!(self.screen, Screen::Loading) {
-            title.extend(lights());
-        }
-        let title = Line::from(title);
-        f.render_widget(Paragraph::new(title), head);
-        let hint = match self.screen {
-            Screen::Machine => "Enter: back to the models   q: quit",
-            Screen::Models => "up/down: choose   Enter: load or search   m: this machine   q: quit",
-            Screen::Search => {
-                "type, Enter: search   Down: results   Enter on a result: load   Esc: back"
-            }
-            Screen::Loading => "q: quit (stops the engine)",
-            Screen::Chat => {
-                "Enter: send   Ctrl+O: API, agents and start command   Ctrl+E: other model   Esc: clear   Ctrl+C: quit"
-            }
+        let mut g = draw::G {
+            buf: f.buffer_mut(),
+            area,
         };
-        f.render_widget(
-            Paragraph::new(hint).style(Style::new().fg(Color::DarkGray)),
-            foot,
-        );
+        self.targets.clear();
         match self.screen {
-            Screen::Machine => self.machine(f, body),
-            Screen::Models => self.models_view(f, body),
-            Screen::Search => self.search_view(f, body),
-            Screen::Loading => self.loading(f, body),
-            Screen::Chat => self.chat_view(f, body),
+            Screen::Start => self.draw_start(&mut g),
+            Screen::Machine => self.draw_machine(&mut g),
+            Screen::Models => self.draw_models(&mut g),
+            Screen::Search => self.draw_search(&mut g),
+            Screen::Loading => self.draw_loading(&mut g),
+            Screen::Chat => self.draw_chat(&mut g),
+        }
+        if self.help {
+            let rows = self.help_rows();
+            draw::help_box(&mut g, "Keys", &rows);
         }
     }
 
-    fn machine(&self, f: &mut Frame, area: ratatui::layout::Rect) {
-        let s = &self.sys;
-        let gpu = if s.gpus.is_empty() {
-            "none".to_string()
-        } else {
-            s.gpus
-                .iter()
-                .map(|g| g.name.clone())
-                .collect::<Vec<_>>()
-                .join(", ")
+    fn help_rows(&self) -> Vec<(&'static str, &'static str)> {
+        let mut v: Vec<(&str, &str)> = match self.screen {
+            Screen::Start => vec![
+                ("↑ ↓, wheel", "choose"),
+                ("Enter, click", "start, open or go there"),
+                ("/", "search Hugging Face"),
+                ("m", "what this computer has"),
+            ],
+            Screen::Machine => vec![("Esc", "back")],
+            Screen::Models => vec![
+                ("↑ ↓, PgUp PgDn", "choose"),
+                ("Enter, click", "download what is missing and start"),
+                ("/", "search Hugging Face"),
+                ("o", "only the models already on this computer"),
+                ("Esc", "back to Start"),
+            ],
+            Screen::Search => vec![
+                ("type, Enter", "search"),
+                ("↓ ↑", "go through the results"),
+                ("Enter", "load the result"),
+                ("Esc", "back to the models"),
+            ],
+            Screen::Loading => vec![
+                ("l", "show the engine log"),
+                ("q, Ctrl+C", "stop and quit; finished downloads stay"),
+            ],
+            Screen::Chat => vec![
+                ("Enter", "send"),
+                ("PgUp PgDn, wheel", "scroll the chat"),
+                ("Esc", "clear the line; on an empty line: Start"),
+                ("Ctrl+O", "API address and the start command"),
+                ("Ctrl+E", "stop this model and choose another"),
+                ("?", "this help (on an empty line)"),
+            ],
         };
-        let vs = engines::variants(s);
-        let best = vs.first();
-        let have = engines::installed(&self.home);
-        let mut t = vec![
-            Line::from(""),
-            kv("Processor", &format!("{} ({} cores)", s.cpu, s.cores)),
-            kv("Memory", &system::gib(s.ram_bytes)),
-            kv("GPU", &gpu),
-            kv("GPU may use", &system::gib(s.gpu_usable_bytes)),
-            kv("Disk free", &system::gib(s.disk_free_bytes)),
-            Line::from(""),
-        ];
-        if let Some(b) = best {
-            t.push(Line::from(Span::styled(
-                format!("  Best engine for this machine: {}", b.label),
-                Style::new().add_modifier(Modifier::BOLD).fg(Color::Green),
-            )));
-            t.push(Line::from(format!("  {}", b.why)));
-            t.push(Line::from(if have.is_empty() {
-                "  Not installed yet: the first load installs it for you.".to_string()
-            } else {
-                format!(
-                    "  Installed: {}",
-                    have.iter()
-                        .map(|(n, _)| n.clone())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )
-            }));
+        if !matches!(self.screen, Screen::Search | Screen::Chat) {
+            v.push(("1 2 3 4", "Start, Models, Loading, Chat"));
+            v.push(("?", "this help"));
+            v.push(("q", "quit"));
         }
-        f.render_widget(Paragraph::new(t).block(panel(" Your machine ")), area);
+        v.push((
+            "Ctrl+C",
+            "quit (a model started here stops, one found running keeps running)",
+        ));
+        v.push(("Shift+drag", "select text despite the mouse"));
+        v
     }
-
-    fn models_view(&mut self, f: &mut Frame, area: ratatui::layout::Rect) {
-        // the note of a big recipe is several lines long, and the reason it does not fit comes before it
-        let [top, bottom] =
-            Layout::vertical([Constraint::Min(5), Constraint::Length(9)]).areas(area);
-        let items: Vec<ListItem> = self
-            .models
-            .iter()
-            .map(|m| {
-                let fit = catalog::fit(m, &self.sys);
-                let col = match fit {
-                    catalog::Fit::Fits => Color::Green,
-                    catalog::Fit::Tight => Color::Yellow,
-                    catalog::Fit::TooBig => Color::Red,
-                };
-                let got = flow::model_path(&self.home, m).exists();
-                ListItem::new(Line::from(vec![
-                    Span::styled(
-                        format!(" {:<8}", fit.label()),
-                        Style::new().fg(col).add_modifier(Modifier::BOLD),
-                    ),
-                    Span::raw(format!(" {:>9}  {}", system::gib(m.size), m.title)),
-                    Span::styled(
-                        if got { "  [downloaded]" } else { "" },
-                        Style::new().fg(Color::Cyan),
-                    ),
-                ]))
-            })
-            .chain(self.rezepte.iter().map(|r| {
-                let fit = self.fit_of(r);
-                let col = match fit {
-                    catalog::Fit::Fits => Color::Green,
-                    catalog::Fit::Tight => Color::Yellow,
-                    catalog::Fit::TooBig => Color::Red,
-                };
-                let here = self.lokal.contains(&r.id);
-                let got = here || r.missing_bytes(&self.home.join("models")) == 0;
-                ListItem::new(Line::from(vec![
-                    Span::styled(
-                        format!(" {:<8}", fit.label()),
-                        Style::new().fg(col).add_modifier(Modifier::BOLD),
-                    ),
-                    Span::raw(format!(" {:>9}  {}", system::gib(r.model.size), r.title)),
-                    Span::styled(
-                        if here {
-                            "  [on this machine]"
-                        } else if got {
-                            "  [downloaded]"
-                        } else {
-                            ""
-                        },
-                        Style::new().fg(Color::Cyan),
-                    ),
-                ]))
-            }))
-            .chain(std::iter::once(ListItem::new(Line::from(vec![
-                Span::styled(
-                    " search  ",
-                    Style::new().fg(FUCHSIA).add_modifier(Modifier::BOLD),
-                ),
-                Span::raw("            Search Hugging Face for another model ..."),
-            ]))))
-            .collect();
-        let list = List::new(items)
-            .block(panel(
-                " Models (whether they fit is checked before anything is downloaded) ",
-            ))
-            .highlight_style(Style::new().add_modifier(Modifier::REVERSED))
-            .highlight_symbol("> ");
-        f.render_stateful_widget(list, top, &mut self.list);
-        let sel_i = self.list.selected().unwrap_or(0);
-        let why = match self.models.get(sel_i) {
-            Some(sel) => catalog::fit_reason(sel, &self.sys),
-            None => self
-                .rezepte
-                .get(sel_i.saturating_sub(self.models.len()))
-                .and_then(|r| {
-                    if self.lokal.contains(&r.id) {
-                        (self.fit_of(r) != catalog::Fit::Fits).then(|| {
-                            catalog::size_reason(r.model.size, false, &{
-                                let mut s = self.sys.clone();
-                                s.disk_free_bytes = 0;
-                                s
-                            })
-                        })
-                    } else {
-                        r.fit_reason(&self.home.join("models"), &self.sys)
-                    }
-                }),
-        };
-        let mut lines = vec![];
-        if let Some(w) = why {
-            lines.push(Line::from(Span::styled(w, Style::new().fg(Color::Yellow))));
-        }
-        lines.push(Line::from(match self.models.get(sel_i) {
-            Some(sel) => sel.note.to_string(),
-            None if sel_i < self.models.len() + self.rezepte.len() => {
-                self.rezepte[sel_i - self.models.len()].note.clone()
-            }
-            None => "Type a name, for example qwen, llama or deepseek: FLE Link lists GGUF models from Hugging Face, takes the quantisation that fits this machine and loads it."
-                .to_string(),
-        }));
-        if let Some(e) = &self.err {
-            lines.push(Line::from(Span::styled(
-                e.clone(),
-                Style::new().fg(Color::Red),
-            )));
-        }
-        f.render_widget(
-            Paragraph::new(lines)
-                .wrap(Wrap { trim: true })
-                .block(panel(" About ")),
-            bottom,
-        );
-    }
-
-    fn search_view(&mut self, f: &mut Frame, area: ratatui::layout::Rect) {
-        let [top, mid, bottom] = Layout::vertical([
-            Constraint::Length(3),
-            Constraint::Min(4),
-            Constraint::Length(4),
-        ])
-        .areas(area);
-        let cursor = if self.in_list { "" } else { "_" };
-        f.render_widget(
-            Paragraph::new(format!("> {}{}", self.query, cursor))
-                .block(panel(" Search Hugging Face for GGUF models ")),
-            top,
-        );
-        let items: Vec<ListItem> = self
-            .hits
-            .iter()
-            .map(|(_, label)| ListItem::new(format!(" {label}")))
-            .collect();
-        let title = if self.searching {
-            " searching ... "
-        } else if self.hits.is_empty() {
-            " Results (most downloaded first) "
-        } else {
-            " Results, most downloaded first "
-        };
-        let list = List::new(items)
-            .block(panel(title))
-            .highlight_style(if self.in_list {
-                Style::new().add_modifier(Modifier::REVERSED)
-            } else {
-                Style::new()
-            })
-            .highlight_symbol(if self.in_list { "> " } else { "  " });
-        f.render_stateful_widget(list, mid, &mut self.hit_list);
-        let mut lines = vec![Line::from(
-            "The first load downloads the files; whether the model fits is checked before.",
-        )];
-        if let Some(e) = &self.err {
-            lines.push(Line::from(Span::styled(
-                e.clone(),
-                Style::new().fg(Color::Red),
-            )));
-        }
-        f.render_widget(
-            Paragraph::new(lines)
-                .wrap(Wrap { trim: true })
-                .block(panel(" About ")),
-            bottom,
-        );
-    }
-
-    fn loading(&self, f: &mut Frame, area: ratatui::layout::Rect) {
-        let [steps, gauge, log] = Layout::vertical([
-            Constraint::Min(4),
-            Constraint::Length(3),
-            Constraint::Length(3),
-        ])
-        .areas(area);
-        let lines: Vec<Line> = self
-            .steps
-            .iter()
-            .enumerate()
-            .map(|(i, s)| {
-                let last = i + 1 == self.steps.len();
-                Line::from(vec![
-                    Span::styled(
-                        if last { " ... " } else { " ok  " },
-                        Style::new().fg(if last { FUCHSIA } else { Color::Green }),
-                    ),
-                    Span::raw(s.clone()),
-                ])
-            })
-            .collect();
-        f.render_widget(
-            Paragraph::new(lines)
-                .wrap(Wrap { trim: true })
-                .block(panel(" Getting ready ")),
-            steps,
-        );
-        let (label, ratio) = match &self.progress {
-            Some((l, d, t)) if *t > 0 => (
-                format!("{l}  {} / {}", system::gib(*d), system::gib(*t)),
-                *d as f64 / *t as f64,
-            ),
-            _ => (String::new(), 0.0),
-        };
-        f.render_widget(
-            Gauge::default()
-                .block(panel(" Download "))
-                .gauge_style(Style::new().fg(VIOLET))
-                .ratio(ratio.clamp(0.0, 1.0))
-                .label(label),
-            gauge,
-        );
-        f.render_widget(
-            Paragraph::new(self.logline.clone())
-                .style(Style::new().fg(Color::DarkGray))
-                .block(panel(" Engine ")),
-            log,
-        );
-    }
-
-    fn chat_view(&self, f: &mut Frame, area: ratatui::layout::Rect) {
-        let r = self.ready.as_ref();
-        let extra = if self.show_cmd { 6 } else { 0 };
-        let [status, convo, input] = Layout::vertical([
-            Constraint::Length(3 + extra),
-            Constraint::Min(3),
-            Constraint::Length(3),
-        ])
-        .areas(area);
-        let tps = |v: Option<f64>, d: usize| v.map(|x| format!("{x:.d$}")).unwrap_or("-".into());
-        let mut sl = vec![Line::from(format!(
-            " {}  on  {}   |   decode {} tok/s   prompt {} tok/s   {} tokens",
-            r.map(|r| r.model.as_str()).unwrap_or(""),
-            r.map(|r| r.engine.as_str()).unwrap_or(""),
-            tps(self.stats.decode_tps, 1),
-            tps(self.stats.prefill_tps, 0),
-            self.stats.tokens
-        ))];
-        if self.show_cmd {
-            if let Some(r) = r {
-                // one Line each: a "\n" inside a Span is not a line break in ratatui
-                let dim = Style::new().fg(Color::DarkGray);
-                sl.push(Line::from(vec![
-                    Span::styled(format!(" API {}/v1", r.base), dim),
-                    Span::styled("  (OpenAI and Anthropic; ", dim),
-                    Span::styled("flelink connect", Style::new().fg(CYAN)),
-                    Span::styled(" sets up Claude Code, Codex, OpenCode, pi)", dim),
-                ]));
-                sl.push(Line::from(Span::styled(format!(" {}", r.command), dim)));
-            }
-        }
-        f.render_widget(
-            Paragraph::new(sl)
-                .wrap(Wrap { trim: true })
-                .block(panel(" Live ")),
-            status,
-        );
-        let mut t = Text::default();
-        // the answer is labelled with the model that gave it
-        let model = self
-            .ready
-            .as_ref()
-            .map(|r| r.model.as_str())
-            .unwrap_or("model");
-        for (role, text) in &self.history {
-            let (name, col) = if role == "user" {
-                ("you", Color::Cyan)
-            } else {
-                (model, Color::Green)
-            };
-            t.lines.push(Line::from(Span::styled(
-                name,
-                Style::new().fg(col).add_modifier(Modifier::BOLD),
-            )));
-            if role == "assistant" && !self.reasoning.is_empty() && text.is_empty() {
-                t.lines.push(Line::from(Span::styled(
-                    format!(
-                        "(thinking) {}",
-                        self.reasoning
-                            .chars()
-                            .rev()
-                            .take(300)
-                            .collect::<String>()
-                            .chars()
-                            .rev()
-                            .collect::<String>()
-                    ),
-                    Style::new().fg(Color::DarkGray),
-                )));
-            }
-            for l in text.lines() {
-                t.lines.push(Line::from(l.to_string()));
-            }
-            if text.is_empty() && self.busy && role == "assistant" {
-                t.lines.push(Line::from("..."));
-            }
-            t.lines.push(Line::from(""));
-        }
-        if let Some(e) = &self.err {
-            t.lines.push(Line::from(Span::styled(
-                e.clone(),
-                Style::new().fg(Color::Red),
-            )));
-        }
-        let h = convo.height.saturating_sub(2) as usize;
-        let wrapped_est: usize = t
-            .lines
-            .iter()
-            .map(|l| 1 + l.width() / (convo.width.max(10) as usize - 2))
-            .sum();
-        let scroll = wrapped_est.saturating_sub(h) as u16;
-        f.render_widget(
-            Paragraph::new(t)
-                .wrap(Wrap { trim: false })
-                .scroll((scroll, 0))
-                .block(panel(" Conversation ")),
-            convo,
-        );
-        f.render_widget(
-            Paragraph::new(format!(
-                "> {}{}",
-                self.input,
-                if self.busy { "" } else { "_" }
-            ))
-            .block(panel(if self.busy {
-                " answering ... "
-            } else {
-                " your message "
-            })),
-            input,
-        );
-    }
-}
-
-fn kv(k: &str, v: &str) -> Line<'static> {
-    Line::from(vec![
-        Span::styled(format!("  {k:<14}"), Style::new().fg(Color::DarkGray)),
-        Span::raw(v.to_string()),
-    ])
-}
-
-/// 12345 -> "12k", 3400000 -> "3.4M"
-fn compact(n: u64) -> String {
-    if n >= 1_000_000 {
-        format!("{:.1}M", n as f64 / 1e6)
-    } else if n >= 1_000 {
-        format!("{}k", n / 1_000)
-    } else {
-        n.to_string()
-    }
-}
-
-/// The quantisation to load from a found repo: Q4_K_M when it fits (at most 95 % of the memory), otherwise the largest
-/// model file group that does. Groups are what `hf::gguf_groups` returns; only plain model files count.
-fn pick_group(groups: &[serde_json::Value], ram: u64) -> Option<&serde_json::Value> {
-    let limit = ram / 100 * 95;
-    let fits = |g: &&serde_json::Value| {
-        g["kind"] == "model" && g["size"].as_u64().is_some_and(|s| s > 0 && s <= limit)
-    };
-    groups
-        .iter()
-        .filter(fits)
-        .find(|g| {
-            g["name"]
-                .as_str()
-                .is_some_and(|n| n.eq_ignore_ascii_case("Q4_K_M"))
-        })
-        .or_else(|| {
-            groups
-                .iter()
-                .filter(fits)
-                .max_by_key(|g| g["size"].as_u64().unwrap_or(0))
-        })
-}
-
-/// A recipe for a found repo: the files of one quantisation, the default engine choice, nothing else.
-/// The models in the models folder that are neither catalog models nor built-in recipes: downloaded in the Studio
-/// (`<models>/<owner>/<name>/…`) or by a search here (`<models>/<owner>__<name>/…`). Each becomes a recipe row; the start
-/// finds the files where they are (flow: `locate::adopt`), nothing is downloaded.
-fn on_disk(
-    home: &Path,
-    models: &[catalog::Model],
-    rezepte: &[flelink_core::recipe::Recipe],
-) -> Vec<flelink_core::recipe::Recipe> {
-    let root = home.join("models");
-    let lib = flelink_api::library::Library::new(home);
-    let mut out: Vec<flelink_core::recipe::Recipe> = vec![];
-    for m in lib.scan(&root) {
-        if m["complete"] != true || !m["catalog_id"].is_null() || m["kind"] != "model" {
-            continue;
-        }
-        let folder = PathBuf::from(m["folder"].as_str().unwrap_or(""));
-        let Ok(rel) = folder.strip_prefix(&root) else {
-            continue; // a file added from somewhere else: the Studio starts those
-        };
-        let parts: Vec<String> = rel
-            .components()
-            .map(|c| c.as_os_str().to_string_lossy().to_string())
-            .collect();
-        let repo = match parts.as_slice() {
-            [one] => match one.split_once("__") {
-                Some((o, n)) => format!("{o}/{n}"),
-                None => continue,
-            },
-            [owner, name] => format!("{owner}/{name}"),
-            _ => continue,
-        };
-        let files: Vec<String> = m["parts"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|p| p["name"].as_str().map(String::from))
-            .collect();
-        if files.is_empty()
-            || models
-                .iter()
-                .any(|c| c.repo == repo && files.contains(&c.file.to_string()))
-            || rezepte
-                .iter()
-                .any(|r| r.model.repo == repo && r.model.files.iter().any(|f| files.contains(f)))
-        {
-            continue;
-        }
-        let size = m["size"].as_u64().unwrap_or(0);
-        let Ok(mut r) =
-            flelink_core::recipe::Recipe::parse(&recipe_toml(&repo, &files, size), "library")
-        else {
-            continue;
-        };
-        if out.iter().any(|x| x.id == r.id) {
-            r.id = format!("{}-{}", r.id, out.len());
-        }
-        r.title = format!("{} ({repo})", m["name"].as_str().unwrap_or(&repo));
-        r.note = format!("On this machine: {}", m["path"].as_str().unwrap_or(""));
-        out.push(r);
-    }
-    out
-}
-
-fn recipe_toml(repo: &str, files: &[String], size: u64) -> String {
-    let id: String = repo
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    let list = files
-        .iter()
-        .map(|f| format!("\"{f}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!(
-        "id = \"hf-{id}\"\ntitle = \"{repo}\"\n[model]\nrepo = \"{repo}\"\nfiles = [{list}]\nsize = {size}\n[engine]\nprefer = [\"fle\", \"upstream\"]\n"
-    )
 }
 
 #[cfg(test)]
-mod search_tests {
+mod screen_tests {
     use super::*;
-    use serde_json::json;
+    use ratatui::{backend::TestBackend, buffer::Buffer, style::Color, Terminal};
 
-    fn g(name: &str, size: u64, kind: &str) -> serde_json::Value {
-        json!({"name": name, "size": size, "kind": kind, "files": [{"path": format!("{name}.gguf")}]})
+    fn render(app: &mut App) -> Buffer {
+        let mut t = Terminal::new(TestBackend::new(112, 32)).unwrap();
+        t.draw(|f| app.draw(f)).unwrap();
+        t.backend().buffer().clone()
+    }
+
+    fn text(b: &Buffer) -> String {
+        (0..b.area.height)
+            .map(|y| {
+                (0..b.area.width)
+                    .map(|x| b[(x, y)].symbol().to_string())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn css(c: Color) -> Option<String> {
+        let Color::Indexed(n) = c else { return None };
+        let lv = [0, 95, 135, 175, 215, 255];
+        Some(match n {
+            0..=15 => return None,
+            16..=231 => {
+                let n = n - 16;
+                format!(
+                    "#{:02x}{:02x}{:02x}",
+                    lv[(n / 36) as usize],
+                    lv[(n / 6 % 6) as usize],
+                    lv[(n % 6) as usize]
+                )
+            }
+            _ => {
+                let v = 8 + (n as u32 - 232) * 10;
+                format!("#{v:02x}{v:02x}{v:02x}")
+            }
+        })
+    }
+
+    /// With FLE_TUI_SHOTS=<folder>: the screen as an HTML page, for pictures of the screens.
+    fn save(name: &str, b: &Buffer) {
+        let Some(dir) = std::env::var_os("FLE_TUI_SHOTS") else {
+            return;
+        };
+        let mut rows = vec![];
+        for y in 0..b.area.height {
+            let mut s = String::new();
+            for x in 0..b.area.width {
+                let c = &b[(x, y)];
+                let mut st = String::new();
+                if let Some(f) = css(c.fg) {
+                    st.push_str(&format!("color:{f};"));
+                }
+                if let Some(bg) = css(c.bg) {
+                    st.push_str(&format!("background:{bg};"));
+                }
+                if c.modifier.contains(ratatui::style::Modifier::BOLD) {
+                    st.push_str("font-weight:700;");
+                }
+                let sym = match c.symbol() {
+                    "<" => "&lt;",
+                    ">" => "&gt;",
+                    "&" => "&amp;",
+                    s => s,
+                };
+                if st.is_empty() {
+                    s.push_str(sym);
+                } else {
+                    s.push_str(&format!("<span style=\"{st}\">{sym}</span>"));
+                }
+            }
+            rows.push(s);
+        }
+        let page = format!(
+            "<!doctype html><meta charset=utf-8><title>{name}</title><style>body{{margin:0;background:#0b0e14}}pre{{margin:0;padding:14px 16px;font:15px/1.25 'DejaVu Sans Mono',monospace;color:#d0d4dc;background:#0b0e14;width:max-content}}</style><pre>{}</pre>",
+            rows.join("\n")
+        );
+        let _ = std::fs::write(PathBuf::from(dir).join(format!("{name}.html")), page);
     }
 
     #[test]
-    fn q4_k_m_is_taken_when_it_fits_else_the_largest_that_does() {
-        let gb = 1u64 << 30;
-        let groups = vec![
-            g("Q8_0", 20 * gb, "model"),
-            g("Q4_K_M", 12 * gb, "model"),
-            g("Q2_K", 6 * gb, "model"),
-            g("mmproj-f16", gb, "mmproj"),
+    fn every_screen_draws_in_112_by_32() {
+        let home = std::env::temp_dir().join(format!("flelink-tui-screens-{}", std::process::id()));
+        let mut app = new_app(&home);
+        app.looked = true;
+        let b = render(&mut app);
+        assert!(text(&b).contains("For this computer"));
+        assert!(text(&b).contains("Choose another model"));
+        save("1-start", &b);
+
+        app.screen = Screen::Models;
+        let b = render(&mut app);
+        assert!(text(&b).contains("ON THIS COMPUTER"));
+        assert!(text(&b).contains("Search Hugging Face"));
+        save("2-models", &b);
+
+        // loading: the engine is there, the model is half way down
+        let r = app.rows[app.rec.unwrap_or(0)].recipe.clone();
+        let mut l = loading::Load::new(&r, &home.join("models"));
+        for s in [
+            "Engine: FLE (CUDA) - the fastest on an NVIDIA card".to_string(),
+            "Engine line: dense (v1.3.0 or newer)".to_string(),
+            format!("Downloading {} ({})", r.title, system::gib(r.model.size)),
+        ] {
+            l.on_event(&Event::Step(s));
+        }
+        let total = r.model.size.max(1);
+        l.on_event(&Event::Progress {
+            label: "model".into(),
+            done: total / 5 * 2,
+            total,
+        });
+        std::thread::sleep(Duration::from_millis(700));
+        l.on_event(&Event::Progress {
+            label: "model".into(),
+            done: total / 5 * 2 + 290_000_000,
+            total,
+        });
+        l.on_event(&Event::Log("waiting for the model".into()));
+        app.load = Some(l);
+        app.screen = Screen::Loading;
+        let b = render(&mut app);
+        let t = text(&b);
+        assert!(t.contains("Draft head") && t.contains("Warm up"));
+        assert!(t.contains("MB/s"), "{t}");
+        save("3-loading", &b);
+
+        // running, without a server: the chat and the live column draw
+        app.ready = Some(Ready {
+            base: "http://127.0.0.1:8080".into(),
+            engine: "FLE".into(),
+            model: "tess-35b-a3b".into(),
+            command: "llama-server -m tess.gguf".into(),
+            owned: true,
+        });
+        app.turns = vec![
+            Turn {
+                user: true,
+                text: "Build me a pagoda in three.js, one HTML file.".into(),
+                thought: None,
+            },
+            Turn {
+                user: false,
+                text: "Here is a pagoda in three.js.".into(),
+                thought: Some(2.1),
+            },
         ];
-        assert_eq!(pick_group(&groups, 32 * gb).unwrap()["name"], "Q4_K_M");
-        // 16 GB of memory: Q4_K_M (12 GB) still fits within 95 %
-        assert_eq!(pick_group(&groups, 16 * gb).unwrap()["name"], "Q4_K_M");
-        // 10 GB: only Q2_K fits
-        assert_eq!(pick_group(&groups, 10 * gb).unwrap()["name"], "Q2_K");
-        // 4 GB: nothing fits (the mmproj file is not a model)
-        assert!(pick_group(&groups, 4 * gb).is_none());
-    }
+        app.screen = Screen::Chat;
+        let b = render(&mut app);
+        let t = text(&b);
+        assert!(t.contains("you") && t.contains("thought for 2.1 s"));
+        assert!(t.contains("127.0.0.1:8080/v1"));
+        save("4-running", &b);
 
-    #[test]
-    fn a_found_repo_becomes_a_valid_recipe() {
-        let t = recipe_toml(
-            "owner/My Model-GGUF",
-            &[
-                "Q4/a-00001-of-00002.gguf".into(),
-                "Q4/a-00002-of-00002.gguf".into(),
-            ],
-            123,
-        );
-        let r = flelink_core::recipe::Recipe::parse(&t, "test");
-        assert!(r.is_err(), "a repo name with a space is not a valid repo");
-        let t = recipe_toml(
-            "owner/My-Model-GGUF",
-            &[
-                "Q4/a-00001-of-00002.gguf".into(),
-                "Q4/a-00002-of-00002.gguf".into(),
-            ],
-            123,
-        );
-        let r = flelink_core::recipe::Recipe::parse(&t, "test").unwrap();
-        assert_eq!(r.id, "hf-owner-My-Model-GGUF");
-        assert_eq!(r.model.files.len(), 2);
-    }
-
-    #[test]
-    fn download_counts_are_short() {
-        assert_eq!(compact(950), "950");
-        assert_eq!(compact(12_400), "12k");
-        assert_eq!(compact(3_400_000), "3.4M");
+        app.help = true;
+        let b = render(&mut app);
+        assert!(text(&b).contains("Keys"));
+        let _ = std::fs::remove_dir_all(&home);
     }
 }

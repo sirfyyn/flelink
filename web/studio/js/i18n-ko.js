@@ -54,6 +54,7 @@ export const T = {
   "What should": "무엇을",
   "work on?": "해 줄까요?",
   "Explain mixture-of-experts": "mixture-of-experts 설명해 줘",
+  "just now": "방금",
   "Installing the engine": "엔진 설치 중",
   "Unpacking the engine": "엔진 압축 푸는 중",
   "Loading the model": "모델 불러오는 중",
@@ -860,6 +861,7 @@ export const T = {
 };
 
 export const P = [
+  [/^(\d+) min ago$/, "$1분 전"], [/^(\d+) h ago$/, "$1시간 전"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "$1 GB RAM과 $2 GB GPU에서 측정했습니다. 이 컴퓨터는 GPU와 공유하는 $3 GB RAM입니다."],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "$1 GB RAM과 $2 GB GPU에서 측정했습니다. 이 컴퓨터는 $3 GB RAM과 $4 GB GPU입니다."],
   [/^Download (\d[\d.,]* [KMGT]?B)$/, "내려받기 ($1)"],

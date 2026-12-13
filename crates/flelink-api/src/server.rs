@@ -2377,6 +2377,20 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
                 .filter(|v| crate::settings::py_truthy(v))
                 .map(crate::settings::py_str)
                 .unwrap_or(last);
+            // the main file of a recipe starts as that recipe (draft head, extra files, its engine line): "Load" on Tess
+            // started the bare GGUF before (13 Dec 2026), and a recipe start remembers just that file as the last model
+            let asked_profile = body.get("profile").is_some_and(crate::settings::py_truthy);
+            if !asked_profile {
+                let recipe = st
+                    .library
+                    .lock()
+                    .unwrap()
+                    .get(&st.models_dir(), &model)
+                    .and_then(|m| m["recipe"].as_str().map(String::from));
+                if let Some(id) = recipe {
+                    return recipe_start_updating(st, &id);
+                }
+            }
             let cfg_profile = st.config.lock().unwrap().get("launch.profile").cloned();
             let profile = body
                 .get("profile")
