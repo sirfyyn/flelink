@@ -153,6 +153,7 @@ fn instructions(project: &Path) -> String {
 fn context_of(base: &str) -> Option<u64> {
     let c = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(5))
+        .default_headers(flelink_core::server::auth_headers_for(base))
         .build()
         .ok()?;
     let get = |path: &str| -> Option<Value> {

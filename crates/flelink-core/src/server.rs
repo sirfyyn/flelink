@@ -21,6 +21,61 @@ static OWN_GROUP: AtomicBool = AtomicBool::new(false);
 /// The engines this program started and still owns (not those kept running): pid and data folder.
 static OWNED: std::sync::Mutex<Vec<(u32, std::path::PathBuf)>> = std::sync::Mutex::new(Vec::new());
 
+/// The API key of the engine this program started last, when it asks for one (see [`crate::plan::secure_listen`]).
+static API_KEY: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// The data folder whose `engine-api-key` this program uses (`--home`); default: [`crate::data_dir`].
+static KEY_DIR: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+/// Remember the API key of the engine just started (None: it asks for none). Every start sets it, so a start on
+/// loopback clears the key of the one before.
+pub fn set_api_key(key: Option<String>) {
+    *API_KEY.lock().unwrap_or_else(|e| e.into_inner()) = key;
+}
+
+/// The API key of the engine this program started last, None when it asks for none.
+pub fn started_key() -> Option<String> {
+    API_KEY.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The data folder of this program (`--home`), for the stored engine key.
+pub fn use_key_dir(dir: &Path) {
+    *KEY_DIR.lock().unwrap_or_else(|e| e.into_inner()) = Some(dir.to_path_buf());
+}
+
+/// The data folder the stored engine key lives in.
+pub fn key_dir() -> std::path::PathBuf {
+    KEY_DIR
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .unwrap_or_else(crate::data_dir)
+}
+
+/// The API key of the engine this program started, else the one FLE Link keeps in the data folder (an engine an
+/// earlier `flelink` left running on the network asks for that one).
+pub fn api_key() -> Option<String> {
+    API_KEY
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .or_else(|| crate::plan::read_api_key(&key_dir()))
+}
+
+/// Headers for requests to an engine on this machine at `base`: the API key as a Bearer token, when there is one.
+/// The chat, the terminal's live numbers and `flelink connect` send them, so an engine that listens on the network with
+/// a key still answers them. A server on another machine never gets the key.
+pub fn auth_headers_for(base: &str) -> reqwest::header::HeaderMap {
+    let mut h = reqwest::header::HeaderMap::new();
+    if !crate::plan::is_loopback(&crate::plan::base_host(base)) {
+        return h;
+    }
+    if let Some(v) = api_key().and_then(|k| format!("Bearer {k}").parse().ok()) {
+        h.insert(reqwest::header::AUTHORIZATION, v);
+    }
+    h
+}
+
 fn owned() -> std::sync::MutexGuard<'static, Vec<(u32, std::path::PathBuf)>> {
     OWNED.lock().unwrap_or_else(|e| e.into_inner())
 }

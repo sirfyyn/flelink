@@ -164,7 +164,14 @@ export function mount(main) {
         label ? h("span", { class: `pill ${cls}` }, label) : null),
       speedLine(r, store.state?.system),
       fitWhy(r.fit),
+      // a mixture-of-experts recipe that fits only with its experts in RAM, or not at all, says so with the numbers
+      r.fit_check && r.fit_check.verdict !== "fits whole" ? h("div", { class: "small faint" }, r.fit_check.line) : null,
       noteBlock(r.note),
+      // the draft head (part of why the recipe is fast) and the licence, before anything is downloaded
+      r.drafter ? h("div", { class: "small faint", title: r.drafter.line },
+        h("span", null, "Draft head"), `: ${r.drafter.kinds.join(" + ")}${r.drafter.n_max ? ` (≤ ${r.drafter.n_max} tok/step)` : ""}`) : null,
+      h("div", { class: "small faint" }, h("span", null, "Licence"), ": ",
+        r.license ? r.license : h("a", { href: `https://huggingface.co/${r.repo}`, target: "_blank", rel: "noopener" }, h("span", null, "see the model page"))),
       h("div", { class: "small faint mono expert-only" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : ""),
       h("div", { class: "row wrap" }, action,
         h("button", { class: "btn ghost sm expert-only", title: "Run it from a terminal with these settings",

@@ -20,6 +20,10 @@ pub struct Recipe {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// The model's licence as its publisher names it (an SPDX id such as `Apache-2.0`, or the licence's name), shown
+    /// before the download and at every start. Empty: the lists point to the model page.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub license: String,
     pub model: ModelSpec,
     /// A small model the engine drafts tokens with (speculative decoding); downloaded with the model, its path is
     /// `{draft}` in `run.args` (`args = ["-md", "{draft}", ...]`).
@@ -74,6 +78,19 @@ pub struct ModelSpec {
     /// a split model whose last part the publisher uploaded under a name of its own.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub save_as: BTreeMap<String, String>,
+    /// Bytes of the routed expert tensors of a mixture-of-experts model (`expert_bytes` of `flelink inspect --json`):
+    /// with them the fit check knows before the download that the experts can stay in RAM while the rest runs on the
+    /// GPU, instead of calling a 35B-A3B model too big for a 16 GB card. 0: dense, or not known.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub expert_size: u64,
+    /// KV cache bytes per token at f16 (`kv_bytes_per_token_f16` of `flelink inspect --json`), for the fit check
+    /// before the download. 0: not known (a rule of thumb is used).
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub kv_per_token: u64,
+}
+
+fn is_zero_u64(x: &u64) -> bool {
+    *x == 0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -261,6 +278,10 @@ pub struct RunSpec {
     /// Context in tokens; default: sized from the memory the model leaves free.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<u32>,
+    /// The least context the recipe's use needs, in tokens: a start that gets less (a variant, a small card) says so.
+    /// Default: [`crate::plan::AGENT_MIN_CONTEXT`] (agent use); a recipe meant for short chats can set less.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_context: Option<u32>,
     /// Extra engine arguments, appended after the automatic ones (the engine takes the last value of a flag).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
@@ -971,6 +992,14 @@ impl Recipe {
             }
         });
         if ram.is_none() && vram.is_none() {
+            // a mixture-of-experts model whose expert bytes the recipe gives: the experts may stay in RAM. When that does
+            // not fit either, the size rule below still decides (it never judges harder than before)
+            if self
+                .fit_check(sys)
+                .is_some_and(|c| c.verdict != crate::fitcheck::Verdict::No)
+            {
+                return Fit::Fits;
+            }
             let size = self.total_size();
             if size == 0 {
                 return Fit::Fits;
@@ -1021,8 +1050,51 @@ impl Recipe {
                 gib(sys.gpu_usable_bytes)
             ));
         }
+        if let Some(c) = self.fit_check(sys) {
+            return Some(c.line());
+        }
         let size = self.total_size();
         Some(crate::catalog::size_reason(size, self.needs_fle(), sys))
+    }
+
+    /// One line on the model's licence: the recipe's `license`, or where to read it when the recipe names none.
+    pub fn license_line(&self) -> String {
+        let page = format!("https://huggingface.co/{}", self.model.repo);
+        if self.license.trim().is_empty() {
+            format!("Licence: not stated in the recipe, see {page}")
+        } else {
+            format!("Licence: {} (model page: {page})", self.license.trim())
+        }
+    }
+
+    /// The least context this recipe's use needs (`run.min_context`, else the agent minimum).
+    pub fn min_context(&self) -> u32 {
+        self.run
+            .min_context
+            .unwrap_or(crate::plan::AGENT_MIN_CONTEXT)
+    }
+
+    /// The model's shape for the fit check before the download, when the recipe gives its expert bytes or KV cache
+    /// per token (`model.expert_size`, `model.kv_per_token`); None otherwise.
+    pub fn shape(&self) -> Option<crate::fitcheck::Shape> {
+        // only a mixture-of-experts model takes the new way; a dense one keeps the size rule of the catalog
+        (self.model.expert_size > 0).then(|| {
+            crate::fitcheck::Shape {
+                // the draft model sits on the GPU next to the dense part
+                total: self.model.size + self.draft.as_ref().map_or(0, |d| d.size),
+                experts: self.model.expert_size.min(self.model.size),
+                kv_per_token: self.model.kv_per_token as f64,
+            }
+        })
+    }
+
+    /// Whole on the GPU, experts in RAM or no, at the recipe's context (32768 when it sets none), from the shape the
+    /// recipe gives; None without one. The draft model counts on the GPU; the vision encoder and extra files (an n-gram
+    /// table read from disk) do not: a measured `[requires]` is the answer for recipes that bring them.
+    pub fn fit_check(&self, sys: &crate::system::SysInfo) -> Option<crate::fitcheck::FitCheck> {
+        let shape = self.shape()?;
+        let ctx = self.run.context.unwrap_or(crate::fitcheck::DEFAULT_CTX);
+        Some(crate::fitcheck::check(&shape, ctx, sys))
     }
 
     /// Put the recipe's start values over an automatic plan; `models` is the models folder (for `{draft}`).
@@ -1095,6 +1167,7 @@ fn builtin_catalog() -> Vec<Recipe> {
                 title: m.title.into(),
                 name: name.into(),
                 note: m.note.into(),
+                license: m.license.into(),
                 model: ModelSpec {
                     repo: m.repo.into(),
                     revision: "main".into(),
@@ -1103,6 +1176,8 @@ fn builtin_catalog() -> Vec<Recipe> {
                     size: m.size,
                     sizes: BTreeMap::new(),
                     save_as: BTreeMap::new(),
+                    expert_size: 0,
+                    kv_per_token: 0,
                 },
                 draft: None,
                 mmproj: None,
@@ -1893,6 +1968,97 @@ temperature = 0.2
         };
         assert_eq!(r.fit(&models, &mac), Fit::TooBig);
         let _ = std::fs::remove_dir_all(&models);
+    }
+
+    #[test]
+    fn no_built_in_recipe_warns_about_its_own_context() {
+        for r in builtin() {
+            if let Some(c) = r.run.context {
+                assert_eq!(
+                    crate::plan::context_warning(c, r.min_context()),
+                    None,
+                    "{}",
+                    r.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_recipe_has_a_licence_line_and_the_checked_ones_name_it() {
+        let all = builtin();
+        let get = |id: &str| all.iter().find(|r| r.id == id).unwrap();
+        for id in ["tess-35b-a3b", "tess-35b-a3b-24gb"] {
+            assert_eq!(get(id).license, "Apache-2.0");
+        }
+        assert!(get("kate-27b-dspine")
+            .license
+            .contains("Swift Open License"));
+        assert!(get("llama-3.2-1b").license.contains("Llama 3.2"));
+        let l = get("tess-35b-a3b").license_line();
+        assert!(
+            l.contains("Apache-2.0") && l.contains("huggingface.co/sirfyyn/"),
+            "{l}"
+        );
+        // a recipe that names none points to the model page instead of saying nothing
+        let l = get("fle-iq3-m").license_line();
+        assert!(
+            l.contains("not stated") && l.contains("huggingface.co/"),
+            "{l}"
+        );
+        // the field survives a round trip
+        let tess = get("tess-35b-a3b");
+        assert_eq!(&Recipe::parse(&tess.to_toml(), "builtin").unwrap(), tess);
+    }
+
+    #[test]
+    fn a_moe_recipe_with_its_expert_bytes_fits_a_16_gb_card_with_the_experts_in_ram() {
+        use crate::catalog::Fit;
+        use crate::system::{Gpu, SysInfo};
+        let text = r#"
+id = "my-a3b"
+title = "A 35B-A3B quant"
+[model]
+repo = "someone/a3b-gguf"
+files = ["a3b.gguf"]
+size = 22548578304
+expert_size = 19327352832
+kv_per_token = 20480
+[run]
+context = 32768
+"#;
+        let r = Recipe::parse(text, "test").unwrap();
+        assert_eq!(Recipe::parse(&r.to_toml(), "test").unwrap(), r);
+        let mut sys = SysInfo {
+            os: "linux".into(),
+            arch: "x64".into(),
+            cpu: String::new(),
+            cores: 16,
+            ram_bytes: 32 << 30,
+            disk_free_bytes: 500 << 30,
+            avx2: true,
+            gpus: vec![Gpu {
+                vendor: "nvidia".into(),
+                name: "RTX PRO 2000".into(),
+                vram_bytes: Some(16 << 30),
+            }],
+            gpu_usable_bytes: 16 << 30,
+        };
+        let models = std::env::temp_dir().join(format!("fle-moe-fit-{}", std::process::id()));
+        // by the file size alone (21 GiB * 1.25 against 16 GiB of GPU or half of 32 GiB RAM) it was "too big"
+        let mut dense = r.clone();
+        dense.model.expert_size = 0;
+        dense.model.kv_per_token = 0;
+        assert_eq!(dense.fit(&models, &sys), Fit::TooBig);
+        assert_eq!(r.fit(&models, &sys), Fit::Fits);
+        let c = r.fit_check(&sys).unwrap();
+        assert_eq!(c.verdict, crate::fitcheck::Verdict::ExpertsInRam);
+        assert_eq!(c.ctx, 32768);
+        // too little RAM for the experts: it does not fit, and the reason says both ways
+        sys.ram_bytes = 16 << 30;
+        assert_eq!(r.fit(&models, &sys), Fit::TooBig);
+        let why = r.fit_reason(&models, &sys).unwrap();
+        assert!(why.contains("with the experts in RAM"), "{why}");
     }
 
     #[test]
