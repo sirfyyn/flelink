@@ -230,6 +230,10 @@ struct Inner {
     last_slots: Map<String, Value>,
     /// the latest FLE counters with their labels and the shown slot (fle_detail, slot_detail), for the cockpit
     detail: Map<String, Value>,
+    /// the busy slot at the last look at /slots (slot id, decoded tokens, time) and the rate since then: a real engine adds
+    /// to tokens_predicted_total only when an answer ends (FLE v1.2 and v1.5, 13 Dec 2026), so this is the live decode
+    slot_seen: Option<(i64, f64, f64)>,
+    slot_decode: Option<f64>,
 }
 
 #[derive(Clone)]
@@ -257,6 +261,8 @@ impl Live {
                 gpu_stream: None,
                 busy: false,
                 last_rates: Map::new(),
+                slot_seen: None,
+                slot_decode: None,
                 last_slots: Map::new(),
                 detail: Map::new(),
             })),
@@ -531,7 +537,13 @@ impl Live {
             } else if code == 404 || code == 501 {
                 self.inner.lock().unwrap().metrics_available = Some(false);
             }
-            let ask_slots = if busy { tick % 6 == 0 } else { tick % 2 == 0 };
+            // until an answer has a rate from its slot, /slots is read each tick (twice or so), then every sixth again
+            let no_rate = self.inner.lock().unwrap().slot_decode.is_none();
+            let ask_slots = if busy {
+                tick % 6 == 0 || no_rate
+            } else {
+                tick % 2 == 0
+            };
             if !ask_slots {
                 let i = self.inner.lock().unwrap();
                 for (k, v) in &i.last_slots {
@@ -551,6 +563,22 @@ impl Live {
                         i.last_slots.insert("slots_busy".into(), json!(busy_n));
                         i.last_slots.insert("slots".into(), json!(slots.len()));
                         if let Some(d) = slot_detail(&slots) {
+                            let (id, dec) = (
+                                d["id"].as_i64().unwrap_or(-1),
+                                d["decoded"].as_f64().unwrap_or(0.0),
+                            );
+                            let t = now();
+                            if d["busy"] == json!(true) {
+                                if let Some((pid, pdec, pt)) = i.slot_seen {
+                                    if pid == id && dec > pdec && t - pt > 0.2 {
+                                        i.slot_decode = Some(round((dec - pdec) / (t - pt), 2));
+                                    }
+                                }
+                                i.slot_seen = Some((id, dec, t));
+                            } else {
+                                i.slot_seen = None;
+                                i.slot_decode = None;
+                            }
                             i.detail.insert("slot".into(), d);
                         }
                     }
@@ -571,6 +599,15 @@ impl Live {
             s.insert("cache_hit".into(), h.clone());
         }
         let mut i = self.inner.lock().unwrap();
+        // while an answer runs and the counters say nothing yet, the slot's rate is the decode
+        if i.busy && !s.contains_key("decode") {
+            if let Some(d) = i.slot_decode {
+                s.insert("decode".into(), json!(d));
+                s.insert("decode_from".into(), json!("slot"));
+            }
+        } else if !i.busy {
+            i.slot_decode = None;
+        }
         if i.metrics_available == Some(false) {
             if let Some(last) = i.responses.back().cloned() {
                 s.insert("last_answer".into(), json!(true));
