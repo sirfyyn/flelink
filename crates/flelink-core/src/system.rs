@@ -190,17 +190,23 @@ pub fn detect(dir: &Path) -> SysInfo {
     }
     let avx2 = has_avx2(); // the CPU says so itself, on every OS
     let mut gpus = Vec::new();
+    let visible = cuda_visible();
     if let Some(out) = run(
         "nvidia-smi",
         &[
-            "--query-gpu=name,memory.total",
+            "--query-gpu=index,uuid,name,memory.total",
             "--format=csv,noheader,nounits",
         ],
     ) {
         for line in out.lines() {
-            let mut p = line.split(',');
-            let name = p.next().unwrap_or("").trim().to_string();
-            let mib: u64 = p.next().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+            let mut p = line.split(',').map(str::trim);
+            let index: u32 = p.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            let uuid = p.next().unwrap_or("");
+            let name = p.next().unwrap_or("").to_string();
+            let mib: u64 = p.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            if !cuda_allows(visible.as_deref(), index, uuid) {
+                continue;
+            }
             gpus.push(Gpu {
                 vendor: "nvidia".into(),
                 name,
@@ -235,6 +241,37 @@ pub fn detect(dir: &Path) -> SysInfo {
     }
 }
 
+/// `CUDA_VISIBLE_DEVICES` as CUDA reads it. None: not set, every NVIDIA GPU counts. Some(list): only these, by index or
+/// UUID ("GPU-…", a prefix is enough); "" or "-1" hides them all, and an entry CUDA cannot read ends the list there.
+/// The fit check, the engine choice and the start plan go by it (13 Dec 2026: with the variable empty the fit said "fits
+/// whole on the GPU" and the CUDA engine was chosen); the live GPU panels still show every card of the machine.
+pub fn cuda_visible() -> Option<Vec<String>> {
+    cuda_visible_from(std::env::var("CUDA_VISIBLE_DEVICES").ok().as_deref())
+}
+
+pub fn cuda_visible_from(v: Option<&str>) -> Option<Vec<String>> {
+    let mut out = vec![];
+    for e in v?.split(',').map(str::trim) {
+        if e.parse::<u32>().is_ok() || e.starts_with("GPU-") || e.starts_with("MIG-") {
+            out.push(e.to_string());
+        } else {
+            break; // "", "-1" or anything else: CUDA stops reading here
+        }
+    }
+    Some(out)
+}
+
+/// Whether the NVIDIA GPU with this index (and UUID, when known) may be used under `visible` (see `cuda_visible`).
+pub fn cuda_allows(visible: Option<&[String]>, index: u32, uuid: &str) -> bool {
+    match visible {
+        None => true,
+        Some(list) => list.iter().any(|e| {
+            e.parse::<u32>().ok() == Some(index)
+                || (e.starts_with("GPU-") && !uuid.is_empty() && uuid.starts_with(e.as_str()))
+        }),
+    }
+}
+
 pub fn gib(b: u64) -> String {
     format!("{:.1} GiB", b as f64 / 1073741824.0)
 }
@@ -242,6 +279,22 @@ pub fn gib(b: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cuda_visible_devices_is_read_as_cuda_reads_it() {
+        let vis = |v: Option<&str>| cuda_visible_from(v);
+        let ok = |v: Option<&str>, i: u32, u: &str| cuda_allows(vis(v).as_deref(), i, u);
+        assert_eq!(vis(None), None);
+        assert!(ok(None, 1, "")); // not set: every GPU
+        assert!(!ok(Some(""), 0, "") && !ok(Some("-1"), 0, "")); // empty or -1: none
+        assert!(ok(Some("1"), 1, "") && !ok(Some("1"), 0, ""));
+        assert!(ok(Some("0,1"), 1, ""));
+        assert!(!ok(Some("0,-1,1"), 1, "")); // CUDA stops at the first entry it cannot read
+        assert!(ok(Some("GPU-8a3f"), 3, "GPU-8a3f2c-11"));
+        assert!(!ok(Some("GPU-8a3f"), 3, ""));
+        assert_eq!(vis(Some(" 0 , 2 ")), Some(vec!["0".into(), "2".into()]));
+    }
+
     #[test]
     fn gib_formats() {
         assert_eq!(gib(1 << 30), "1.0 GiB");

@@ -101,12 +101,26 @@ pub struct FitCheck {
     pub experts: u64,
     /// the GPU has memory of its own (NVIDIA, AMD): only then can the experts sit in RAM next to it
     pub discrete: bool,
+    /// no GPU at all (or CUDA_VISIBLE_DEVICES hides them): the model runs on the CPU from RAM
+    pub no_gpu: bool,
 }
 
 impl FitCheck {
     /// One sentence with the numbers, for the terminal and the start log.
     pub fn line(&self) -> String {
         match self.verdict {
+            Verdict::Whole if self.no_gpu => format!(
+                "Fits in RAM: {} with the KV cache for {} tokens, {} usable (no GPU here, so it runs on the CPU).",
+                gib(self.whole_need),
+                self.ctx,
+                gib(self.gpu_have)
+            ),
+            Verdict::No if self.no_gpu => format!(
+                "Does not fit in RAM: needs {} with the KV cache for {} tokens, {} usable (no GPU here); a smaller context or quant helps.",
+                gib(self.whole_need),
+                self.ctx,
+                gib(self.gpu_have)
+            ),
             Verdict::Whole => format!(
                 "Fits whole on the GPU: {} with the KV cache for {} tokens, {} usable.",
                 gib(self.whole_need),
@@ -178,6 +192,7 @@ pub fn check(shape: &Shape, ctx: u32, s: &SysInfo) -> FitCheck {
         ram_have: s.ram_bytes,
         experts: shape.experts,
         discrete,
+        no_gpu: s.gpu_usable_bytes == 0,
     }
 }
 
@@ -235,6 +250,33 @@ mod tests {
             experts: 18 << 30,
             kv_per_token: 20_480.0,
         }
+    }
+
+    #[test]
+    fn without_a_gpu_the_line_speaks_of_ram_not_of_a_gpu() {
+        // 13 Dec 2026: with CUDA_VISIBLE_DEVICES empty the start said "Fits whole on the GPU" on a CPU run
+        let mut s = pc(0, 120);
+        s.gpus.clear();
+        let small = Shape {
+            total: 1 << 30,
+            experts: 0,
+            kv_per_token: 32_768.0,
+        };
+        let c = check(&small, 32768, &s);
+        assert_eq!(c.verdict, Verdict::Whole);
+        let line = c.line();
+        assert!(
+            line.starts_with("Fits in RAM") && !line.contains("GPU:"),
+            "{line}"
+        );
+        let big = Shape {
+            total: 90 << 30,
+            experts: 0,
+            kv_per_token: 32_768.0,
+        };
+        assert!(check(&big, 32768, &s)
+            .line()
+            .starts_with("Does not fit in RAM"));
     }
 
     #[test]

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **`CUDA_VISIBLE_DEVICES` counts.** The fit check, the engine choice and the start plan saw every NVIDIA card even when
+  the variable hid them: with it empty, a start said "Fits whole on the GPU" and picked the CUDA engine for a run on the
+  CPU. Now they see only the cards the variable leaves, by index or UUID ("" or "-1" hides all, as in CUDA). Without a
+  GPU the start says "Fits in RAM … (no GPU here, so it runs on the CPU)". The live GPU panels still show every card.
+
 ## 0.1.26 (2026-12-13)
 
 - **Qwen 4 entirely on a 16 GB card: 123.5 tok/s.** Two new recipes for 16 GB cards, both on engine v1.5.0:
