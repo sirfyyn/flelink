@@ -596,8 +596,18 @@ fn print_recipes(home: &std::path::Path) {
         } else {
             format!("  ({})", r.source)
         };
+        // a mixture-of-experts model that fits only with its experts in RAM says so (without a measured [requires])
+        let in_ram = r.requires.ram_gib.is_none()
+            && r.requires.vram_gib.is_none()
+            && r.fit_check(&s)
+                .is_some_and(|c| c.verdict == flelink_core::fitcheck::Verdict::ExpertsInRam);
+        let license = if r.license.is_empty() {
+            String::new()
+        } else {
+            format!("  · {}", r.license)
+        };
         println!(
-            "{:<w$} {:>9}  {:<8} {}{}{}",
+            "{:<w$} {:>9}  {:<8} {}{}{}{}{}",
             r.id,
             if r.model.size > 0 {
                 system::gib(r.model.size)
@@ -606,6 +616,8 @@ fn print_recipes(home: &std::path::Path) {
             },
             fit,
             r.title,
+            if in_ram { "  [experts in RAM]" } else { "" },
+            license,
             if have { "  [downloaded]" } else { "" },
             from,
             w = w
@@ -634,6 +646,7 @@ fn recipe_to_start(
     }
     eprintln!("This recipe comes from {what}. It would download and start:");
     eprintln!("  model: {} ({})", r.model.repo, r.model.files.join(", "));
+    eprintln!("  {}", r.license_line());
     if let Some(d) = &r.draft {
         eprintln!("  draft: {} ({})", d.repo, d.file);
     }
@@ -923,6 +936,11 @@ fn run() -> Result<()> {
             let shape = flelink_core::fitcheck::Shape::from_gguf(&m, "f16", "f16");
             let c = flelink_core::fitcheck::check(&shape, ctx, &system::detect(&home));
             println!("  here        {}", c.line());
+            println!(
+                "  licence     {}",
+                m.license()
+                    .unwrap_or_else(|| "not named in the file; see the model page".into())
+            );
             println!("  quant types:");
             for (t, (c, b)) in &m.type_histogram {
                 println!("    {t:<8} {c:>5} tensors  {}", system::gib(*b));

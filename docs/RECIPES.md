@@ -22,6 +22,8 @@ id = "qwen38-fle-long"                # letters, digits, . _ - ; also the name f
 title = "Qwen3.8-Flash-Next FLE, 64k context"
 name = "Qwen3.8 long context"         # optional: the short name lists show; empty: the title
 note = "For long documents on a 32 GB card."
+license = "Apache-2.0"                # optional: the model's licence as its publisher names it; shown before the
+                                      # download and at every start (empty: FLE Link points to the model page)
 
 [model]
 repo = "sirfyyn/Qwen3.8-Flash-Next-FLE-GGUF"       # Hugging Face owner/name

@@ -190,6 +190,8 @@ fn start_with(
     emit: &mut dyn FnMut(Event),
 ) -> Result<Server> {
     crate::orphans::wait_for_port(home, 8080, Duration::from_secs(12));
+    // the model's licence before anything is downloaded
+    emit(Event::Step(r.license_line()));
     let parts = r.model.files.len();
     let fetches = r.fetches();
     let draft_local = r

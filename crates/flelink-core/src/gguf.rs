@@ -661,6 +661,11 @@ impl Model {
     pub fn context_length(&self) -> Option<u64> {
         self.num("context_length")
     }
+    /// The licence the file names (`general.license`, e.g. `apache-2.0`; with `general.license.name` when it gives
+    /// one), None when it names none.
+    pub fn license(&self) -> Option<String> {
+        license_of(&self.meta)
+    }
     /// Experts per layer; `None` for a dense model.
     pub fn experts(&self) -> Option<u64> {
         self.num("expert_count")
@@ -767,6 +772,21 @@ impl Model {
             "kv_bytes_per_token_f16": self.kv_bytes_per_token("f16", "f16").round() as u64,
             "type_histogram": hist, "unknown_types": self.unknown_types, "meta": meta, "sidecars": sidecars(&self.first),
         })
+    }
+}
+
+/// The licence in a header's metadata (see [`Model::license`]).
+fn license_of(meta: &[(String, Val)]) -> Option<String> {
+    let s = |k: &str| {
+        meta.iter().find_map(|(key, v)| match v {
+            Val::Str(t) if key == k && !t.trim().is_empty() => Some(t.trim().to_string()),
+            _ => None,
+        })
+    };
+    match (s("general.license"), s("general.license.name")) {
+        (Some(id), Some(name)) if !name.eq_ignore_ascii_case(&id) => Some(format!("{name} ({id})")),
+        (Some(id), _) => Some(id),
+        (None, name) => name,
     }
 }
 
@@ -1129,5 +1149,37 @@ mod name_tests {
         ] {
             assert!(useful_name(good), "{good}");
         }
+    }
+}
+
+#[cfg(test)]
+mod license_tests {
+    use super::{license_of, Val};
+
+    #[test]
+    fn the_licence_comes_from_the_header() {
+        let m = |kv: &[(&str, &str)]| {
+            kv.iter()
+                .map(|(k, v)| (k.to_string(), Val::Str(v.to_string())))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(license_of(&m(&[])), None);
+        assert_eq!(license_of(&m(&[("general.license", " ")])), None);
+        assert_eq!(
+            license_of(&m(&[("general.license", "apache-2.0")])).as_deref(),
+            Some("apache-2.0")
+        );
+        assert_eq!(
+            license_of(&m(&[
+                ("general.license", "other"),
+                ("general.license.name", "llama3.2")
+            ]))
+            .as_deref(),
+            Some("llama3.2 (other)")
+        );
+        assert_eq!(
+            license_of(&m(&[("general.license.name", "Swift Open License")])).as_deref(),
+            Some("Swift Open License")
+        );
     }
 }

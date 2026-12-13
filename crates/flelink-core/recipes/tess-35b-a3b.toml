@@ -1,6 +1,7 @@
 id = "tess-35b-a3b"
 title = "Tess - Qwen4 35B A3B - FLE - GGUF (32 GB, abliterated, MTP v2)"
 name = "Tess 35B-A3B (Qwen 4)"
+license = "Apache-2.0"
 # Tess v1 (Max Nr. 1765/1788): abliterierter Quant mix-ramp-g23-hc16 + eigener Entwurfskopf MTP v2 (3 Entwurfs-Token).
 # Gemessen 07.12.2026 auf Titan (RTX PRO 4500 32 GB, FLE v1.5.0 Release-Bau, Agent-Satz 24 Aufgaben, T 1,0, A-B-B-A):
 # 189,5 -> 239,5 tok/s gegen Qwens eigenen MTP-Kopf mit 1 Token (+26,4 %, 95 % +20,1 bis +32,2); 4 Entwurfs-Token unklar

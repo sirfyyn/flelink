@@ -23,6 +23,12 @@
   (`Authorization: Bearer …`). The Studio, the chat and the terminal's live numbers send it themselves. An engine on
   127.0.0.1, the default, is unchanged.
 
+- **The licence of a model, before it is downloaded.** The licence stood, if at all, at the end of a recipe's note.
+  Recipes have a `license` field now (Tess: Apache-2.0; Kate and Katy: Swift Open License v1.0; Llama 3.2: Llama 3.2
+  Community License); `flelink recipes` lists it, every start says it before the download, a recipe from a URL or a
+  file shows it before it asks, and `flelink inspect` reads it from the file's header (`general.license`). A recipe
+  that names none points to its model page.
+
 - **Recently used models first.** The Start screen of `flelink` lists the models you started there before (up to
   three, newest first) above the suggestion, each with the speed of your last reply measured on this computer and
   when you used it. Enter starts the first one again. The list is kept in `<data>/recent.json`.

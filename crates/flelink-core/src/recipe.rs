@@ -20,6 +20,10 @@ pub struct Recipe {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// The model's licence as its publisher names it (an SPDX id such as `Apache-2.0`, or the licence's name), shown
+    /// before the download and at every start. Empty: the lists point to the model page.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub license: String,
     pub model: ModelSpec,
     /// A small model the engine drafts tokens with (speculative decoding); downloaded with the model, its path is
     /// `{draft}` in `run.args` (`args = ["-md", "{draft}", ...]`).
@@ -1049,6 +1053,16 @@ impl Recipe {
         Some(crate::catalog::size_reason(size, self.needs_fle(), sys))
     }
 
+    /// One line on the model's licence: the recipe's `license`, or where to read it when the recipe names none.
+    pub fn license_line(&self) -> String {
+        let page = format!("https://huggingface.co/{}", self.model.repo);
+        if self.license.trim().is_empty() {
+            format!("Licence: not stated in the recipe, see {page}")
+        } else {
+            format!("Licence: {} (model page: {page})", self.license.trim())
+        }
+    }
+
     /// The least context this recipe's use needs (`run.min_context`, else the agent minimum).
     pub fn min_context(&self) -> u32 {
         self.run
@@ -1145,6 +1159,7 @@ fn builtin_catalog() -> Vec<Recipe> {
                 title: m.title.into(),
                 name: name.into(),
                 note: m.note.into(),
+                license: m.license.into(),
                 model: ModelSpec {
                     repo: m.repo.into(),
                     revision: "main".into(),
@@ -1910,6 +1925,33 @@ temperature = 0.2
         };
         assert_eq!(r.fit(&models, &mac), Fit::TooBig);
         let _ = std::fs::remove_dir_all(&models);
+    }
+
+    #[test]
+    fn every_recipe_has_a_licence_line_and_the_checked_ones_name_it() {
+        let all = builtin();
+        let get = |id: &str| all.iter().find(|r| r.id == id).unwrap();
+        for id in ["tess-35b-a3b", "tess-35b-a3b-24gb"] {
+            assert_eq!(get(id).license, "Apache-2.0");
+        }
+        assert!(get("kate-27b-dspine")
+            .license
+            .contains("Swift Open License"));
+        assert!(get("llama-3.2-1b").license.contains("Llama 3.2"));
+        let l = get("tess-35b-a3b").license_line();
+        assert!(
+            l.contains("Apache-2.0") && l.contains("huggingface.co/sirfyyn/"),
+            "{l}"
+        );
+        // a recipe that names none points to the model page instead of saying nothing
+        let l = get("fle-iq3-m").license_line();
+        assert!(
+            l.contains("not stated") && l.contains("huggingface.co/"),
+            "{l}"
+        );
+        // the field survives a round trip
+        let tess = get("tess-35b-a3b");
+        assert_eq!(&Recipe::parse(&tess.to_toml(), "builtin").unwrap(), tess);
     }
 
     #[test]
