@@ -50,6 +50,8 @@ enum Msg {
     /// what serves on this computer already (base, model), looked up once at the start
     Found(Option<(String, String)>),
     Live(running::Sample),
+    /// FLE 2.0 is out (the bridge); nothing is sent while there is no FLE 2.x release
+    Fle2(Option<flelink_api::updates::Fle2Notice>),
 }
 
 #[derive(PartialEq, Clone, Copy, Debug)]
@@ -152,6 +154,8 @@ struct App {
     searching: bool,
     /// rows the mouse can click in the last frame: (screen line, item)
     targets: Vec<(u16, usize)>,
+    /// "FLE 2.0 is out", on the Start screen until the person says "not now" (`u` shows the command, `l` is "not now")
+    fle2: Option<flelink_api::updates::Fle2Notice>,
 }
 
 pub fn run(home: &Path, attach: Option<&str>) -> Result<()> {
@@ -177,6 +181,17 @@ pub fn run(home: &Path, attach: Option<&str>) -> Result<()> {
                 ));
             });
         }
+    }
+    // The bridge to FLE 2.0: the check asks GitHub at most once a day and is quiet without a FLE 2.x release.
+    {
+        let (tx, home) = (app.tx.clone(), home.to_path_buf());
+        std::thread::spawn(move || {
+            let api = std::env::var("FLE_GITHUB_API")
+                .ok()
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| flelink_api::engines::GITHUB_API.into());
+            let _ = tx.send(Msg::Fle2(flelink_api::updates::bridge_notice(&home, &api)));
+        });
     }
     // Unix: engines started here get a process group of their own, so one kept running (q, Enter) outlives the terminal.
     // A closed terminal (SIGHUP) or SIGTERM then has to stop the others itself, from the handler: the main thread is
@@ -306,6 +321,7 @@ fn new_app(home: &Path) -> App {
         dirty: false,
         searching: false,
         targets: vec![],
+        fle2: None,
     }
 }
 
@@ -503,6 +519,7 @@ impl App {
                 }
             }
             Msg::Live(s) => self.live.update(s),
+            Msg::Fle2(n) => self.fle2 = n,
         }
     }
 
@@ -596,6 +613,27 @@ impl App {
             KeyCode::Char('m') => {
                 self.back = Screen::Start;
                 self.screen = Screen::Machine
+            }
+            // FLE 2.0 (only while the notice shows): the command to install it, or "not now"
+            KeyCode::Char('u') if self.fle2.is_some() => {
+                self.err = None;
+                self.info = self.fle2.as_ref().map(|n| {
+                    format!(
+                        "To install FLE 2.0, run this in a terminal: {}   (nothing changes unless you do)",
+                        n.command
+                    )
+                });
+            }
+            KeyCode::Char('l') if self.fle2.is_some() => {
+                self.err = None;
+                // only what was saved is claimed: on an error the line stays and says why
+                self.info = Some(match flelink_api::updates::bridge_later(&self.home) {
+                    Ok(()) => {
+                        self.fle2 = None;
+                        "OK. FLE 2.0 is not mentioned again until a newer 2.x is out; this version keeps working.".into()
+                    }
+                    Err(e) => format!("Could not save that: {e}"),
+                });
             }
             _ => {}
         }
@@ -1096,6 +1134,7 @@ impl App {
                 ("Enter, click", "start, open or go there"),
                 ("/", "search Hugging Face"),
                 ("m", "what this computer has"),
+                ("u, l", "when FLE 2.0 is out: how to install it, or not now"),
             ],
             Screen::Machine => vec![("Esc", "back")],
             Screen::Models => vec![
@@ -1263,6 +1302,83 @@ mod screen_tests {
         app.on_key(KeyCode::Char('q'), KeyModifiers::NONE);
         app.on_key(KeyCode::Char('s'), KeyModifiers::NONE);
         assert!(app.quit && app.kept.is_none());
+    }
+
+    #[test]
+    fn the_bridge_to_fle2_shows_only_when_a_notice_exists_and_later_hides_it() {
+        let home = std::env::temp_dir().join(format!("flelink-tui-fle2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(
+            home.join("flelink-update-check.json"),
+            r#"{"v": 1, "fle2": {"version": "2.0.0", "tag": "v2.0.0", "notes": ""}}"#,
+        )
+        .unwrap();
+        let mut app = new_app(&home);
+        app.looked = true;
+        // no FLE 2.x release: nothing on the Start screen, and the keys do nothing
+        assert!(!text(&render(&mut app)).contains("FLE 2.0"));
+        app.on_key(KeyCode::Char('u'), KeyModifiers::NONE);
+        assert!(app.info.is_none());
+        // a release exists: the line is there, `u` names the command and installs nothing
+        app.on_msg(Msg::Fle2(Some(flelink_api::updates::Fle2Notice {
+            version: "2.0.0".into(),
+            url: "https://github.com/sirfyyn/FastLocalExperts/releases/tag/v2.0.0".into(),
+            command: flelink_api::updates::installer_command().into(),
+        })));
+        let t = text(&render(&mut app));
+        assert!(
+            t.contains("FLE 2.0 is out") && t.contains("u: how to install"),
+            "{t}"
+        );
+        app.on_key(KeyCode::Char('u'), KeyModifiers::NONE);
+        assert!(app
+            .info
+            .as_deref()
+            .unwrap()
+            .contains(flelink_api::updates::installer_command()));
+        assert!(app.fle2.is_some());
+        save("1-start-fle2", &render(&mut app));
+        // "not now": the line goes and the choice is kept for the next start
+        app.on_key(KeyCode::Char('l'), KeyModifiers::NONE);
+        assert!(app.fle2.is_none());
+        assert!(!text(&render(&mut app)).contains("FLE 2.0 is out"));
+        assert_eq!(
+            std::fs::read_to_string(home.join("flelink-fle2-later"))
+                .unwrap()
+                .trim(),
+            "2.0.0"
+        );
+        let _ = std::fs::remove_dir_all(&home);
+
+        // nothing could be saved (no release in the file): the line stays and no "OK" is said
+        let bare = std::env::temp_dir().join(format!("flelink-tui-fle2b-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bare);
+        std::fs::create_dir_all(&bare).unwrap();
+        let mut app = new_app(&bare);
+        app.looked = true;
+        app.on_msg(Msg::Fle2(Some(flelink_api::updates::Fle2Notice {
+            version: "2.0.0".into(),
+            url: String::new(),
+            command: flelink_api::updates::installer_command().into(),
+        })));
+        app.on_key(KeyCode::Char('l'), KeyModifiers::NONE);
+        assert!(app.fle2.is_some());
+        let said = app.info.clone().unwrap();
+        assert!(
+            said.starts_with("Could not save") && !said.contains("OK"),
+            "{said}"
+        );
+        assert!(!bare.join("flelink-fle2-later").exists());
+        // the startup line fits 80 columns
+        let line = text(&render(&mut app))
+            .lines()
+            .find(|l| l.contains("FLE 2.0 is out"))
+            .unwrap()
+            .trim_end()
+            .to_string();
+        assert!(line.chars().count() <= 80, "{line}");
+        let _ = std::fs::remove_dir_all(&bare);
     }
 
     #[test]

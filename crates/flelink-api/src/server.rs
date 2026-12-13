@@ -301,6 +301,8 @@ pub fn new_studio_lan(opts: Options, lan: bool) -> Ctx {
                     if st.updates.due(&config) {
                         let _ = st.updates.check(&config, &st.engines.installed(), false);
                     }
+                    // the bridge to FLE 2.0: its own answer and clock, quiet until a 2.x release exists
+                    st.updates.check_fle2(&config, false);
                     st.update_by_itself();
                     drop(st);
                     std::thread::sleep(std::time::Duration::from_secs(1800));
@@ -2340,10 +2342,17 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
             let config = Value::Object(st.config.lock().unwrap().data.clone());
             st.updates
                 .check(&config, &st.engines.installed(), true)
-                .map(|_| st.updates.view(&config))
+                .map(|_| {
+                    st.updates.check_fle2(&config, true);
+                    st.updates.view(&config)
+                })
                 .map_err(|e| ApiError(409, e))
         }
         ("POST", "/api/update/dismiss") => r.json(MAX_JSON).and_then(|body| {
+            // "not now" to FLE 2.0 (kept in its own file, not in the settings)
+            if body.get("fle2") == Some(&json!(true)) {
+                st.updates.dismiss_fle2().map_err(|e| ApiError(409, e))?;
+            }
             let version = body.get("version").filter(|v| py_truthy(v)).map(py_str).unwrap_or_default();
             let patch = st.updates.dismiss_patch(&version, body.get("engines") == Some(&json!(true)));
             if !patch.is_empty() {

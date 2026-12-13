@@ -209,6 +209,9 @@ impl EngineLine {
     /// when no version can be read (an own build).
     pub fn of(path_or_tag: &str) -> Option<EngineLine> {
         let v = path_or_tag.rsplit(['/', '\\']).find_map(engine_version)?;
+        if v.0 >= 2 {
+            return None; // FLE 2.x is a package of its own, not a build of either line (see `is_fle2`)
+        }
         Some(if v >= DENSE_FROM {
             EngineLine::Dense
         } else {
@@ -218,7 +221,7 @@ impl EngineLine {
 
     /// Does the release (tag, folder or path) belong to this line? An unknown version (an own build) is not refused.
     pub fn admits(&self, path_or_tag: &str) -> bool {
-        EngineLine::of(path_or_tag).is_none_or(|l| l == *self)
+        !is_fle2(path_or_tag) && EngineLine::of(path_or_tag).is_none_or(|l| l == *self)
     }
 }
 
@@ -261,6 +264,16 @@ pub fn engine_version(text: &str) -> Option<(u32, u32, u32)> {
         it.next()?.parse().ok()?,
         it.next().and_then(|x| x.parse().ok()).unwrap_or(0),
     ))
+}
+
+/// Is `path_or_tag` (a tag, an installed engine's folder or the path of its llama-server) a FLE 2.x release? FLE 2.0 is
+/// one package with its own installer; FLE Link 0.1.x never installs it as an engine build and never picks one as "the
+/// newest" (the bridge to it is in `flelink-api/src/updates.rs`).
+pub fn is_fle2(path_or_tag: &str) -> bool {
+    path_or_tag
+        .rsplit(['/', '\\'])
+        .find_map(engine_version)
+        .is_some_and(|v| v.0 >= 2)
 }
 
 /// Is the engine at `path_or_tag` older than `min`? Unknown versions (an own build) are not refused.
@@ -1650,7 +1663,6 @@ temperature = 0.2
             ("v1.3.4", Dense),
             ("v1.4.0", Dense),
             ("v1.10.0", Dense),
-            ("v2.0.0", Dense),
             ("fle-cuda-v1.2.6", Moe),
             ("fle-cuda-v1.3.0", Dense),
             (
@@ -1662,6 +1674,9 @@ temperature = 0.2
             assert_eq!(EngineLine::of(t), Some(l), "{t}");
         }
         assert_eq!(EngineLine::of("/usr/local/bin/llama-server"), None);
+        // FLE 2.x is a package of its own: in neither line, and no line admits it
+        assert_eq!(EngineLine::of("v2.0.0"), None);
+        assert!(!Dense.admits("v2.0.0") && !Moe.admits("fle-cuda-v2.1.0"));
         assert!(
             Dense.admits("/usr/local/bin/llama-server"),
             "an own build is not refused"
