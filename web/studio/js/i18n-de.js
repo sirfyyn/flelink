@@ -54,6 +54,7 @@ export const DE = {
   "measured on": "gemessen auf",
   "Answers come from the engine on this computer, and your chats stay here. Attach files with the paperclip or drop them here.": "Antworten kommen von der Engine auf diesem Rechner, und deine Chats bleiben hier. Dateien hängst du mit der Büroklammer an oder ziehst sie hierher.",
   "Recommended for this computer": "Empfohlen für diesen Rechner",
+  "Draft head": "Entwurfskopf", "Licence": "Lizenz", "see the model page": "siehe Modellseite",
   "Small, to try first": "Klein, zum Ausprobieren",
   "Speed, drafts and memory show here once a model runs.": "Tempo, Entwürfe und Speicher stehen hier, sobald ein Modell läuft.",
   "A model with the engine and start settings it was measured with. The one made for this computer comes first, then the others that fit.": "Ein Modell mit der Engine und den Starteinstellungen, mit denen es gemessen wurde. Das für diesen Rechner gemachte steht vorn, dann die übrigen, die passen.",

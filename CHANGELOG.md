@@ -2,6 +2,54 @@
 
 ## Unreleased
 
+- **Recipes with the new fields need this version.** Recipes are read strictly, so FLE Link 0.1.24 and older refuse a
+  recipe file or URL that uses `license`, `run.min_context`, `model.expert_size` or `model.kv_per_token` ("not a valid
+  recipe"). The built-in recipes are compiled into each version and are not affected; a shared recipe meant for older
+  versions leaves the new fields out.
+
+- **A mixture-of-experts model is not "too big" when its dense part fits the card.** The fit check went by file size
+  alone (weights plus a quarter against the GPU memory), so a 35B-A3B model looked too big for a 16 GB card it runs on
+  with its experts in RAM. Now it says one of three things, with the numbers: fits whole on the GPU, fits with the
+  experts in RAM (dense part, KV cache for the context and buffers on the GPU, the experts in RAM), or does not fit
+  (and how much each way would need). `flelink inspect` prints it for this machine (`--ctx` for another context), every
+  start shows it for its context, and a recipe can give `model.expert_size` and `model.kv_per_token` so the check works
+  before the download. A recipe's measured `[requires]` still decides over this estimate, a dense recipe keeps the old
+  size rule, and a mixture-of-experts recipe that does not fit either way falls back to it (so nothing is judged
+  harder than before). Only an NVIDIA card counts as memory of its own; an integrated GPU shares the RAM.
+
+- **A warning when the context is too short for an agent.** A start that gets less context than its use needs said
+  nothing; a coding agent then ran out of context after a few steps. Now the start says so, and so does
+  `flelink connect` for the server it sets an agent up for. The floor is the recipe's new `run.min_context`, else
+  32768 tokens (an agent's system prompt, tool definitions, the files it reads and the command output share the
+  context; it is also the most the automatic plan gives). The DeepSeek and Rin recipes, measured with 16k, set 16384.
+
+- **An engine on the network asks for a key.** An engine that listened beyond this machine (the engine host set to
+  `0.0.0.0` in the Studio, `--host` in a recipe or an own command, or `LLAMA_ARG_HOST`) answered anyone on the
+  network, with no key. Now FLE Link gives such a llama-server start an API key (`--api-key`, 32 hex digits) unless it
+  names one itself (`--api-key`, `LLAMA_API_KEY`, `--api-key-file`, also from the environment FLE Link runs in). The
+  key is made once and kept in the data folder (`engine-api-key`, readable by this user only), so clients set up once
+  keep working after a restart. It stands on the Engine page, in the terminal's ready line, its live column and
+  Ctrl+O, and `flelink connect` writes it into every setting; the start command in logs and on the Engine page shows
+  `••••` instead. The Studio, the chat, the live numbers and `flelink connect` send it themselves, only to servers on
+  this machine. A plugin's own program gets nothing added. An engine on 127.0.0.1, the default, is unchanged. Clients
+  that reached such an engine without a key need the key now; to keep one open on purpose, give it an empty key
+  (`--api-key ''`).
+
+- **The licence of a model, before it is downloaded.** The licence stood, if at all, at the end of a recipe's note.
+  Recipes have a `license` field now (Tess: Apache-2.0; Kate and Katy: Swift Open License v1.0; Llama 3.2: Llama 3.2
+  Community License); `flelink recipes` lists it, every start says it before the download, a recipe from a URL or a
+  file shows it before it asks, and `flelink inspect` reads it from the file's header (`general.license`). A recipe
+  that names none points to its model page.
+
+- **Which draft head runs, and how much of it is accepted.** Part of why a recipe is fast is its draft head (Tess' MTP
+  head, Kate's DFlash model with n-gram lookup, Rin's DSpark model), and nothing said which one ran. Every start now
+  names it with its file and how many tokens it drafts per step, and the terminal's live column labels its draft row
+  with it ("MTP", "DFlash", "DSpark", "n-gram") and adds the share of drafted tokens the model accepted, from the
+  engine's counters (`spec_decode_num_draft_tokens_total`, `spec_decode_num_accepted_tokens_total`); an engine that
+  does not count them shows the row as before. The Studio's Models page shows the draft head and the licence on every
+  recipe card, and the fit-with-experts-in-RAM line for a recipe that gives its expert bytes (`/api/recipes` has
+  `license`, `drafter`, `fit_check` and `min_context`).
+
 - **Recently used models first.** The Start screen of `flelink` lists the models you started there before (up to
   three, newest first) above the suggestion, each with the speed of your last reply measured on this computer and
   when you used it. Enter starts the first one again. The list is kept in `<data>/recent.json`.

@@ -44,6 +44,8 @@ min_version = "v1.2.5"
 
 [run]
 context = 16384
+# measured and meant with 16k; no agent warning at every start
+min_context = 16384
 # -t: physical cores only (SMT threads made it much slower)
 args = [
   "--jinja", "-ngl", "99", "-cmoe", "-t", "{physical_cores}", "-ctk", "q8_0", "-ctv", "q8_0",

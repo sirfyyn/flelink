@@ -190,6 +190,8 @@ fn start_with(
     emit: &mut dyn FnMut(Event),
 ) -> Result<Server> {
     crate::orphans::wait_for_port(home, 8080, Duration::from_secs(12));
+    // the model's licence before anything is downloaded
+    emit(Event::Step(r.license_line()));
     let parts = r.model.files.len();
     let fetches = r.fetches();
     let draft_local = r
@@ -316,6 +318,24 @@ fn start_with(
         }
     };
     r.apply(&mut pl, &home.join("models"));
+    // how the model fits at this start's context, from its header (an estimate; a mixture-of-experts model that is too
+    // big for the GPU as a whole can still run with its experts in RAM, and the engine's own fit places them)
+    if let Ok(m) = crate::gguf::read_model(&path) {
+        let (k, v) = crate::fitcheck::cache_types(&pl.args);
+        let mut shape = crate::fitcheck::Shape::from_gguf(&m, &k, &v);
+        // the draft model sits on the GPU next to the dense part (Tess' MTP head: 1.9 GiB)
+        shape.total += r
+            .draft_path(&home.join("models"))
+            .and_then(|p| std::fs::metadata(p).ok())
+            .map_or(0, |md| md.len());
+        emit(Event::Step(
+            crate::fitcheck::check(&shape, pl.ctx, sys).line(),
+        ));
+    }
+    // less context than the recipe's use needs (agent work by default): say so before the start, not after a failed step
+    if let Some(w) = plan::context_warning(pl.ctx, r.min_context()) {
+        emit(Event::Step(w));
+    }
     // the engine port: 8080, or the next free one when something else holds it (and then say so)
     if pl.port != 8080 {
         emit(Event::Step(format!(
@@ -323,7 +343,27 @@ fn start_with(
             pl.port
         )));
     }
-    let command = pl.command_line(&program);
+    // an engine other machines can reach (a recipe's `--host 0.0.0.0`) answers only with a key; the chat and the live
+    // numbers of this program send it
+    // (only a llama-server knows `--api-key`; a plugin's own program is left as it is). The key is kept in the data
+    // folder, so it stays the same from start to start; the ready line and the terminal's API view (Ctrl+O) show it.
+    let host = plan::listen_host(&pl.args, &pl.env);
+    let key = if plan::is_llama_server(&program) {
+        plan::secure_listen(&mut pl.args, &pl.env, || plan::stored_api_key(home))
+    } else {
+        None
+    };
+    if let Some(k) = &key {
+        emit(Event::Step(plan::api_key_note(&host, k)));
+    }
+    let key_text = key.as_ref().map(|k| k.key.clone()).unwrap_or_default();
+    crate::server::set_api_key(key.map(|k| k.key));
+    // which draft head runs, part of why this recipe is fast
+    if let Some(d) = plan::drafter(&pl.args) {
+        emit(Event::Step(d.line()));
+    }
+    // the command as shown (ready line, Ctrl+O): the key stands on its own line there, not in the command
+    let command = plan::mask_key(&pl.command_line(&program), &key_text);
     emit(Event::Step(format!(
         "Starting the engine (context {} tokens)",
         pl.ctx
