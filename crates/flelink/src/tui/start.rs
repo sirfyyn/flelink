@@ -64,10 +64,7 @@ impl App {
             g.put(
                 x,
                 4,
-                &format!(
-                    "  version {}. Your models, chats and settings stay. u: how to install · l: not now",
-                    n.version
-                ),
+                &format!("  {} · u: how to install · l: not now", n.version),
                 fg(DIM),
             );
         }

@@ -430,11 +430,20 @@ impl Engines {
             t if t.is_empty() => r.default_tag.unwrap_or("latest").to_string(),
             t => t,
         };
-        let in_line = spec.filter(|_| kind == "fle" && tag == "latest");
-        let rel = match in_line {
-            Some(sp) => self.release_in_line(r.repo, sp)?,
-            None => self.release(r.repo, &tag)?,
+        // an FLE engine is the newest release of a line (the recipe's, else the default one), never "the latest
+        // release": that can be a FLE 2.x package, which is not an engine build for this program
+        let default_spec = flelink_core::engines::fallback_spec();
+        let rel = if kind == "fle" && tag == "latest" {
+            self.release_in_line(r.repo, spec.unwrap_or(&default_spec))?
+        } else {
+            self.release(r.repo, &tag)?
         };
+        if kind == "fle" && flelink_core::recipe::is_fle2(rel["tag_name"].as_str().unwrap_or("")) {
+            return Err(Runtime(format!(
+                "{} is FLE 2.0, a package with its own installer, not an engine build for FLE Link 0.1.x",
+                rel["tag_name"].as_str().unwrap_or("")
+            )));
+        }
         let source = r.repo;
         let assets = rel["assets"].as_array().cloned().unwrap_or_default();
         let pattern = asset_patterns(variant, os, &arch)

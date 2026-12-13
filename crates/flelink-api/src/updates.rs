@@ -33,6 +33,11 @@ fn now() -> f64 {
         .unwrap_or(0.0)
 }
 
+/// `v2.0.0` or `2.0.0` and nothing else (a FLE 2 release is never a test build).
+fn plain_tag(t: &str) -> bool {
+    regex::Regex::new(r"^v?\d+\.\d+\.\d+$").unwrap().is_match(t)
+}
+
 fn safe_tag(t: &str) -> bool {
     regex::Regex::new(r"^v?\d+\.\d+\.\d+(?:[-.][A-Za-z0-9.]{1,20})?$")
         .unwrap()
@@ -72,7 +77,7 @@ pub fn pick_fle2(releases: &Value) -> Option<Value> {
             continue;
         }
         let tag = rel["tag_name"].as_str().unwrap_or("");
-        let Some(key) = version_key(tag).filter(|k| safe_tag(tag) && k.3 && k.0 >= 2) else {
+        let Some(key) = version_key(tag).filter(|k| plain_tag(tag) && k.3 && k.0 >= 2) else {
             continue;
         };
         if best.as_ref().is_none_or(|(k, _)| key > *k) {
@@ -101,7 +106,7 @@ pub fn installer_command() -> &'static str {
 /// A found 2.x release as the notice to show, or `None` when it does not apply to this program: the tag is checked again
 /// (the file in the data folder is not trusted), the link is built from it, and a program that is 2.x itself needs no bridge.
 fn fle2_notice_from(found: &Value) -> Option<Value> {
-    let tag = found["tag"].as_str().filter(|t| safe_tag(t))?;
+    let tag = found["tag"].as_str().filter(|t| plain_tag(t))?;
     let version = tag.trim_start_matches('v');
     let current = env!("CARGO_PKG_VERSION");
     if version_key(current).is_none_or(|k| k.0 >= 2) || !is_newer(version, current) {
@@ -576,6 +581,10 @@ impl Updates {
                 .ok()
                 .and_then(|t| serde_json::from_str(&t).ok())
                 .ok_or((false, "GitHub's answer could not be read".into())),
+            // 403/429: the hourly limit of GitHub's API without sign-in; like "no network" this is tried again in an hour
+            Err(ureq::Error::Status(c, _)) if c == 403 || c == 429 => {
+                Err((true, format!("GitHub answered {c} (request limit)")))
+            }
             Err(ureq::Error::Status(c, _)) => Err((false, format!("GitHub answered {c}"))),
             Err(e) => Err((true, format!("No connection ({e})"))),
         }
@@ -630,11 +639,9 @@ impl Updates {
         let old = self.state.lock().unwrap().clone();
         let mut state = json!({"v": 1, "attempt": now(), "pre": pre, "offline": false, "error": "",
             "checked": old["checked"], "app": old["app"], "engines": old.get("engines").cloned().unwrap_or(json!([]))});
-        // the FLE 2 check keeps its own answer and clock (`check_fle2`)
+        // the FLE 2 check keeps its own answer and clock (`check_fle2`); `write_state` takes them from the file
         for k in ["fle2", "fle2_attempt", "fle2_offline"] {
-            if !old[k].is_null() {
-                state[k] = old[k].clone();
-            }
+            state[k] = old[k].clone();
         }
         let path = if pre {
             format!("{REPO}/releases?per_page=15")
@@ -662,10 +669,7 @@ impl Updates {
         } else if fle.is_empty() {
             state["engines"] = json!([]);
         }
-        let _ = std::fs::write(
-            &self.file,
-            serde_json::to_string_pretty(&state).unwrap_or_default(),
-        );
+        let state = self.write_state(&state, false);
         *self.state.lock().unwrap() = state;
     }
 
@@ -711,10 +715,38 @@ impl Updates {
             // the old answer stays; a failed try is not shown
             Err((offline, _)) => s["fle2_offline"] = json!(offline),
         }
-        let _ = std::fs::write(
-            &self.file,
-            serde_json::to_string_pretty(&*s).unwrap_or_default(),
-        );
+        let merged = self.write_state(&s, true);
+        *s = merged;
+    }
+
+    /// Save the state without losing what another FLE Link (a terminal and a Studio can run together) wrote meanwhile:
+    /// the file is read again first. `fle2_ours`: the FLE 2 answer is ours and everything else is the file's; otherwise
+    /// everything is ours and the FLE 2 answer is the file's. Written to a file of its own and renamed over the old one.
+    /// Returns what is saved.
+    fn write_state(&self, ours: &Value, fle2_ours: bool) -> Value {
+        const FLE2_KEYS: [&str; 3] = ["fle2", "fle2_attempt", "fle2_offline"];
+        let disk = std::fs::read_to_string(&self.file)
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .filter(|v| v["v"] == 1)
+            .unwrap_or(json!({"v": 1}));
+        let (mut out, from) = if fle2_ours {
+            (disk, ours)
+        } else {
+            (ours.clone(), &disk)
+        };
+        for k in FLE2_KEYS {
+            out[k] = from[k].clone();
+        }
+        out["v"] = json!(1);
+        let tmp = self
+            .file
+            .with_extension(format!("{}.tmp", std::process::id()));
+        let text = serde_json::to_string_pretty(&out).unwrap_or_default();
+        if std::fs::write(&tmp, text).is_ok() && std::fs::rename(&tmp, &self.file).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
+        out
     }
 
     /// The FLE 2.0 notice, or `None` (checks off, no 2.x release found, this program is 2.x already). `later` says the
@@ -730,6 +762,17 @@ impl Updates {
         Some(n)
     }
 
+    #[cfg(test)]
+    fn fle2_due_for_test(&self) -> bool {
+        let s = self.state.lock().unwrap();
+        let wait = if s["fle2_offline"] == true {
+            RETRY_OFFLINE
+        } else {
+            CHECK_EVERY
+        };
+        now() - s["fle2_attempt"].as_f64().unwrap_or(0.0) >= wait
+    }
+
     fn fle2_later(&self) -> String {
         std::fs::read_to_string(&self.later_file)
             .map(|t| t.trim().to_string())
@@ -740,7 +783,7 @@ impl Updates {
     pub fn dismiss_fle2(&self) -> Result<(), String> {
         let found = self.state.lock().unwrap()["fle2"].clone();
         let Some(n) = fle2_notice_from(&found) else {
-            return Ok(());
+            return Err("No FLE 2.0 release is known yet, so there is nothing to put off.".into());
         };
         std::fs::write(
             &self.later_file,
@@ -1039,11 +1082,16 @@ pub fn cli(
     );
     let current = env!("CARGO_PKG_VERSION");
     // the bridge to FLE 2.0: said under the answer, only when a 2.x release exists (a failed look is not mentioned)
-    let bridge = match u.fetch_fle2() {
-        Ok(Some(f)) => fle2_notice_from(&f)
+    // (the same switches and the same daily answer as the screens: Settings, FLE_NO_UPDATE, one request a day)
+    let bridge = if std::env::var_os("FLE_NO_UPDATE").is_some_and(|v| !v.is_empty()) {
+        String::new()
+    } else {
+        let config =
+            Value::Object(crate::settings::Config::load(&data_dir.join("settings.json")).data);
+        u.check_fle2(&config, false);
+        u.fle2_view(&config)
             .map(|n| format!("\n\n{}", fle2_text(&n)))
-            .unwrap_or_default(),
-        _ => String::new(),
+            .unwrap_or_default()
     };
     if !is_newer(version, current) {
         return Ok(format!("FLE Link {current} is the newest version.{bridge}"));
@@ -1472,6 +1520,10 @@ mod tests {
 
     /// A GitHub that answers every request with `body` (the fake release feed); returns its address.
     fn feed(body: &str) -> String {
+        feed_with(200, body)
+    }
+
+    fn feed_with(code: u16, body: &str) -> String {
         use std::io::{Read, Write};
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = l.local_addr().unwrap();
@@ -1483,7 +1535,7 @@ mod tests {
                 let _ = s.read(&mut buf);
                 let _ = write!(
                     s,
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                     body.len()
                 );
             }
@@ -1597,6 +1649,88 @@ mod tests {
         saved["fle2"] = json!({"version": "2.0.2", "tag": "v2.0.2\"><script>", "url": "x"});
         std::fs::write(d.join("flelink-update-check.json"), saved.to_string()).unwrap();
         assert!(Updates::new(&d, &base).fle2_view(&checks_on()).is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_rate_limit_is_tried_again_in_an_hour_and_keeps_the_old_answer() {
+        let d = bridge_home("limit");
+        let ok = Updates::new(&d, &feed(r#"[{"tag_name": "v2.0.0"}]"#));
+        ok.check_fle2(&checks_on(), true);
+        assert!(ok.fle2_view(&checks_on()).is_some());
+        for code in [403, 429] {
+            let u = Updates::new(&d, &feed_with(code, r#"{"message": "rate limit"}"#));
+            u.state.lock().unwrap()["fle2_attempt"] = json!(now() - 100.0);
+            u.check_fle2(&checks_on(), true);
+            let saved: Value = serde_json::from_str(
+                &std::fs::read_to_string(d.join("flelink-update-check.json")).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(saved["fle2_offline"], true, "{code}");
+            assert_eq!(saved["fle2"]["version"], "2.0.0");
+            // an hour is the wait now, not a day: an attempt 2 hours ago is due again, one 30 minutes ago is not
+            let mut s = saved.clone();
+            s["fle2_attempt"] = json!(now() - 1800.0);
+            *u.state.lock().unwrap() = s.clone();
+            assert!(!u.fle2_due_for_test());
+            s["fle2_attempt"] = json!(now() - 7200.0);
+            *u.state.lock().unwrap() = s;
+            assert!(u.fle2_due_for_test());
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn two_programs_do_not_overwrite_each_others_answers() {
+        let base = feed(r#"[{"tag_name": "v2.0.0"}, {"tag_name": "v0.1.1"}]"#);
+        let d = bridge_home("two");
+        // both started before either wrote anything
+        let studio = Updates::new(&d, &base);
+        let terminal = Updates::new(&d, &base);
+        terminal.check_fle2(&checks_on(), true);
+        // the Studio's own check writes its whole state; the terminal's FLE 2 answer must survive it
+        studio.check(&checks_on(), &[], true).unwrap();
+        let saved: Value = serde_json::from_str(
+            &std::fs::read_to_string(d.join("flelink-update-check.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(saved["fle2"]["version"], "2.0.0");
+        assert!(saved["app"].is_object());
+        assert_eq!(studio.fle2_view(&checks_on()).unwrap()["version"], "2.0.0");
+        // and the other way round: the terminal writes its answer without dropping the Studio's
+        let again = Updates::new(&d, &base);
+        again.state.lock().unwrap()["fle2_attempt"] = json!(now() - 100.0);
+        again.check_fle2(&checks_on(), true);
+        let saved: Value = serde_json::from_str(
+            &std::fs::read_to_string(d.join("flelink-update-check.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(saved["app"].is_object() && saved["checked"].is_number());
+        // nothing is left beside the file
+        let left: Vec<String> = std::fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.ends_with(".tmp"))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn only_plain_release_tags_count_as_fle2_and_later_needs_a_release() {
+        assert!(pick_fle2(
+            &json!([{"tag_name": "v2.0.0.1"}, {"tag_name": "v2.0.0-1"}, {"tag_name": "v2.0.0+x"}])
+        )
+        .is_none());
+        assert_eq!(
+            pick_fle2(&json!([{"tag_name": "v2.0.0.1"}, {"tag_name": "v2.0.0"}])).unwrap()["tag"],
+            "v2.0.0"
+        );
+        // "not now" with no release known writes nothing and says so (the screen then does not claim it did)
+        let d = bridge_home("nolater");
+        assert!(bridge_later(&d).is_err());
+        assert!(!d.join(FLE2_LATER).exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 

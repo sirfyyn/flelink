@@ -12,7 +12,10 @@
   "Not now" is remembered for that version (`flelink-fle2-later` in the data folder); a newer 2.x asks again. It is part
   of the daily update check (same switch in Settings, `FLE_NO_UPDATE` too): one more request to GitHub's release list of
   FastLocalExperts, with its own answer in `flelink-update-check.json`. A 2.x release is never taken for an engine build
-  any more: engine updates and the engine choice skip every release from 2.0 on.
+  any more: engine installs (also without a recipe, which now takes the newest dense release instead of "the latest
+  release"), engine updates and the choice among installed engines skip every release from 2.0 on. A request limit
+  (HTTP 403/429) of GitHub is tried again after an hour; `flelink update` follows the Settings switch, `FLE_NO_UPDATE` and
+  the once-a-day answer; two FLE Links running together no longer overwrite each other's answer in the file.
 
 - **Lists judge by the card's total memory; only a start looks at what is free.** Wrong: after the MoE fit check (0.1.25)
   a model could read "fits" in one hour and "too big" in the next on the same machine, which looked like the check

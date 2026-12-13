@@ -2351,7 +2351,7 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
         ("POST", "/api/update/dismiss") => r.json(MAX_JSON).and_then(|body| {
             // "not now" to FLE 2.0 (kept in its own file, not in the settings)
             if body.get("fle2") == Some(&json!(true)) {
-                st.updates.dismiss_fle2().map_err(|e| ApiError(500, e))?;
+                st.updates.dismiss_fle2().map_err(|e| ApiError(409, e))?;
             }
             let version = body.get("version").filter(|v| py_truthy(v)).map(py_str).unwrap_or_default();
             let patch = st.updates.dismiss_patch(&version, body.get("engines") == Some(&json!(true)));

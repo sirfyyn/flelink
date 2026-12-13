@@ -626,11 +626,14 @@ impl App {
             }
             KeyCode::Char('l') if self.fle2.is_some() => {
                 self.err = None;
+                // only what was saved is claimed: on an error the line stays and says why
                 self.info = Some(match flelink_api::updates::bridge_later(&self.home) {
-                    Ok(()) => "OK. FLE 2.0 is not mentioned again until a newer 2.x is out; this version keeps working.".into(),
+                    Ok(()) => {
+                        self.fle2 = None;
+                        "OK. FLE 2.0 is not mentioned again until a newer 2.x is out; this version keeps working.".into()
+                    }
                     Err(e) => format!("Could not save that: {e}"),
                 });
-                self.fle2 = None;
             }
             _ => {}
         }
@@ -1347,6 +1350,35 @@ mod screen_tests {
             "2.0.0"
         );
         let _ = std::fs::remove_dir_all(&home);
+
+        // nothing could be saved (no release in the file): the line stays and no "OK" is said
+        let bare = std::env::temp_dir().join(format!("flelink-tui-fle2b-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bare);
+        std::fs::create_dir_all(&bare).unwrap();
+        let mut app = new_app(&bare);
+        app.looked = true;
+        app.on_msg(Msg::Fle2(Some(flelink_api::updates::Fle2Notice {
+            version: "2.0.0".into(),
+            url: String::new(),
+            command: flelink_api::updates::installer_command().into(),
+        })));
+        app.on_key(KeyCode::Char('l'), KeyModifiers::NONE);
+        assert!(app.fle2.is_some());
+        let said = app.info.clone().unwrap();
+        assert!(
+            said.starts_with("Could not save") && !said.contains("OK"),
+            "{said}"
+        );
+        assert!(!bare.join("flelink-fle2-later").exists());
+        // the startup line fits 80 columns
+        let line = text(&render(&mut app))
+            .lines()
+            .find(|l| l.contains("FLE 2.0 is out"))
+            .unwrap()
+            .trim_end()
+            .to_string();
+        assert!(line.chars().count() <= 80, "{line}");
+        let _ = std::fs::remove_dir_all(&bare);
     }
 
     #[test]

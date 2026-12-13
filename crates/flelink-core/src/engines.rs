@@ -143,7 +143,7 @@ pub fn pick_tag<'a>(
 ) -> Option<String> {
     tags.into_iter()
         .filter(|t| stable(t) && crate::recipe::EngineLine::of(t).is_some() && spec.admits(t))
-        .filter(|t| crate::recipe::engine_version(t).is_none_or(|v| v.0 < 2))
+        .filter(|t| !crate::recipe::is_fle2(t))
         .max_by_key(|t| crate::recipe::engine_version(t))
         .map(str::to_string)
 }
@@ -351,7 +351,7 @@ pub fn version_key(name: &str) -> Vec<u64> {
 
 /// The newest installed build of a variant (by its version, not by name order).
 pub fn newest_installed(dir: &Path, variant_id: &str) -> Option<(String, PathBuf)> {
-    newest_installed_where(dir, variant_id, |_| true)
+    newest_installed_where(dir, variant_id, |n| !crate::recipe::is_fle2(n))
 }
 
 /// The newest installed build of a variant that a recipe may use: for an FLE variant only builds of the recipe's line
@@ -544,6 +544,15 @@ pub fn fle_signed_sha(tag: &str, asset: &str) -> Result<Option<String>> {
     crate::signature::fle_sha(tag, asset, &get)
 }
 
+/// What an FLE engine install without a recipe takes: the newest release of the dense line (what "latest" meant until
+/// FLE 2.x existed). Never "the latest release": that can be a FLE 2.x package, which is no engine build for FLE Link 0.1.x.
+pub fn fallback_spec() -> crate::recipe::EngineSpec {
+    crate::recipe::EngineSpec {
+        line: crate::recipe::EngineLine::Dense,
+        ..Default::default()
+    }
+}
+
 /// Download and unpack an engine; returns the path of its llama-server. With a recipe's engine spec an FLE engine is the
 /// newest release of the recipe's line (see [`release_for`]); without one, the latest release. An FLE release is checked
 /// against its signed checksums, any other against the SHA-256 GitHub publishes.
@@ -557,10 +566,20 @@ pub fn install(
     let r = crate::adapter::release_of(v.kind)
         .with_context(|| format!("FLE Link does not install the {} engine", v.kind))?;
     let (repo, tag) = (r.repo, r.default_tag);
-    let rel = match spec.filter(|_| tag.is_none() && repo == crate::adapter::FLE_REPO) {
-        Some(sp) => release_in_line(repo, sp)?,
-        None => release(repo, tag)?,
+    // an FLE engine is always the newest release of a line (the recipe's, else the default one), never "the latest
+    // release": that can be a FLE 2.x package, which is not an engine build for this program
+    let default_spec = fallback_spec();
+    let rel = if tag.is_none() && repo == crate::adapter::FLE_REPO {
+        release_in_line(repo, spec.unwrap_or(&default_spec))?
+    } else {
+        release(repo, tag)?
     };
+    if repo == crate::adapter::FLE_REPO && crate::recipe::is_fle2(&rel.tag_name) {
+        bail!(
+            "{} is FLE 2.0, a package with its own installer, not an engine build for FLE Link 0.1.x",
+            rel.tag_name
+        );
+    }
     let asset = pick(&rel.assets, v, &s.os, &s.arch).with_context(|| {
         format!(
             "no {} build for {}-{} in {repo} {}",
@@ -782,6 +801,55 @@ mod version_tests {
             label: "FLE engine (NVIDIA CUDA)",
             why: "",
         }
+    }
+
+    #[test]
+    fn fle2_is_no_engine_build_not_to_install_and_not_the_newest_installed() {
+        use crate::recipe::{is_fle2, EngineLine, EngineSpec};
+        // an install without a recipe takes the newest dense release, never a 2.x "latest"
+        let tags = ["v2.0.0", "v1.5.0", "v1.3.1", "v1.2.7"];
+        assert_eq!(pick_tag(tags, &fallback_spec()).as_deref(), Some("v1.5.0"));
+        assert_eq!(pick_tag(["v2.0.0", "v2.1.3"], &fallback_spec()), None);
+        // the rule is in the lines themselves
+        assert!(
+            is_fle2("v2.0.0")
+                && is_fle2("fle-cuda-v2.1.0")
+                && is_fle2("/x/fle-cuda-v2.0.0/bin/llama-server")
+        );
+        assert!(!is_fle2("v1.5.0") && !is_fle2("upstream-cuda-b11540"));
+        assert_eq!(EngineLine::of("fle-cuda-v2.0.0"), None);
+        assert!(!EngineLine::Dense.admits("fle-cuda-v2.0.0"));
+        assert!(!EngineSpec::default().admits("v2.0.0"));
+        // an installed engines/fle-cuda-v2.0.0 is never "the newest dense" nor the newest at all
+        let home = std::env::temp_dir().join(format!("fle-v2-{}", std::process::id()));
+        for n in ["fle-cuda-v1.5.0", "fle-cuda-v2.0.0"] {
+            let d = home.join("engines").join(n).join("bin");
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(
+                d.join(if cfg!(windows) {
+                    "llama-server.exe"
+                } else {
+                    "llama-server"
+                }),
+                "x",
+            )
+            .unwrap();
+        }
+        let dense = EngineSpec {
+            line: EngineLine::Dense,
+            ..EngineSpec::default()
+        };
+        assert_eq!(
+            newest_installed_for(&home, &fle_variant(), &dense)
+                .unwrap()
+                .0,
+            "fle-cuda-v1.5.0"
+        );
+        assert_eq!(
+            newest_installed(&home, "fle-cuda").unwrap().0,
+            "fle-cuda-v1.5.0"
+        );
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
