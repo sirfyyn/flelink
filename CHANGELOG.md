@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Tess loads as Tess.** "Load" on Tess' main file (on the welcome page, in the model menu, in the library) started
+  the bare GGUF without its draft head and n-gram table, and every recipe start remembers just that file as the last
+  model. The main file of a recipe that brings files of its own now starts as that recipe. The library also listed
+  Tess' draft head, vision projector and n-gram table as models of their own ("4 in your library"); they are side files
+  now, and Tess has one entry.
+- **Tess is called Tess.** The GGUF files say `general.name = "Hf"` (the folder a converter read from), and FLE Link
+  showed "Hf" in the title, the model menu and the card at the bottom left. Placeholder names like that are skipped, and
+  a recipe's main file is called by the recipe's short name ("Tess 35B-A3B (Qwen 4)"), in the terminal too.
+- **Live speed while an answer is written, with a real engine.** FLE adds to its token counter only when an answer ends,
+  so the terminal's live column showed 0 and the web page's Generation tile nothing until the answer was done. Both now
+  take the speed from the busy slot while it writes (279 tok/s after one second with Llama 3.2 1B on FLE v1.5.1, where
+  it showed nothing before), and the counters give the exact number once the answer is done. The terminal's live column
+  also shows the context and the GPU memory with engines that do not report them (the dense line).
+
 - **The time on a message and the notes under an answer follow your language.** "just now", "3 min ago" and notes like
   "Answered without tools" stayed English in every language, because the chat's messages are left out of the page's
   translation on purpose; they are translated where they are drawn now.
