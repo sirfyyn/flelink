@@ -18,7 +18,10 @@ pub struct SysInfo {
     pub disk_free_bytes: u64,
     pub avx2: bool,
     pub gpus: Vec<Gpu>,
-    /// Memory the GPU may use: unified memory limit on Apple Silicon, VRAM of the biggest NVIDIA card otherwise.
+    /// Memory the GPU may use: unified memory limit on Apple Silicon, TOTAL VRAM of the biggest visible NVIDIA card
+    /// otherwise. Never the free part: every list and fit verdict goes by this, so it must not move with what other
+    /// programs hold right now. A start that needs the memory now reads the free part itself (`launch::nvidia_gpus`,
+    /// `fitcheck::busy_hint`).
     pub gpu_usable_bytes: u64,
 }
 
