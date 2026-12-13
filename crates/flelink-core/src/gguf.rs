@@ -1092,15 +1092,16 @@ mod split_expert_tests {
 /// Whether a GGUF's `general.name` says anything: converters often write the folder they read from ("hf", "model",
 /// "merged", "output"), and Tess' files say "Hf" (13 Dec 2026). Then the file name is the better name.
 pub fn useful_name(name: &str) -> bool {
-    let t = name.trim();
-    let low = t.to_lowercase();
-    t.chars().count() >= 4
+    let low = name.trim().to_lowercase();
+    !low.is_empty()
         && ![
+            "hf",
             "model",
             "models",
             "merged",
             "output",
             "out",
+            "tmp",
             "temp",
             "base",
             "converted",
@@ -1116,10 +1117,16 @@ mod name_tests {
 
     #[test]
     fn a_folder_name_is_not_a_model_name() {
-        for bad in ["Hf", "hf", "model", "Merged", " output ", "", "abc"] {
+        for bad in ["Hf", "hf", "model", "Merged", " output ", ""] {
             assert!(!useful_name(bad), "{bad}");
         }
-        for good in ["Qwen4 35B A3B", "Llama 3.2 1B Instruct", "Gemma"] {
+        for good in [
+            "Qwen4 35B A3B",
+            "Llama 3.2 1B Instruct",
+            "Gemma",
+            "Big",
+            "Phi",
+        ] {
             assert!(useful_name(good), "{good}");
         }
     }

@@ -359,15 +359,19 @@ impl Library {
             .iter()
             .map(|p| p["size"].as_u64().unwrap_or(0))
             .sum();
-        json!({
+        let mut out = json!({
             "id": model_id(first), "name": name, "file": fname, "path": first.to_string_lossy(),
             "folder": first.parent().unwrap_or(Path::new("")).to_string_lossy(), "parts": part_info, "size": size, "complete": complete,
             "source": source, "catalog_id": cat.map(|c| c["id"].clone()).unwrap_or(Value::Null), "kind": kind(&fname), "info": info, "error": error,
-            "recipe": recipe_of_main(&fname).map(Value::from).unwrap_or(Value::Null),
             "mtp": {"supported": mtp_ok, "head": if mtp_ok { find(head_name).map(Value::from).unwrap_or(Value::Null) } else { Value::Null },
                     "vocab": if mtp_ok { find(vocab_name).map(Value::from).unwrap_or(Value::Null) } else { Value::Null }},
             "sampling": cat.map(|c| c["sampling"].clone()).unwrap_or(json!({})),
-        })
+        });
+        // only on a recipe's main file, so every other entry stays as the Python studio wrote it
+        if let Some(id) = recipe_of_main(&fname) {
+            out["recipe"] = json!(id);
+        }
+        out
     }
 
     /// A model by id or by path.
