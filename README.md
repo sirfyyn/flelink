@@ -42,6 +42,8 @@ curl -fsSL https://flelink.run/install.sh | sh     # macOS, Linux
 irm https://flelink.run/install.ps1 | iex          # Windows
 ```
 
+If FLE Link saves you time, a ⭐ helps others find it. Questions and measurements from your machine are welcome in Issues.
+
 One file. No Python, no git, no sudo. The program is checked against its SHA-256 and lands in your user folder.
 On a machine with a screen the installer asks whether to add the desktop app (macOS: `~/Applications/FLE Link.app`, Linux:
 an AppImage with a menu entry, Windows: its setup), checked against the release's `SHA256SUMS`; `--app` / `--no-app`
