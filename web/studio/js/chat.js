@@ -425,7 +425,10 @@ function mountDirect(main, chatId, { seg }) {
       return box;
     }
     const hasModel = models.length > 0;
-    const first = models.find((m) => m.id === st.settings?.last_model) || models[0];
+    // the last model (an id, or the path a recipe start remembers), else the biggest one a recipe made, else the first
+    const lastId = st.settings?.last_model;
+    const first = models.find((m) => lastId && (m.id === lastId || m.path === lastId))
+      || models.filter((m) => m.recipe).sort((a, b) => (b.size || 0) - (a.size || 0))[0] || models[0];
     box.append(
       h("div", { class: "hero-mark", style: { width: "44px", height: "44px" } }, mark(44)),
       // the model this machine has, not a showcase model that may not fit it
@@ -1173,6 +1176,9 @@ function mountDirect(main, chatId, { seg }) {
   async function loadModel(id) {
     try {
       const st = await withEngine(() => post("/api/engine/start", { model: id }));
+      // a recipe's main file starts as its recipe, which may first install its engine or check the files (13 Dec 2026)
+      if (st?.installing) { toast(st.message); navigate("/engine"); return; }
+      if (st?.checking) { toast(st.message); return; }
       store.engine = st;
       emit("engine");
       toast("Loading the model. This can take a few minutes for large files.");

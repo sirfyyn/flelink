@@ -787,7 +787,13 @@ impl App {
         let my = self.live_gen.fetch_add(1, Ordering::SeqCst) + 1;
         self.live = running::Live::default();
         let (tx, gen, base) = (self.tx.clone(), self.live_gen.clone(), r.base.clone());
-        std::thread::spawn(move || running::poll(&base, &gen, my, &tx));
+        let n_nvidia = self
+            .sys
+            .gpus
+            .iter()
+            .filter(|g| g.vendor == "nvidia")
+            .count();
+        std::thread::spawn(move || running::poll(&base, &gen, my, &tx, n_nvidia));
     }
 
     /// Load a row of the table (or of the Start screen): refused before anything is downloaded when it is too big.
