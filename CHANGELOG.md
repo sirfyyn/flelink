@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Recently used models first.** The Start screen of `flelink` lists the models you started there before (up to
+  three, newest first) above the suggestion, each with the speed of your last reply measured on this computer and
+  when you used it. Enter starts the first one again. The list is kept in `<data>/recent.json`.
+
 - **`q` can leave the model running.** In `flelink`, `q` with a model of yours loaded now asks first. Enter keeps the
   model running in the background on its API, also after the terminal is closed; `s` stops it, as before. The next
   `flelink` opens that model first, and `q` then `s` (or Ctrl+E) stops it there. A terminal closed without `q` still

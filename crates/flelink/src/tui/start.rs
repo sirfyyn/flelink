@@ -1,7 +1,7 @@
 //! Screen 1, Start: what runs now, the model suggested for this computer with its measured speed, and the actions. The
 //! machine page (`m`) is drawn here too.
 use super::draw::{self, bold, fg, pad, DIM, FAINT, FG, G, GREEN, PINK, RED, WHITE, YELLOW};
-use super::{pick, App, StartItem};
+use super::{pick, recent, App, StartItem};
 use flelink_core::{engines, system};
 
 impl App {
@@ -58,14 +58,29 @@ impl App {
                 );
             }
         }
-        g.put(2, 5, "For this computer", bold(WHITE));
         let items = self.start_items();
         self.start_sel = self.start_sel.min(items.len().saturating_sub(1));
-        let mut y = 6;
-        let mut gap = false;
+        // headings: "Recently used" over the models started here before, "For this computer" over the suggestions
+        let mut y = 5;
+        let (mut said_recent, mut said_for, mut gap) = (false, false, false);
         for (i, it) in items.iter().enumerate() {
+            if matches!(it, StartItem::Recent(_)) && !said_recent {
+                g.put(2, y, "Recently used", bold(WHITE));
+                y += 1;
+                said_recent = true;
+            }
+            if matches!(it, StartItem::Recipe(_) | StartItem::Models) && !said_for {
+                if said_recent {
+                    y += 1;
+                }
+                g.put(2, y, "For this computer", bold(WHITE));
+                y += 1;
+                said_for = true;
+            }
             if matches!(it, StartItem::Models) && !gap {
-                y += 1; // the actions after the models
+                if items.iter().any(|x| matches!(x, StartItem::Recipe(_))) {
+                    y += 1; // the actions after the models
+                }
                 gap = true;
             }
             if y + 5 >= h {
@@ -94,6 +109,7 @@ impl App {
                     g.put(4, y, &format!("Back to loading {name}"), name_st);
                 }
                 StartItem::Recipe(r) => self.start_recipe_row(g, y, r, sel),
+                StartItem::Recent(r) => self.start_recent_row(g, y, r, sel),
                 StartItem::Models => {
                     g.put(4, y, "Choose another model", name_st);
                 }
@@ -154,6 +170,42 @@ impl App {
         );
     }
 
+    /// A model started here before: name, the speed of your last reply with it, when, fit and download.
+    fn start_recent_row(&self, g: &mut G, y: u16, i: usize, sel: bool) {
+        let row = &self.rows[i];
+        let used = self.recent.iter().find(|u| u.id == row.recipe.id);
+        g.put(
+            4,
+            y,
+            &pad(row.name(), 36),
+            if sel { bold(WHITE) } else { fg(FG) },
+        );
+        match used.and_then(|u| u.tok_s) {
+            Some(t) => g.put(
+                41,
+                y,
+                &pad(&format!("{t:.1} tok/s"), 13),
+                fg(if sel { FG } else { DIM }),
+            ),
+            None => g.put(41, y, &pad("–", 13), fg(FAINT)),
+        };
+        let when = used.map(|u| recent::ago(u.at)).unwrap_or_default();
+        let what = if used.is_some_and(|u| u.tok_s.is_some()) {
+            format!("yours · {when}")
+        } else {
+            when
+        };
+        g.put(54, y, &pad(&what, 20), fg(FAINT));
+        let (fit, col) = fit_word(row.fit.verdict);
+        let x = g.put(75, y, fit, fg(col));
+        let dl = if row.missing == 0 {
+            "on disk".to_string()
+        } else {
+            format!("{} to download", draw::gb(row.missing))
+        };
+        g.put(x, y, &format!(" · {dl}"), fg(FAINT));
+    }
+
     /// A model row of the Start screen: name, measured speed, where it was measured, fit and download.
     fn start_recipe_row(&self, g: &mut G, y: u16, i: usize, sel: bool) {
         let row = &self.rows[i];
@@ -200,6 +252,22 @@ impl App {
     /// Two lines about the selected Start item.
     fn start_explain(&self, it: Option<StartItem>) -> (String, String) {
         match it {
+            Some(StartItem::Recent(i)) => {
+                let row = &self.rows[i];
+                let used = self.recent.iter().find(|u| u.id == row.recipe.id);
+                let first = format!(
+                    "Enter starts {} as last time ({}).",
+                    row.name(),
+                    used.map(|u| recent::ago(u.at)).unwrap_or_default()
+                );
+                let second = match used.and_then(|u| u.tok_s) {
+                    Some(t) => format!(
+                        "{t:.1} tok/s is the speed of your last reply with it, measured here; the recipe's own number is in the model list."
+                    ),
+                    None => "No reply measured yet: the speed shows after the first answer.".into(),
+                };
+                (first, second)
+            }
             Some(StartItem::Recipe(i)) => {
                 let row = &self.rows[i];
                 let r = &row.recipe;
