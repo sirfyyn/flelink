@@ -2,11 +2,11 @@
 // engines, connecting to a server that already runs, and the live log.
 
 import { get, post } from "./api.js";
-import { emit, on, refreshState, store, topbar, withEngine } from "./app.js";
+import { emit, isExpert, on, refreshState, setView, store, topbar, withEngine } from "./app.js";
 import { explainBlock, flagTitle, loadFlagTable } from "./flags.js";
-import { loadStyle, mountBest } from "./tuner.js";
 import { clear, confirmDialog, copyButton, copyText, debounce, fmt, h, icon, patch, stateBadge, toast } from "./ui.js";
 import { tr } from "./i18n.js";
+import { renderCockpit } from "./cockpit.js";
 
 const PLACEHOLDERS = [
   ["{engine}", "The llama-server of the engine picked for this profile"],
@@ -23,37 +23,36 @@ const PLACEHOLDERS = [
 const CONTEXTS = [4096, 8192, 16384, 32768, 65536, 131072, 262144];
 const NEW_COMMAND = "{engine} -m {model} -c {context} -t {threads} --jinja";
 
-let savedMode = "simple";
-try { savedMode = localStorage.getItem("fle-engine-mode") === "advanced" ? "advanced" : "simple"; } catch { /* storage blocked */ }
-
 export function mount(main) {
   const unsub = [];
-  loadStyle();
   loadFlagTable().then(() => { if (preview) renderPreview(); });
-  let mode = savedMode; // simple: model, Best for my machine, Start; advanced: every setting and profile
-  const modeSwitch = h("div", { class: "mode-switch", role: "group", "aria-label": "Settings view" });
-  function renderMode() {
-    clear(modeSwitch, [["simple", "Simple"], ["advanced", "Advanced"]].map(([m, label]) => h("button", {
-      class: mode === m ? "on" : "", "aria-pressed": String(mode === m), "data-mode": m, onclick: () => setMode(m) }, label)));
-  }
+  // simple: model, Start; advanced: every setting and profile. It follows the view switch at the top of every page
+  // (app.js, decision 2077: normal = simple, expert = advanced); the page had a switch of its own until 12 Dec 2026.
+  let mode = isExpert() ? "advanced" : "simple";
   function setMode(m) {
-    mode = savedMode = m;
-    try { localStorage.setItem("fle-engine-mode", m); } catch { /* storage blocked */ }
-    renderMode();
+    mode = m;
     applyMode();
     renderLaunch(true);
     if (preview) renderPreview();
+    // these three show less in Simple (see applyMode)
+    renderConnect();
+    renderRequests();
+    renderFle();
   }
+  // Simple is the model, Start, the cockpit, the address for tools once a model runs, and the log (12 Dec 2026: it also
+  // had the command preview, the FLE card with the cockpit's numbers again, the request table and the tool setup before
+  // any model was loaded). Advanced has all of it.
   function applyMode() {
     const adv = mode === "advanced";
-    for (const k of ["profiles", "engines", "attach"]) boxes[k].hidden = !adv;
+    for (const k of ["profiles", "engines", "attach", "preview"]) boxes[k].hidden = !adv;
+    launchRow.classList.toggle("two", adv);
   }
   const boxes = {
     status: h("div", { class: "card pad-lg" }),
+    cockpit: h("section", { class: "card cockpit", "aria-label": "Cockpit: what the engine does now" }),
     fle: h("div", { class: "card" }),
     connect: h("div", { class: "card" }),
     requests: h("div", { class: "card" }),
-    best: h("div", { class: "card" }),
     launch: h("div", { class: "card" }),
     preview: h("div", { class: "card sticky-side" }),
     profiles: h("div", { class: "card" }),
@@ -61,16 +60,16 @@ export function mount(main) {
     attach: h("div", { class: "card" }),
     log: h("div", { class: "card" }),
   };
+  const launchRow = h("div", { class: "grid" }, boxes.launch, boxes.preview);
   main.replaceChildren(topbar("Engine"), h("div", { class: "page" }, h("div", { class: "page-inner" },
     h("div", { class: "page-head" }, h("div", null, h("h2", null, "Engine"),
-      h("p", null, "FLE Link runs llama-server for you. Every start is a plain command that you can read, copy and change; "
-        + "a profile keeps a command of your own, placeholders and all.")), modeSwitch),
+      h("p", null, "Start a model and watch what the engine does while it answers. The expert view shows every setting, the exact command and other engines."))),
     boxes.status,
+    boxes.cockpit,
     boxes.fle,
     boxes.connect,
     boxes.requests,
-    boxes.best,
-    h("div", { class: "grid two" }, boxes.launch, boxes.preview),
+    launchRow,
     boxes.profiles,
     h("div", { class: "grid two" }, boxes.engines, boxes.attach),
     boxes.log)));
@@ -81,7 +80,6 @@ export function mount(main) {
   let preview = null;
   let previewError = "";
   let previewFixes = [];
-  let previewChips = []; // [{label, value, tone}] from the plan answer: the facts in one row above the command
   let previewSpec = null; // {applies, reason} from the plan answer; null = not known yet, the menu stays usable
   let checkResult = null;
   let moreOpen = false; // "More: expert cache ..." stays open when the form is rebuilt (for example by a plan answer)
@@ -146,7 +144,6 @@ export function mount(main) {
     preview = answer.ok ? answer.plan : null;
     previewError = answer.ok ? "" : answer.error;
     previewFixes = answer.fixes || [];
-    previewChips = answer.ok ? answer.summary || [] : [];
     const wasOff = previewSpec?.applies === false;
     previewSpec = answer.speculation || null;
     renderPreview();
@@ -335,13 +332,12 @@ export function mount(main) {
   // ------------------------------------------------------------------------------------------- start settings
 
   function renderLaunch(force = false) {
-    // the tuner measures a model; with none chosen yet it only adds a card to read past
-    if (boxes.best) boxes.best.hidden = !sel.model;
     if (!force && typingIn(boxes.launch)) return; // do not rebuild the form under the cursor
     const st = settings();
     const L = st.launch || {};
     const models = usableModels();
     const profiles = store.state?.profiles || [];
+    boxes.launch.hidden = false; // Simple hides it while attached to a server of its own (renderSimpleLaunch)
     if (mode === "simple") { renderSimpleLaunch(L, models); return; }
     const nvidia = (store.state?.system?.gpus || []).filter((g) => g.vendor === "nvidia");
 
@@ -421,6 +417,9 @@ export function mount(main) {
   }
 
   function renderSimpleLaunch(L, models) {
+    // attached to a server FLE Link did not start: its model and context are that server's, the form has nothing to set
+    boxes.launch.hidden = store.engine?.state === "attached";
+    if (boxes.launch.hidden) return;
     const modelSel = h("select", { class: "select", disabled: !models.length,
       onchange: (e) => { sel.model = e.target.value; save({ last_model: sel.model }); renderStatus(); refreshPreview(); bestCard?.reload(); } },
       models.length ? models.map((m) => h("option", { value: m.id, selected: m.id === sel.model }, `${m.name} · ${fmt.bytes(m.size)}`))
@@ -433,12 +432,15 @@ export function mount(main) {
           : `Starts with the profile “${profileName(sel.profile)}”.`))),
       h("div", { class: "stack" },
         field("Model", modelSel),
+        // no model yet: the way to one, instead of an empty list (the command card that said so is Advanced now)
+        models.length ? null : h("p", { class: "small", style: { margin: 0 } },
+          h("a", { href: "/models", "data-link": true }, "Download a model on the Models page")),
         field("Context", h("select", { class: "select", onchange: (e) => save({ launch: { context: Number(e.target.value) } }) },
           ctxOptions.map((c) => h("option", { value: c, selected: c === ctxValue }, `${fmt.ctx(c)} tokens`))),
         "Tokens the model can see at once; more needs more memory."),
         sel.profile !== "auto" ? h("button", { class: "btn", onclick: () => { sel.profile = "auto"; save({ launch: { profile: "auto" } }); renderLaunch(true); refreshPreview(); } },
           "Use automatic settings") : null,
-        h("p", { class: "small faint", style: { margin: 0 } }, "Switch to Advanced above for every setting, launch profiles, engines and servers that already run.")));
+        h("p", { class: "small faint", style: { margin: 0 } }, "Switch to Expert at the top for every setting, launch profiles, engines and servers that already run.")));
   }
 
   function field(label, control, hint = "") {
@@ -497,7 +499,6 @@ export function mount(main) {
       h("p", null, "What Start runs. Paste it into a terminal to run the engine without FLE Link.")),
     preview ? copyButton(() => preview.command, "Copy the command") : null);
     if (!preview) {
-      previewChips = [];
       clear(boxes.preview, head, previewError ? h("div", { class: "callout warn" }, icon("alert", "sm"), h("div", null, previewError)) : null,
         fixButtons());
       return;
@@ -505,8 +506,6 @@ export function mount(main) {
     const notes = (preview.notes || []).filter((n) => n !== preview.fallback); // the fallback has a callout of its own
     clear(boxes.preview, head,
       preview.fallback ? h("div", { class: "callout warn", style: { marginBottom: "10px" } }, icon("alert", "sm"), h("div", null, preview.fallback)) : null,
-      previewChips.length ? h("div", { class: "sum-chips", "aria-label": "Summary of this start" }, previewChips.map((c) => h("span",
-        { class: `sum-chip ${["ok", "warn", "info"].includes(c.tone) ? c.tone : "info"}` }, h("small", null, c.label), h("b", null, c.value)))) : null,
       h("div", { class: "cmd" }, highlightCommand(preview.command)),
       fixButtons(),
       explainBlock(preview, { open: mode === "simple" }),
@@ -857,11 +856,14 @@ export function mount(main) {
       try { model = (await fetch("/v1/models").then((r) => r.json())).data?.[0]?.id || ""; } catch { /* the card still shows the address */ }
     }
     let data;
+    // in Simple only once a model answers, and without the MCP entry (the agent that drives FLE Link is frozen, 1800)
+    const simple = mode === "simple";
+    if (simple && !up) { boxes.connect.hidden = true; return; }
     try { data = await get(`/api/connect?base=${encodeURIComponent(location.origin)}&model=${encodeURIComponent(model)}`); }
     catch { boxes.connect.hidden = true; return; }
     if (seq !== connectSeq) return;
     boxes.connect.hidden = false;
-    const tools = data.tools || [];
+    const tools = (data.tools || []).filter((x) => !(simple && x.id === "mcp"));
     const t = tools.find((x) => x.id === connectTool) || tools[0];
     if (!t) return;
     const pre = h("pre", { class: "code connect-code" }, t.text);
@@ -885,6 +887,7 @@ export function mount(main) {
   let reqBusy = false;
   async function renderRequests() {
     if (reqBusy) return;
+    if (mode !== "advanced") { boxes.requests.hidden = true; return; }
     reqBusy = true;
     let list = [];
     try { list = (await get("/api/live/requests")).requests || []; } catch { boxes.requests.hidden = true; reqBusy = false; return; }
@@ -922,8 +925,16 @@ export function mount(main) {
     try { r = await get("/api/engine/fle-status"); } catch { /* hidden below */ }
     fleBusy = false;
     const st = r?.available ? r.status : null;
-    boxes.fle.hidden = !st;
-    if (!st) return;
+    // in Simple only the engine's warnings: its numbers are the cockpit's above
+    const onlyWarn = mode !== "advanced";
+    boxes.fle.hidden = !st || (onlyWarn && !(st.warnings || []).length);
+    if (boxes.fle.hidden) return;
+    if (onlyWarn) {
+      patch(boxes.fle, h("div", { class: "card-head" }, icon("alert"), h("div", { class: "grow" }, h("h3", null, "The FLE engine reports"))),
+        ...(st.warnings || []).map((w) => h("div", { class: `callout ${w.level === "error" ? "bad" : "warn"}`, style: { marginTop: "10px" } },
+          icon("alert", "sm"), h("div", null, w.text, " ", h("code", { class: "mono" }, w.code)))));
+      return;
+    }
     const n = (v, d = 1) => (v === null || v === undefined ? "–" : Number(v).toFixed(d));
     const pct = (v) => (v === null || v === undefined ? "–" : `${Math.round(v * 100)} %`);
     const live = st.live?.since_start || {};
@@ -953,6 +964,7 @@ export function mount(main) {
 
   function renderAll() {
     syncSelection();
+    renderCockpit(boxes.cockpit);
     renderConnect();
     renderRequests();
     renderFle();
@@ -971,10 +983,11 @@ export function mount(main) {
   // every third live tick (about 3 s): answers of the Anthropic format carry no engine timings to watch for; patch()
   // leaves the table alone when nothing changed
   let reqTick = 0;
-  unsub.push(on("live", () => { if (reqTick++ % 3 === 0) { renderRequests(); renderFle(); } }));
+  unsub.push(on("live", () => { renderCockpit(boxes.cockpit); if (reqTick++ % 3 === 0) { renderRequests(); renderFle(); } }));
   unsub.push(on("enginelog", () => { if (store.engine?.log_seq !== logSeq) fetchLog(); }));
   unsub.push(on("engine", () => {
     renderStatus();
+    renderCockpit(boxes.cockpit);
     if (store.engine?.state !== lastState || store.engine?.service?.unit !== lastUnit) {
       lastState = store.engine?.state;
       lastUnit = store.engine?.service?.unit;
@@ -985,32 +998,20 @@ export function mount(main) {
     }
   }));
   unsub.push(on("downloads", () => { if (store.downloads.some((d) => d.kind === "engine")) renderEngines(); }));
-  renderMode();
   applyMode();
+  // the view switch at the top (app.js): normal is Simple here, expert is Advanced
+  unsub.push(on("view", () => setMode(isExpert() ? "advanced" : "simple")));
   // "Connect to it" from the chat: the address form lives in the advanced view
   if (new URLSearchParams(location.search).has("connect")) {
-    setMode("advanced");
+    setView("expert");
     requestAnimationFrame(() => boxes.attach.scrollIntoView({ block: "center" }));
   }
-  const bestCard = mountBest(boxes.best, {
-    model: () => sel.model,
-    profile: () => sel.profile,
-    engineRunning: () => !["stopped", "crashed"].includes(store.engine?.state) || !!store.engine?.service,
-    onUse: async (profileId) => {
-      sel.profile = profileId;
-      save({ launch: { profile: profileId } });
-      await start();
-      renderLaunch(true);
-      refreshPreview();
-    },
-  });
-  unsub.push(on("engine", () => bestCard.reload()));
   renderLogCard();
   if (store.state) renderAll();
   fetchLog();
   refreshState().catch(() => {});
 
-  return { unmount() { unsub.forEach((u) => u()); bestCard.unmount(); } };
+  return { unmount() { unsub.forEach((u) => u()); } };
 }
 
 // --------------------------------------------------------------------------------------------- helpers

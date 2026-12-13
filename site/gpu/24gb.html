@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>What runs on a 24 GB GPU: local AI models that fit · FLE Link</title>
-<meta name="description" content="Local AI models for an NVIDIA card with 24 GB: which models FLE Link fits with 32, 64 or 128 GB of RAM, the measured tokens per second and the one command for each. Biggest that fits: Qwen3.8-Flash-Next.">
+<title>What runs on a 24 GB GPU: local AI models · FLE Link</title>
+<meta name="description" content="Local AI models for a 24 GB NVIDIA card: what FLE Link fits with 32–128 GB RAM, measured speed, one command. Biggest: Qwen3.8-Flash-Next.">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://flelink.run/gpu/24gb.html">
 <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="../favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="../favicon-64.png?v=2" type="image/png" sizes="64x64">
-<meta property="og:title" content="What runs on a 24 GB GPU: local AI models that fit · FLE Link">
-<meta property="og:description" content="Local AI models for an NVIDIA card with 24 GB: which models FLE Link fits with 32, 64 or 128 GB of RAM, the measured tokens per second and the one command for each. Biggest that fits: Qwen3.8-Flash-Next.">
+<meta property="og:title" content="What runs on a 24 GB GPU: local AI models · FLE Link">
+<meta property="og:description" content="Local AI models for a 24 GB NVIDIA card: what FLE Link fits with 32–128 GB RAM, measured speed, one command. Biggest: Qwen3.8-Flash-Next.">
 <meta property="og:url" content="https://flelink.run/gpu/24gb.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="FLE Link">
@@ -16,7 +16,7 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://flelink.run/og.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"What runs on a 24 GB GPU: local AI models that fit","description":"Local AI models for an NVIDIA card with 24 GB: which models FLE Link fits with 32, 64 or 128 GB of RAM, the measured tokens per second and the one command for each. Biggest that fits: Qwen3.8-Flash-Next.","url":"https://flelink.run/gpu/24gb.html","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE Link","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE Link","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Your card","item":"https://flelink.run/gpu/"},{"@type":"ListItem","position":3,"name":"24 GB","item":"https://flelink.run/gpu/24gb.html"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"What runs on a 24 GB GPU: local AI models","description":"Local AI models for a 24 GB NVIDIA card: what FLE Link fits with 32–128 GB RAM, measured speed, one command. Biggest: Qwen3.8-Flash-Next.","url":"https://flelink.run/gpu/24gb.html","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE Link","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE Link","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Your card","item":"https://flelink.run/gpu/"},{"@type":"ListItem","position":3,"name":"24 GB","item":"https://flelink.run/gpu/24gb.html"}]}]}</script>
 <link rel="stylesheet" href="../style.css?v=14">
 </head>
 <body>
@@ -25,7 +25,7 @@
   <nav class="top-nav" aria-label="Main"><a href="../models/">Models</a><a href="../gpu/">Your card</a><a class="btn ghost" href="../#install">Install</a></nav>
 </div></header>
 <main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a> / <a href="./">Your card</a></p>
-<h1>What runs on a 24 GB GPU: local AI models that fit</h1>
+<h1>What runs on a 24 GB GPU: local AI models</h1>
 <p>A 24 GB NVIDIA card runs more than its memory suggests. For mixture-of-experts models the FLE engine keeps the experts in RAM and only the busiest ones on the GPU, so the RAM decides which model fits. With 128 GB of RAM the biggest model in the catalog that fits a 24 GB card is <a href="../models/qwen3.8-flash-next.html">Qwen3.8-Flash-Next</a>.</p>
 <h2>24 GB card with 32 GB of RAM</h2>
 <div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">Model</th><th scope="col">Does it fit?</th><th scope="col">Measured on this hardware</th><th scope="col">One command</th></tr></thead><tbody>
@@ -66,7 +66,7 @@
 <tr class="off"><th scope="row"><a href="../models/deepseek-v4.1-flash.html">DeepSeek V4.1 Flash + DSpark</a><small>763B mixture of experts, 232 GiB</small></th><td><span class="v v-big">too big</span></td><td class="none">not measured on this size</td><td><code>flelink run deepseek-v41-ista-dspark</code></td></tr>
 <tr class="off"><th scope="row"><a href="../models/deepseek-v4.1-flash.html">Rin (DeepSeek V4.1 Flash, split)</a><small>763B, hot half on the GPU</small></th><td><span class="v v-big">too big</span></td><td class="none">not measured on this size</td><td><code>flelink run rin-deepseek-v41-dspark</code></td></tr>
 </tbody></table></div>
-<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on. A size nobody measured yet? <code>flelink bench --task pagoda --share</code> posts yours to the <a href="https://github.com/sirfyyn/flelink/discussions/categories/benchmarks">benchmarks board</a>.</p>
+<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on.</p>
 <p>Other sizes: <a href="12gb.html">12 GB</a> · <a href="16gb.html">16 GB</a> · <a href="32gb.html">32 GB</a>. Any other GGUF on Hugging Face can be searched, checked for fit and downloaded in the Studio (<code>flelink studio</code>); the <a href="../#fit">calculator on the main page</a> takes any size, an Apple Silicon Mac or no GPU.</p>
 <h2>Install FLE Link</h2>
 <div class="cmd"><code>curl -fsSL https://flelink.run/install.sh | sh</code></div>

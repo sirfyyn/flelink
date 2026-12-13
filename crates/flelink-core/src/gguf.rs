@@ -623,7 +623,7 @@ pub fn read_model(path: &Path) -> Result<Model> {
         }
     }
     let name = match get("general.name") {
-        Some(Val::Str(s)) if !s.is_empty() => s,
+        Some(Val::Str(s)) if useful_name(&s) => s,
         _ => {
             let n = first.file_name().unwrap().to_string_lossy().to_string();
             let n = n.trim_end_matches(".gguf").to_string();
@@ -1086,5 +1086,48 @@ mod split_expert_tests {
         // the lookup tables and the router are not experts
         assert!(!is_expert("blk.3.ffn_exps_slot.weight"));
         assert!(!is_expert("blk.3.ffn_gate_inp.weight"));
+    }
+}
+
+/// Whether a GGUF's `general.name` says anything: converters often write the folder they read from ("hf", "model",
+/// "merged", "output"), and Tess' files say "Hf" (13 Dec 2026). Then the file name is the better name.
+pub fn useful_name(name: &str) -> bool {
+    let low = name.trim().to_lowercase();
+    !low.is_empty()
+        && ![
+            "hf",
+            "model",
+            "models",
+            "merged",
+            "output",
+            "out",
+            "tmp",
+            "temp",
+            "base",
+            "converted",
+            "gguf",
+            "huggingface",
+        ]
+        .contains(&low.as_str())
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::useful_name;
+
+    #[test]
+    fn a_folder_name_is_not_a_model_name() {
+        for bad in ["Hf", "hf", "model", "Merged", " output ", ""] {
+            assert!(!useful_name(bad), "{bad}");
+        }
+        for good in [
+            "Qwen4 35B A3B",
+            "Llama 3.2 1B Instruct",
+            "Gemma",
+            "Big",
+            "Phi",
+        ] {
+            assert!(useful_name(good), "{good}");
+        }
     }
 }

@@ -27,7 +27,6 @@ Install:
 - [How it works](https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md): every rule and number
 - [Recipes](https://github.com/sirfyyn/flelink/blob/main/docs/RECIPES.md): model, engine and settings in one file
 - [FLE engine (FastLocalExperts)](https://github.com/sirfyyn/FastLocalExperts): the llama.cpp fork FLE Link installs for mixture-of-experts models
-- [FLE Durable](https://github.com/sirfyyn/fle-durable): an always-on local agent that runs next to the model
 
 ## Models
 

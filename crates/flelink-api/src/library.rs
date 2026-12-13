@@ -75,14 +75,82 @@ pub fn model_id(path: &Path) -> String {
 }
 
 fn kind(name: &str) -> &'static str {
+    if let Some((role, _)) = recipe_role(name) {
+        return role;
+    }
     let low = name.to_lowercase();
-    if low.starts_with("mtp-") || low.contains("-mtp-") {
+    // an MTP head as its own file: mtp-…, …-MTP-…, …-MTPv2-Q8_0 (Tess, 13 Dec 2026)
+    let mtp = low
+        .trim_end_matches(".gguf")
+        .split(['-', '_', '.'])
+        .any(|t| {
+            t == "mtp"
+                || t.strip_prefix("mtpv")
+                    .is_some_and(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()))
+        });
+    if mtp {
         "draft"
     } else if low.contains("mmproj") {
         "mmproj"
     } else {
         "model"
     }
+}
+
+/// What the built-in recipes say a file is: the main model (with the recipe's short name), its draft head, its vision
+/// projector or one of its extra files (Tess' n-gram table). Before this a recipe's side files were listed as models of their
+/// own, all named after the GGUF's `general.name` (13 Dec 2026: "4 in your library", every one called "Hf").
+fn recipe_role(fname: &str) -> Option<(&'static str, String)> {
+    recipe_roles()
+        .iter()
+        .find(|(f, ..)| f == fname)
+        .map(|(_, role, name, ..)| (*role, name.clone()))
+}
+
+/// The one built-in recipe whose main model is this file and that brings files of its own (a draft head, a projector, an
+/// extra table), so the bare file would start without them. None when none or several are (DeepSeek's shared parts).
+pub fn recipe_of_main(fname: &str) -> Option<String> {
+    let mut ids = recipe_roles()
+        .iter()
+        .filter(|(f, role, _, _, with_files)| f == fname && *role == "model" && *with_files)
+        .map(|(_, _, _, id, _)| id.clone());
+    let first = ids.next()?;
+    ids.next().is_none().then_some(first)
+}
+
+type Role = (String, &'static str, String, String, bool);
+
+/// (file name, role, recipe name, recipe id, the recipe has side files) for every file of every built-in recipe, read once.
+fn recipe_roles() -> &'static [Role] {
+    static ROLES: std::sync::OnceLock<Vec<Role>> = std::sync::OnceLock::new();
+    ROLES.get_or_init(|| {
+        let base = |f: &str| {
+            Path::new(f)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default()
+        };
+        let mut v = vec![];
+        for r in flelink_core::recipe::builtin() {
+            let with_files = r.draft.is_some() || r.mmproj.is_some() || !r.extra.is_empty();
+            let mut add = |f: &str, role: &'static str| {
+                v.push((base(f), role, r.name.clone(), r.id.clone(), with_files))
+            };
+            for f in &r.model.files {
+                add(f, "model");
+            }
+            if let Some(d) = &r.draft {
+                add(&d.file, "draft");
+            }
+            if let Some(m) = &r.mmproj {
+                add(&m.file, "mmproj");
+            }
+            for x in &r.extra {
+                add(&x.file, "extra");
+            }
+        }
+        v
+    })
 }
 
 pub enum LibError {
@@ -262,12 +330,16 @@ impl Library {
                 Err(e) => error = e.0,
             }
         }
-        let name = match cat {
-            Some(c) => c["name"].as_str().unwrap_or("").to_string(),
-            None => match info
+        let from_recipe = recipe_role(&fname)
+            .filter(|(role, name)| *role == "model" && !name.is_empty())
+            .map(|(_, name)| name);
+        let name = match (cat, from_recipe) {
+            (Some(c), _) => c["name"].as_str().unwrap_or("").to_string(),
+            (None, Some(n)) => n,
+            (None, None) => match info
                 .get("name")
                 .and_then(Value::as_str)
-                .filter(|n| !n.is_empty())
+                .filter(|n| flelink_core::gguf::useful_name(n))
             {
                 Some(n) => n.to_string(),
                 None => split_match(&fname)
@@ -287,14 +359,19 @@ impl Library {
             .iter()
             .map(|p| p["size"].as_u64().unwrap_or(0))
             .sum();
-        json!({
+        let mut out = json!({
             "id": model_id(first), "name": name, "file": fname, "path": first.to_string_lossy(),
             "folder": first.parent().unwrap_or(Path::new("")).to_string_lossy(), "parts": part_info, "size": size, "complete": complete,
             "source": source, "catalog_id": cat.map(|c| c["id"].clone()).unwrap_or(Value::Null), "kind": kind(&fname), "info": info, "error": error,
             "mtp": {"supported": mtp_ok, "head": if mtp_ok { find(head_name).map(Value::from).unwrap_or(Value::Null) } else { Value::Null },
                     "vocab": if mtp_ok { find(vocab_name).map(Value::from).unwrap_or(Value::Null) } else { Value::Null }},
             "sampling": cat.map(|c| c["sampling"].clone()).unwrap_or(json!({})),
-        })
+        });
+        // only on a recipe's main file, so every other entry stays as the Python studio wrote it
+        if let Some(id) = recipe_of_main(&fname) {
+            out["recipe"] = json!(id);
+        }
+        out
     }
 
     /// A model by id or by path.
@@ -376,5 +453,36 @@ impl Library {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Tess' four files (13 Dec 2026): one model, three side files, and the model named after its recipe.
+    #[test]
+    fn a_recipes_side_files_are_not_models() {
+        assert_eq!(kind("Tess-Qwen4-35B-A3B-32GB.gguf"), "model");
+        assert_eq!(kind("Tess-Qwen4-35B-A3B-MTPv2-Q8_0.gguf"), "draft");
+        assert_eq!(kind("mmproj-Qwen4-35B-A3B-BF16.gguf"), "mmproj");
+        assert_eq!(kind("Tess-Qwen4-35B-A3B-PLE-BF16.gguf"), "extra");
+        assert_eq!(
+            recipe_role("Tess-Qwen4-35B-A3B-32GB.gguf").map(|r| r.1),
+            Some("Tess 35B-A3B (Qwen 4)".to_string())
+        );
+        assert_eq!(
+            recipe_of_main("Tess-Qwen4-35B-A3B-32GB.gguf").as_deref(),
+            Some("tess-35b-a3b")
+        );
+        assert_eq!(recipe_of_main("Tess-Qwen4-35B-A3B-MTPv2-Q8_0.gguf"), None);
+        // a catalog model without side files keeps the plain start
+        assert_eq!(recipe_of_main("Llama-3.2-1B-Instruct-Q4_K_M.gguf"), None);
+        // without a recipe the name decides
+        assert_eq!(kind("Some-Model-MTP-Q8_0.gguf"), "draft");
+        assert_eq!(kind("mtp-head.gguf"), "draft");
+        assert_eq!(kind("Some-Model-MTPv3.gguf"), "draft");
+        assert_eq!(kind("Smtpserver-7B-Q4_K_M.gguf"), "model");
+        assert_eq!(kind("Llama-3.2-1B-Instruct-Q4_K_M.gguf"), "model");
     }
 }

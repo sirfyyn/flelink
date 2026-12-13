@@ -47,8 +47,11 @@ def main() -> int:
         for v in re.findall(r'"softwareVersion"\s*:\s*"([^"]+)"', roh):
             if v != version:
                 funde.append(f"{datei.name}: version softwareVersion {v} statt {version}")
-        # „recorded … with FLE Link 0.1.3“ nennt die Version der Aufzeichnung, nicht die aktuelle
-        ohne_herkunft = re.sub(r"[Rr]ecorded[^.<]{0,80}with FLE Link v?\d+\.\d+\.\d+", "", roh)
+        # „recorded … with FLE Link 0.1.3“ und „with the recipe of FLE Link 0.1.21“ nennen die Version der Aufzeichnung
+        # oder Messung, nicht die aktuelle; die bleibt stehen, bis neu gemessen ist
+        ohne_herkunft = re.sub(
+            r"(?:[Rr]ecorded[^.<]{0,80}with|[Rr]ecipe of) FLE Link v?\d+\.\d+\.\d+", "", roh
+        )
         for v in re.findall(r"FLE Link v?(\d+\.\d+\.\d+)", ohne_herkunft):
             if v != version:
                 funde.append(f"{datei.name}: version „FLE Link {v}“ statt {version}")

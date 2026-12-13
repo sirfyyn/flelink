@@ -30,7 +30,7 @@ pub fn defaults() -> Map<String, Value> {
             "web_search": false, "web_search_confirm": true, "web_search_url": "", "mcp_enabled": true, "mcp_json": "", "mcp_trusted": []
         },
         "capture": {"enabled": false, "max_mb": 2048},
-        "forge": {"tools_dir": ""},
+        "forge": {"tools_dir": ""}, // unused since the Forge is gone; kept so the settings stay equal to the Python Studio the comparison tests run against
         "attach_url": "",
         "attach_service": "",
         "switch_url": "",

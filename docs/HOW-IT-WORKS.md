@@ -46,10 +46,6 @@ The plan is one llama-server command, shown in full:
   saving) and `-fit on`.
 - **Recipes** replace any of this with values that were measured (`docs/RECIPES.md`); profiles keep a command of your own.
 
-"Best for my machine" (the tuner) then tries threads, expert cache or `--n-cpu-moe`, batch size and context one at a time,
-measures each several times, and keeps a change only when it is faster with a 95 % interval that excludes zero. The winner
-is saved as a profile, so the next start is the same.
-
 ## 6. Start and watch
 
 Before an engine starts, engines left behind by a program that died (a crash, `kill -9`) are found through
@@ -77,7 +73,7 @@ One data folder for the terminal, the Studio and the app (macOS `~/Library/Appli
 | `recipes/`, `plugins/` | your recipes and plugins |
 | `profiles.json` | launch profiles |
 | `models/profiles/` | expert profiles of the FLE engine (which experts are busy) |
-| `chats/`, `bench/`, `tuning/` | chats, speed tests, tuner results |
+| `chats/` | chats |
 | `cache/checked-files.json` | SHA-256 of files found elsewhere |
 | `run/` | which program started which engine |
 | `studio.json` | where a running Studio or app is (mode 0600) |

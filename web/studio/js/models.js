@@ -2,7 +2,8 @@
 
 import { get, post } from "./api.js";
 import { emit, navigate, on, refreshState, store, topbar, withEngine } from "./app.js";
-import { clear, confirmDialog, debounce, fmt, h, icon, patch, toast } from "./ui.js";
+import { clear, confirmDialog, debounce, fmt, h, icon, patch, speedLine, toast } from "./ui.js";
+import { recommended } from "./pick.js";
 
 const FIT = {
   good: ["good", "Fits this machine"],
@@ -14,22 +15,24 @@ export function mount(main) {
   const unsub = [];
   let recipeBusy = false; // before the first renderRecipes() below, which mount calls at once
   let recipeData = null;
+  let bestId = null; // the recipe pick.js suggests for this computer
   const hw = h("div", { class: "hw" });
   const catGrid = h("div", { class: "cat-grid" });
   const dlBox = h("div");
   const libBox = h("div");
   const hfBox = h("div", { class: "card" });
   const recipeGrid = h("div", { class: "cat-grid" });
-  const recipeBox = section("Recipes", "A model with the engine and start settings it wants. Built in, from your recipes folder or from a plugin; fitting ones first.", recipeGrid);
+  const recipeBox = section("Recipes", "A model with the engine and start settings it was measured with. The one made for this computer comes first, then the others that fit.", recipeGrid);
   const page = h("div", { class: "page-inner" },
     h("div", { class: "page-head" }, h("div", null, h("h2", null, "Models"),
       h("p", null, "Pick a model that fits this computer. Downloads resume after an interruption and every file is checked against its SHA-256 before use."))),
     hw,
     recipeBox,
-    section("FLE quants of Qwen3.8-Flash-Next", "Made for the FLE engine: experts in RAM, the busy ones cached on the GPU, MTP drafting for faster answers.", catGrid),
+    // the expert view (app.js, decision 2077) adds the big catalog quants and the Hugging Face search
+    h("div", { class: "expert-only" }, section("FLE quants of Qwen3.8-Flash-Next", "Made for the FLE engine: experts in RAM, the busy ones cached on the GPU, MTP drafting for faster answers.", catGrid)),
     dlBox,
     libBox,
-    hfBox);
+    h("div", { class: "expert-only" }, hfBox));
   main.replaceChildren(topbar("Models"), h("div", { class: "page" }, page));
 
   const mtpChoice = new Map(); // catalog id -> download the MTP head too
@@ -93,8 +96,10 @@ export function mount(main) {
   function drawRecipes() {
     const data = recipeData;
     if (!data) return;
-    const list = [...(data.recipes || [])].sort((a, b) =>
-      (FIT_ORDER[a.fit?.verdict] ?? 1) - (FIT_ORDER[b.fit?.verdict] ?? 1) || (a.size || 0) - (b.size || 0));
+    // the one made for this computer first (pick.js, the same as the first run), then fitting ones, smallest first
+    bestId = recommended(data.recipes || [])?.id || null;
+    const list = [...(data.recipes || [])].sort((a, b) => (b.id === bestId) - (a.id === bestId)
+      || (FIT_ORDER[a.fit?.verdict] ?? 1) - (FIT_ORDER[b.fit?.verdict] ?? 1) || (a.size || 0) - (b.size || 0));
     patch(recipeGrid, list.map(recipeCard),
       (data.problems || []).length ? h("div", { class: "callout warn" }, icon("alert", "sm"),
         h("div", { class: "small" }, "Skipped: ", data.problems.join(" · "))) : null);
@@ -121,7 +126,7 @@ export function mount(main) {
   // a long note (measurements, setup) shows its first sentence; the rest unfolds
   function noteBlock(note) {
     if (!note) return null;
-    const cut = note.search(/[.:;]\s/);
+    const cut = note.search(/\.\s/);
     if (note.length < 160 || cut < 20) return h("p", { class: "small muted" }, note);
     return h("details", { class: "note small muted" }, h("summary", null, note.slice(0, cut + 1), " ", h("span", { class: "faint" }, "more")),
       h("p", null, note.slice(cut + 2)));
@@ -149,15 +154,20 @@ export function mount(main) {
           }
           catch (e) { toast(e.message, "bad"); }
         } }, icon("download", "sm"), r.size ? `Download ${fmt.bytes(r.size)}` : "Download");
-    return h("div", { class: "card cat" },
-      h("div", { class: "row wrap" }, h("b", null, r.title),
+    // the normal view shows the recipes that fit; the expert view all of them, with repo, engine and the run command
+    const fits = ["good", "tight"].includes(r.fit?.verdict) || r.downloaded;
+    return h("div", { class: `card cat${r.id === bestId ? " best" : ""}${fits ? "" : " expert-only"}` },
+      r.id === bestId ? h("div", { class: "best-line small" }, icon("star", "sm"), h("span", null, "Recommended for this computer")) : null,
+      // the short name (the full title in the tooltip and the repo line below), then the measured speed for this card
+      h("div", { class: "row wrap" }, h("b", { title: r.title }, r.name || r.title),
         r.source && r.source !== "builtin" ? h("span", { class: "tag", title: r.source }, r.source.startsWith("plugin") ? r.source.split(":")[0] : "yours") : null,
         label ? h("span", { class: `pill ${cls}` }, label) : null),
+      speedLine(r, store.state?.system),
       fitWhy(r.fit),
       noteBlock(r.note),
-      h("div", { class: "small faint mono" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : ""),
+      h("div", { class: "small faint mono expert-only" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : ""),
       h("div", { class: "row wrap" }, action,
-        h("button", { class: "btn ghost sm", title: "Run it from a terminal with these settings",
+        h("button", { class: "btn ghost sm expert-only", title: "Run it from a terminal with these settings",
           onclick: (e) => navigator.clipboard.writeText(runCmd).then(() => toast(`Copied: ${runCmd}`)).catch(() => toast(runCmd)) },
           icon("copy", "sm"), "Copy run command")));
   }
@@ -349,7 +359,10 @@ export function mount(main) {
 
   async function loadModel(id) {
     try {
-      store.engine = await withEngine(() => post("/api/engine/start", { model: id }));
+      const st = await withEngine(() => post("/api/engine/start", { model: id }));
+      if (st?.installing) { toast(st.message); navigate("/engine"); return; }
+      if (st?.checking) { toast(st.message); return; }
+      store.engine = st;
       emit("engine");
       navigate("/");
     } catch (e) {

@@ -1,6 +1,10 @@
 name: release
 
 # Tag vX.Y.Z builds (a tag with a dash, vX.Y.Z-rc.N, is a pre-release: install.sh and the updater skip it) `flelink` for macOS (arm64, x64), Linux (x64) and Windows (x64) and attaches the files plus the installers.
+# The release stays a DRAFT: nobody sees it, /releases/latest keeps pointing at the last signed release. It is published
+# by hand after SHA256SUMS is signed (docs/RELEASING.md). Until 0.1.22 the app jobs published it at once, and when GitHub
+# had no macOS runner the build jobs were cancelled, the publish job skipped, and a release without the CLI packages,
+# install.sh and SHA256SUMS was "Latest" (12 Dec 2026): install.sh failed for new users until it was switched back.
 on:
   push: { tags: ["v*"] }
 
@@ -8,6 +12,26 @@ permissions:
   contents: write
 
 jobs:
+  draft:
+    # one draft for every job below to fill, so the parallel app jobs do not race to create the release
+    runs-on: ubuntu-latest
+    outputs: { id: "${{ steps.r.outputs.id }}" }
+    steps:
+      - id: r
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", TAG: "${{ github.ref_name }}", REPO: "${{ github.repository }}" }
+        run: |
+          pre=""; case "$TAG" in *-*) pre="--prerelease";; esac
+          gh release view "$TAG" -R "$REPO" > /dev/null 2>&1 || gh release create "$TAG" -R "$REPO" --draft --verify-tag $pre --title "FLE Link $TAG" --notes ""
+          # the id from the draft itself (its API URL ends in it); right after the create the release list did not show
+          # the draft yet and the job failed (v0.1.23, 12 Dec 2026), so ask a few times
+          id=""
+          for i in 1 2 3 4 5 6; do
+            url=$(gh release view "$TAG" -R "$REPO" --json apiUrl -q .apiUrl 2> /dev/null || true)
+            id="${url##*/}"
+            case "$id" in ''|*[!0-9]*) id=""; sleep 5;; *) break;; esac
+          done
+          test -n "$id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
   build:
     strategy:
       matrix:
@@ -40,6 +64,7 @@ jobs:
         with: { name: "flelink-${{ matrix.target }}", path: "flelink-${{ matrix.target }}.*" }
   app:
     # the desktop app (Tauri), unsigned for now: macOS asks to confirm the first start, Windows shows SmartScreen
+    needs: draft
     strategy:
       matrix:
         include:
@@ -61,22 +86,21 @@ jobs:
           projectPath: app
           tauriScript: npx -y @tauri-apps/cli@2
           args: ${{ matrix.args }}
-          tagName: ${{ github.ref_name }}
-          releaseName: "FLE Link ${{ github.ref_name }}"
-          releaseDraft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          releaseId: ${{ needs.draft.outputs.id }}
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", FLE_GOOGLE_CLIENT_SECRET: "${{ secrets.FLE_GOOGLE_CLIENT_SECRET }}" }
   publish:
     # after the app jobs too: SHA256SUMS below covers their installers, which install.sh and install.ps1 check
-    needs: [build, app]
+    needs: [draft, build, app]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
       - run: cp install.sh install.ps1 dist/
-      - uses: softprops/action-gh-release@v2
-        with: { files: "dist/*", prerelease: "${{ contains(github.ref_name, '-') }}", name: "FLE Link ${{ github.ref_name }}" }
+      # into the draft; gh finds a draft by its tag (the release action of before could not and published instead)
+      - name: Files into the draft
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: gh release upload "${{ github.ref_name }}" dist/* --clobber -R "${{ github.repository }}"
       - name: SHA256SUMS over every file of the release
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: |

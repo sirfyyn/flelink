@@ -33,8 +33,8 @@ const PAGES = [
   {
     slug: "deepseek-v4.1-flash", ids: ["deepseek-v41-ista-dspark", "rin-deepseek-v41-dspark"],
     name: "DeepSeek V4.1 Flash",
-    title: "Run DeepSeek V4.1 Flash locally on one 32 GB GPU",
-    desc: "DeepSeek V4.1 Flash (763B) on one 32 GB GPU with 128 GB RAM: about 50 tokens/s with FLE Link. One command, JSON and tool calls tested at 2 bit, every number measured.",
+    title: "Run DeepSeek V4.1 Flash on one 32 GB GPU",
+    desc: "DeepSeek V4.1 Flash (763B) on one 32 GB GPU with 128 GB RAM: about 50 tokens/s with FLE Link. One command, JSON and tool calls tested at 2 bit.",
     lead: "DeepSeek V4.1 Flash is a mixture-of-experts model with 763 billion parameters. As a 2-bit GGUF it is 232 GiB, seven times the memory of a 32 GB card. FLE Link runs it anyway: the FLE engine keeps the experts in RAM, puts the busiest ones on the GPU and lets a small draft model (DSpark) propose tokens that the big model checks.",
     needs: "One NVIDIA card with 32 GB, 128 GB of RAM and about 260 GB on a fast NVMe. Of the 128 GB the model takes 120 GB, pinned so it cannot be swapped out; 8 GB stay with the system. FLE Link installs the FLE engine (v1.2.5 or newer) by itself.",
     more: [
@@ -63,7 +63,7 @@ const PAGES = [
     slug: "qwen3.8-flash-next", ids: ["fle-iq3-m"],
     name: "Qwen3.8-Flash-Next",
     title: "Run Qwen3.8-Flash-Next locally on one GPU",
-    desc: "Qwen3.8-Flash-Next (125B mixture of experts, 88.9 GB GGUF) with FLE Link: about 90 tokens/s on one 32 GB GPU, about 15 on a 16 GB card with 64 GB RAM. One command.",
+    desc: "Qwen3.8-Flash-Next (125B MoE, 88.9 GB GGUF) with FLE Link: about 90 tokens/s on one 32 GB GPU, about 15 on a 16 GB card with 64 GB RAM. One command.",
     lead: "Qwen3.8-Flash-Next is a mixture-of-experts model with 125 billion parameters. The FLE quant (FLE-IQ3_M) is an 88.9 GB file, far more than a graphics card holds. The FLE engine keeps the experts in RAM and the busiest ones on the GPU, so the model runs from a 16 GB card and 64 GB of RAM.",
     needs: "One NVIDIA card from 16 GB and 64 GB of RAM; the top speed was measured with 32 GB and 128 GB of RAM.",
     more: [
@@ -79,8 +79,8 @@ const PAGES = [
   {
     slug: "katy-27b", ids: ["katy-27b-dflash"],
     name: "Katy 27B",
-    title: "Run Katy 27B locally on a 12 to 32 GB GPU",
-    desc: "Katy 27B (IQ4_XS with the DFlash2 draft) with FLE Link: 104 tokens/s from 20 GB of GPU memory, 19.4 on a 16 GB card, 11.2 on 12 GB. One command, every number measured.",
+    title: "Run Katy 27B on a 12 to 32 GB GPU",
+    desc: "Katy 27B (IQ4_XS, DFlash2 draft) with FLE Link: 104 tokens/s from 20 GB of GPU memory, 19.4 on a 16 GB card, 11.2 on 12 GB. One command.",
     lead: "Katy is a quantization of Swift-1.5-Qwen3.8-27B, a dense 27B model, as IQ4_XS with the DFlash2 draft model. From 20 GB of GPU memory all 66 layers are on the card; below that the rest runs on the CPU, which is slower.",
     needs: "One NVIDIA card from 12 GB and 24 GB of RAM. A 12 GB card is the minimum the recipe was measured with.",
     more: [
@@ -95,8 +95,8 @@ const PAGES = [
   {
     slug: "kate-27b", ids: ["kate-27b-dspine"],
     name: "Kate 27B",
-    title: "Run Kate 27B (abliterated) locally on a 12 to 32 GB GPU",
-    desc: "Kate 27B, Katy with the refusal direction removed, as IQ4_XS with the DSpine draft head, with FLE Link: 174.0 tokens/s on a 32 GB card, 37.3 on 16 GB, 14.1 on 12 GB. One command, every number measured.",
+    title: "Run Kate 27B (abliterated) on 12–32 GB",
+    desc: "Kate 27B (abliterated, IQ4_XS, DSpine draft head) with FLE Link: 174.0 tokens/s on a 32 GB card, 37.3 on 16 GB, 14.1 on 12 GB. One command.",
     lead: "Kate is Katy (Swift-1.5-Qwen3.8-27B) with the refusal direction removed from the weights, as IQ4_XS in bartowski's tensor layout with our own importance matrix, plus the public DSpine b16 draft head. Version 2 heals that quant block by block against Kate's BF16: same size and speed, KL divergence on held-out text −4.0 %, better on 5 of 8 kinds of text, worse on none. Requests that only sound unsafe are no longer refused (OR-Bench hard: 88 of 100 for Katy, 1 for Kate); clearly harmful ones still are, 70 of 100.",
     needs: "One NVIDIA card from 12 GB and 24 GB of RAM, and FLE v1.4.1 (the dense engine line), which FLE Link installs for this recipe.",
     more: [
@@ -122,10 +122,11 @@ const PAGES = [
   // Rezeptnotizen (qwen4-35b-a3b-ista, swift-qwen4-35b-a3b); die Beschreibung nannte 241,9 für 32 GB, wofür es im Repo keine
   // Quelle gibt, jetzt 239,5 wie Einleitung, MEASURED und README.
   {
+    // 13.12.2026: Konflikt mit main (#133, kürzere Titel) aufgelöst: Inhalt dieses PRs, Titel ≤ 49 und Beschreibung ≤ 155 Zeichen.
     slug: "qwen4-35b", ids: ["tess-35b-a3b", "tess-35b-a3b-24gb", "qwen4-35b-a3b-ista", "swift-qwen4-35b-a3b"],
     name: "Qwen 4 35B (Tess, ISTA, Swift)",
-    title: "Run Qwen 4 35B locally on a 16, 24 or 32 GB GPU",
-    desc: "Qwen 4 35B-A3B with FLE Link: 123.5 tokens/s entirely on a 16 GB card with ISTA's 3-bit quant, Tess at 239.5 on 32 GB and 244.0 on 24 GB. One command, every number measured.",
+    title: "Run Qwen 4 35B on a 16, 24 or 32 GB GPU",
+    desc: "Qwen 4 35B-A3B with FLE Link: 123.5 tokens/s fully on a 16 GB card (ISTA 3-bit), Tess at 239.5 on 32 GB and 244.0 on 24 GB. One command.",
     lead: "Qwen 4 35B-A3B is a mixture-of-experts model with 35 billion parameters, of which about 3 billion work on each token. Tess is our quant of it: the experts at four to five bits, the hyper-connections at sixteen, the refusal direction removed, plus our own draft head (MTP v2) that proposes three tokens at a time. On a 32 GB card that head makes Tess 26 % faster than Qwen's own head does (239.5 against 189.5 tokens/s). With the same head, Tess and unsloth's UD-Q4_K_XL of the same size are equally fast, so the speed comes from the head, not from the quant. On a 16 GB card a 3-bit quant fits entirely on the card instead: ISTA DASLab's, and UkisAI's Swift Qwen 4 in the same layout (<a href=\"#on-16gb\">below</a>).",
     // Dateien [M, Model und Speedup 07.12.]: Quant 32 GB 24.640.475.296 B, 24/16 GB 21.024.985.248 B; dazu n-Gramm/PLE-Tabelle
     // 40.960.920.384 B (von der NVMe, nicht im VRAM), MTP-v2-Kopf 2.006.806.272 B, Bildteil 902.822.112 B → 65 bis 69 GB [R].
@@ -230,7 +231,7 @@ const article = (title, desc, path) => ({
 });
 const ld = (title, desc, path, trail) => ({ "@context": "https://schema.org", "@graph": [article(title, desc, path), crumbs(trail)] });
 
-const RULE = `<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on. A size nobody measured yet? <code>flelink bench --task pagoda --share</code> posts yours to the <a href="https://github.com/sirfyyn/flelink/discussions/categories/benchmarks">benchmarks board</a>.</p>`;
+const RULE = `<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on.</p>`;
 
 function modelPage(p) {
   const path = `models/${p.slug}.html`;
@@ -266,9 +267,9 @@ const CARD_NOTE = {
 
 function gpuPage(c) {
   const path = `gpu/${c}gb.html`;
-  const title = `What runs on a ${c} GB GPU: local AI models that fit`;
+  const title = `What runs on a ${c} GB GPU: local AI models`;
   const best = [...fit.MODELS].reverse().find((m) => verdict(m.id, "nvidia", c, 128) === "fits");
-  const desc = `Local AI models for an NVIDIA card with ${c} GB: which models FLE Link fits with 32, 64 or 128 GB of RAM, the measured tokens per second and the one command for each. Biggest that fits: ${best.title}.`;
+  const desc = `Local AI models for a ${c} GB NVIDIA card: what FLE Link fits with 32–128 GB RAM, measured speed, one command. Biggest: ${best.title}.`;
   let h = head(title, desc, path, ld(title, desc, path, [["FLE Link", ""], ["Your card", "gpu/"], [`${c} GB`, path]]));
   h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a> / <a href="./">Your card</a></p>\n<h1>${esc(title)}</h1>\n`;
   h += `<p>A ${c} GB NVIDIA card runs more than its memory suggests. For mixture-of-experts models the FLE engine keeps the experts in RAM and only the busiest ones on the GPU, so the RAM decides which model fits. With 128 GB of RAM the biggest model in the catalog that fits a ${c} GB card is <a href="../models/${PAGES.find((p) => p.ids.includes(best.id)).slug}.html">${esc(best.title)}</a>.</p>\n`;
@@ -328,7 +329,7 @@ const COMPARE_ROWS = [
   ["Fitting your memory",
     "<code>--fit</code>, on by default, fits the options you did not set to the device memory",
     "Picks the context length by VRAM (4k, 32k or 256k) and splits the model across CPU and GPU",
-    "Checks the fit before the download, sizes the context to the free memory; the tuner tries settings on your machine"],
+    "Checks the fit before the download, sizes the context to the free memory"],
   ["Interface",
     "A built-in web chat (Llama Chat)",
     "A desktop app for macOS and Windows; web interfaces come from other projects",
@@ -349,7 +350,7 @@ const COMPARE_SOURCES = [
 
 function comparePage() {
   const path = "compare/llama-cpp-vs-ollama.html";
-  const title = "llama.cpp vs Ollama vs FLE Link: which local runner fits you";
+  const title = "llama.cpp vs Ollama vs FLE Link, compared";
   const desc = "llama.cpp, Ollama and FLE Link compared from their own docs: install, models, API, draft models, experts in RAM, fitting your memory, app, licence.";
   const kate = fit.MEASURED.find((x) => x.id === "kate-27b-dspine" && x.tok > 100);
   let h = head(title, desc, path, ld(title, desc, path, [["FLE Link", ""], ["llama.cpp vs Ollama", path]]));
@@ -374,12 +375,12 @@ function allPages() {
   const out = PAGES.map(modelPage).concat(CARDS.map(gpuPage));
   out.push(comparePage());
   // Überschrift „Open Weights“ (Max 07.12., Nr. 1800), die Adresse bleibt /models/
-  out.push(indexPage("models", "Open Weights: local AI models FLE Link runs in one command",
-    "The models in FLE Link's catalog, from a 1B model for any laptop to DeepSeek V4.1 Flash with 763 billion parameters on one 32 GB GPU: size, measured speed and the command for each.",
+  out.push(indexPage("models", "Local AI models you can run in one command",
+    "FLE Link's models, from a 1B model for any laptop to DeepSeek V4.1 Flash (763B) on one 32 GB GPU: size, measured speed and the command for each.",
     "Models",
     `<p>FLE Link reads your machine, installs the engine that fits and downloads the model. These are the models of the built-in catalog and recipes; any other GGUF on Hugging Face can be searched, checked for fit and downloaded in the Studio (<code>flelink studio</code>), and the GGUF files you already have are found there too.</p>\n<ul class="doc-list">${PAGES.map((p) => `<li><a href="${p.slug}.html"><b>${esc(p.name)}</b></a> ${esc(p.ids.map((id) => model(id).what).join("; "))}</li>`).join("")}</ul>\n<p>Not sure what fits? <a href="../gpu/">Start from your card →</a></p>`));
   out.push(indexPage("gpu", "Which local AI model fits your GPU",
-    "Pick the size of your NVIDIA card (12, 16, 24 or 32 GB) and see which local AI models FLE Link runs on it, with the measured tokens per second and the command for each.",
+    "Pick your NVIDIA card size (12, 16, 24 or 32 GB) and see which local AI models FLE Link runs on it, with measured tokens per second and one command.",
     "Your card",
     `<p>FLE Link checks the memory before it downloads anything. These pages show the same verdict for the common card sizes; the <a href="../#fit">calculator on the main page</a> takes any size, an Apple Silicon Mac or a machine without a GPU.</p>\n<ul class="doc-list">${CARDS.map((c) => `<li><a href="${c}gb.html"><b>${c} GB NVIDIA card</b></a> biggest that fits with 128 GB of RAM: ${esc([...fit.MODELS].reverse().find((m) => verdict(m.id, "nvidia", c, 128) === "fits").title)}</li>`).join("")}</ul>\n<p><a href="../models/">All models →</a></p>`));
   return out;

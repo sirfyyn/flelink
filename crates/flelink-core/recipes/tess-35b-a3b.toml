@@ -1,5 +1,6 @@
 id = "tess-35b-a3b"
 title = "Tess - Qwen4 35B A3B - FLE - GGUF (32 GB, abliterated, MTP v2)"
+name = "Tess 35B-A3B (Qwen 4)"
 # Tess v1 (Max Nr. 1765/1788): abliterierter Quant mix-ramp-g23-hc16 + eigener Entwurfskopf MTP v2 (3 Entwurfs-Token).
 # Gemessen 07.12.2026 auf Titan (RTX PRO 4500 32 GB, FLE v1.5.0 Release-Bau, Agent-Satz 24 Aufgaben, T 1,0, A-B-B-A):
 # 189,5 -> 239,5 tok/s gegen Qwens eigenen MTP-Kopf mit 1 Token (+26,4 %, 95 % +20,1 bis +32,2); 4 Entwurfs-Token unklar
@@ -74,3 +75,10 @@ FLE_SAMPLE_TOPK = "1"
 ram_gib = 32
 vram_gib = 30
 vram_is_minimum = true
+
+# Gemessen (12.12.2026 aus flelink.run übernommen, site/fit.js): die Oberfläche zeigt das Tempo der passenden Kartengröße.
+
+[[measured]]
+tok_s = 239.5
+gpu_gib = 30
+on = "through this recipe (engine v1.5.0, 64k context) on one 32 GB RTX PRO 4500 with 128 GB RAM: agent tasks, temperature 1.0, A-B-B-A, 7 Dec 2026; 189.5 with Qwen's own draft head"
