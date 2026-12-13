@@ -135,12 +135,15 @@ fn stable(tag: &str) -> bool {
 }
 
 /// The newest of `tags` that the recipe's engine spec admits (its line and `max_version`); only plain release tags.
+/// Never a 2.x release: FLE 2.0 is a package of its own (engine, FLE Link and monitor, installed by its installer), not
+/// an engine build for FLE Link 0.1.x to download (the bridge in `flelink-api/src/updates.rs` points there instead).
 pub fn pick_tag<'a>(
     tags: impl IntoIterator<Item = &'a str>,
     spec: &crate::recipe::EngineSpec,
 ) -> Option<String> {
     tags.into_iter()
         .filter(|t| stable(t) && crate::recipe::EngineLine::of(t).is_some() && spec.admits(t))
+        .filter(|t| crate::recipe::engine_version(t).is_none_or(|v| v.0 < 2))
         .max_by_key(|t| crate::recipe::engine_version(t))
         .map(str::to_string)
 }
@@ -852,6 +855,12 @@ mod version_tests {
         assert_eq!(pick_tag(tags, &moe).as_deref(), Some("v1.2.10"));
         assert_eq!(pick_tag(tags, &dense).as_deref(), Some("v1.3.1"));
         assert_eq!(pick_tag(["v1.2.6"], &dense), None);
+        // FLE 2.x is a package with its own installer, never an engine build for FLE Link 0.1.x
+        assert_eq!(
+            pick_tag(["v2.0.0", "v1.3.1", "v2.1.0"], &dense).as_deref(),
+            Some("v1.3.1")
+        );
+        assert_eq!(pick_tag(["v2.0.0"], &dense), None);
         let capped = EngineSpec {
             max_version: Some("v1.2.7".into()),
             ..EngineSpec::default()

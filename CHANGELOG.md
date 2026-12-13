@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **The bridge to FLE 2.0.** When FLE 2.x is released (one package: the engine, FLE Link and the monitor, on the
+  releases of sirfyyn/FastLocalExperts), FLE Link says so at its start: a line on the terminal's Start screen (`u` shows
+  how to install it, `l` is "not now"), a card in the Studio's sidebar with the release notes, the command and a "Not
+  now" button, and a paragraph under `flelink update`. Until such a release exists nothing is shown and nothing changes.
+  FLE Link installs nothing of 2.0 by itself: it shows the command of the installer on flelink.run
+  (`curl -fsSL https://flelink.run/install.sh | sh`, on Windows `irm https://flelink.run/install.ps1 | iex`) and the
+  release page. Your models, chats and settings stay in the same data folder, and this version keeps working when you stay.
+  "Not now" is remembered for that version (`flelink-fle2-later` in the data folder); a newer 2.x asks again. It is part
+  of the daily update check (same switch in Settings, `FLE_NO_UPDATE` too): one more request to GitHub's release list of
+  FastLocalExperts, with its own answer in `flelink-update-check.json`. A 2.x release is never taken for an engine build
+  any more: engine updates and the engine choice skip every release from 2.0 on.
+
 - **Lists judge by the card's total memory; only a start looks at what is free.** Wrong: after the MoE fit check (0.1.25)
   a model could read "fits" in one hour and "too big" in the next on the same machine, which looked like the check
   following the GPU memory other programs held at the moment. Now it is stated and tested: the fit of `flelink models`,

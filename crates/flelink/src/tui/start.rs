@@ -58,6 +58,19 @@ impl App {
                 );
             }
         }
+        // the bridge to FLE 2.0: there only once a FLE 2.x release exists, and not after "not now"
+        if let Some(n) = &self.fle2 {
+            let x = g.put(2, 4, "FLE 2.0 is out", bold(PINK));
+            g.put(
+                x,
+                4,
+                &format!(
+                    "  version {}. Your models, chats and settings stay. u: how to install · l: not now",
+                    n.version
+                ),
+                fg(DIM),
+            );
+        }
         let items = self.start_items();
         self.start_sel = self.start_sel.min(items.len().saturating_sub(1));
         // headings: "Recently used" over the models started here before, "For this computer" over the suggestions
