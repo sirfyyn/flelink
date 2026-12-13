@@ -86,7 +86,9 @@ per card: [flelink.run/models](https://flelink.run/models/).
 | [Qwen3.8-Flash-Next · FLE](https://huggingface.co/sirfyyn/Qwen3.8-Flash-Next-FLE-GGUF) | `flelink run fle-iq3-m` | 125B MoE, 88.9 GB: 91 tok/s (llama.cpp 36) |
 
 DeepSeek V4.1 Flash with ISTA-DASLab's IQ2_XXS and our [DSpark draft](https://huggingface.co/sirfyyn/DeepSeek-V4.1-Flash-1017-DSpark-FLE-GGUF)
-is built in as `deepseek-v41-ista-dspark` (about 50 tok/s). Small models such as Llama 3.2 1B run on any laptop and are in
+is built in as `deepseek-v41-ista-dspark` (about 50 tok/s). Qwen 4 35B-A3B entirely on a 16 GB card: ISTA-DASLab's 3-bit
+GSQ-RCO quant as `qwen4-35b-a3b-ista` (123.5 tok/s on an RTX PRO 2000, drafting with the MTP layer in the file) and
+UkisAI's Swift Qwen 4 in the same layout as `swift-qwen4-35b-a3b` (120.0 tok/s; in one run it thought about half as long). Small models such as Llama 3.2 1B run on any laptop and are in
 the built-in catalog (`flelink models`); any other GGUF on Hugging Face can be searched, checked for fit and downloaded from
 the Studio's Models page. All figures: best performance measured on Linux, on one RTX PRO 4500 (32 GB) or RTX PRO 2000
 (16 GB) with 128 GB RAM.
