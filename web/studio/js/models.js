@@ -126,7 +126,7 @@ export function mount(main) {
   // a long note (measurements, setup) shows its first sentence; the rest unfolds
   function noteBlock(note) {
     if (!note) return null;
-    const cut = note.search(/[.:;]\s/);
+    const cut = note.search(/\.\s/);
     if (note.length < 160 || cut < 20) return h("p", { class: "small muted" }, note);
     return h("details", { class: "note small muted" }, h("summary", null, note.slice(0, cut + 1), " ", h("span", { class: "faint" }, "more")),
       h("p", null, note.slice(cut + 2)));
