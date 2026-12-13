@@ -249,6 +249,14 @@ impl Engine {
         if port_taken(plan.port) {
             return Err(EngineErr::Busy(format!("Port {} is already in use: another server answers there. Stop that server first, or give this start another port.", plan.port)));
         }
+        // an engine other machines can reach (Settings → engine host 0.0.0.0, or `--host` in an own command) answers
+        // only with a key: its own, or a new one added here. The Studio's own requests (chat, live numbers) send it.
+        let mut plan = plan;
+        let host = flelink_core::plan::listen_host(&plan.args, &plan.env);
+        let key = flelink_core::plan::secure_listen(&mut plan.args, &plan.env);
+        if let Some(k) = &key {
+            plan.notes.push(flelink_core::plan::api_key_note(&host, k));
+        }
         let gen;
         {
             let mut s = self.st.lock().unwrap();
@@ -268,7 +276,7 @@ impl Engine {
             s.accept_logged = None;
             s.props = json!({});
             s.stop_requested = false;
-            s.api_key.clear();
+            s.api_key = key.map(|k| k.key).unwrap_or_default();
         }
         let _ = self.ops.send(Op::Start(gen, Box::new(plan)));
         Ok(())

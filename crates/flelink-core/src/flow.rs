@@ -336,6 +336,14 @@ fn start_with(
             pl.port
         )));
     }
+    // an engine other machines can reach (a recipe's `--host 0.0.0.0`) answers only with a key; the chat and the live
+    // numbers of this program send it
+    let host = plan::listen_host(&pl.args, &pl.env);
+    let key = plan::secure_listen(&mut pl.args, &pl.env);
+    if let Some(k) = &key {
+        emit(Event::Step(plan::api_key_note(&host, k)));
+    }
+    crate::server::set_api_key(key.map(|k| k.key));
     let command = pl.command_line(&program);
     emit(Event::Step(format!(
         "Starting the engine (context {} tokens)",

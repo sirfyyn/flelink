@@ -156,6 +156,7 @@ pub fn context_at(base: &str) -> Option<u64> {
 pub fn model_at(base: &str) -> Option<String> {
     let c = reqwest::blocking::Client::builder()
         .timeout(Duration::from_millis(700))
+        .default_headers(crate::server::auth_headers())
         .build()
         .ok()?;
     let base = base.trim_end_matches('/').trim_end_matches("/v1");

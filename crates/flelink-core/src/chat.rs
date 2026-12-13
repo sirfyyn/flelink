@@ -21,7 +21,10 @@ pub fn stream(
         .map(|(r, c)| json!({"role": r, "content": c}))
         .collect();
     let body = json!({"model": model, "messages": msgs, "stream": true, "stream_options": {"include_usage": true}});
-    let c = reqwest::blocking::Client::builder().timeout(None).build()?;
+    let c = reqwest::blocking::Client::builder()
+        .timeout(None)
+        .default_headers(crate::server::auth_headers())
+        .build()?;
     let r = c
         .post(format!("{base}/v1/chat/completions"))
         .json(&body)

@@ -50,6 +50,96 @@ pub fn context_warning(ctx: u32, min: u32) -> Option<String> {
     })
 }
 
+/// The value of the last `name` flag in `args` (`--host X` or `--host=X`).
+fn last_flag(args: &[String], names: &[&str]) -> Option<String> {
+    let mut v = None;
+    for (i, a) in args.iter().enumerate() {
+        match a.split_once('=') {
+            Some((k, val)) if names.contains(&k) => v = Some(val.to_string()),
+            _ if names.contains(&a.as_str()) => v = args.get(i + 1).cloned(),
+            _ => {}
+        }
+    }
+    v
+}
+
+fn env_of<'a>(env: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    env.iter()
+        .rev()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.as_str())
+}
+
+/// The address an engine start listens on: its last `--host`, else `LLAMA_ARG_HOST`, else llama-server's default
+/// `127.0.0.1`.
+pub fn listen_host(args: &[String], env: &[(String, String)]) -> String {
+    last_flag(args, &["--host"])
+        .or_else(|| env_of(env, "LLAMA_ARG_HOST").map(String::from))
+        .unwrap_or_else(|| "127.0.0.1".into())
+}
+
+/// Only this machine can reach it: `127.x.x.x`, `localhost`, `::1`, or a Unix socket path.
+pub fn is_loopback(host: &str) -> bool {
+    let h = host.trim().trim_start_matches('[').trim_end_matches(']');
+    h.eq_ignore_ascii_case("localhost")
+        || h == "::1"
+        || h.ends_with(".sock")
+        || h.parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+/// The key an engine that listens beyond this machine asks for.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ApiKey {
+    pub key: String,
+    /// FLE Link added it (the start named none)
+    pub added: bool,
+}
+
+/// A new API key: 16 random bytes as 32 hex digits.
+pub fn new_api_key() -> String {
+    let mut b = [0u8; 16];
+    getrandom::getrandom(&mut b).expect("random bytes");
+    hex::encode(b)
+}
+
+/// An engine that other machines can reach answers only with a key. When a start listens beyond loopback and names no
+/// key (`--api-key`, `LLAMA_API_KEY`, `--api-key-file`), a new one is added to `args`. Returns the key the engine then
+/// wants (its own or the new one; the first of a list), None when it listens on loopback without a key or reads its
+/// keys from a file. `/health` stays open without a key, so the ready check needs none.
+pub fn secure_listen(args: &mut Vec<String>, env: &[(String, String)]) -> Option<ApiKey> {
+    let own =
+        last_flag(args, &["--api-key"]).or_else(|| env_of(env, "LLAMA_API_KEY").map(String::from));
+    if let Some(k) = own {
+        let first = k.split(',').map(str::trim).find(|k| !k.is_empty())?;
+        return Some(ApiKey {
+            key: first.to_string(),
+            added: false,
+        });
+    }
+    if last_flag(args, &["--api-key-file"]).is_some()
+        || env_of(env, "LLAMA_ARG_API_KEY_FILE").is_some()
+        || is_loopback(&listen_host(args, env))
+    {
+        return None;
+    }
+    let key = new_api_key();
+    args.extend(["--api-key".to_string(), key.clone()]);
+    Some(ApiKey { key, added: true })
+}
+
+/// What a start says about its key, for the log (the key itself is shown once, so it can be copied into a client).
+pub fn api_key_note(host: &str, k: &ApiKey) -> String {
+    if k.added {
+        format!(
+            "The engine listens on {host}, so other machines can reach it: FLE Link set an API key. Clients send it as `Authorization: Bearer {}`.",
+            k.key
+        )
+    } else {
+        format!("The engine listens on {host} and asks for the API key the start sets.")
+    }
+}
+
 pub fn free_port(preferred: u16) -> u16 {
     if preferred != 0 && std::net::TcpListener::bind(("127.0.0.1", preferred)).is_ok() {
         return preferred;
@@ -227,6 +317,48 @@ mod tests {
             "{}",
             p.ctx
         );
+    }
+    #[test]
+    fn an_engine_on_the_network_gets_a_key_and_one_on_loopback_does_not() {
+        let v = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        // loopback: nothing added
+        for host in ["127.0.0.1", "localhost", "::1", "[::1]", "127.0.0.2"] {
+            let mut a = v(&format!("-m x --host {host}"));
+            assert_eq!(secure_listen(&mut a, &[]), None, "{host}");
+            assert!(!a.iter().any(|x| x == "--api-key"));
+        }
+        // no --host: llama-server's default is loopback
+        let mut a = v("-m x");
+        assert_eq!(secure_listen(&mut a, &[]), None);
+        // the whole network: a new key, added to the arguments
+        for host in ["0.0.0.0", "192.168.1.20", "::"] {
+            let mut a = v(&format!("-m x --host {host}"));
+            let k = secure_listen(&mut a, &[]).unwrap();
+            assert!(k.added);
+            assert_eq!(k.key.len(), 32);
+            assert!(k.key.chars().all(|c| c.is_ascii_hexdigit()));
+            assert_eq!(a[a.len() - 2..], ["--api-key".to_string(), k.key.clone()]);
+        }
+        // the host from the environment counts too, the last --host wins
+        let mut a = v("-m x");
+        let env = vec![("LLAMA_ARG_HOST".to_string(), "0.0.0.0".to_string())];
+        assert!(secure_listen(&mut a, &env).is_some_and(|k| k.added));
+        let mut a = v("--host 0.0.0.0 -m x --host=127.0.0.1");
+        assert_eq!(secure_listen(&mut a, &[]), None);
+        // a key of its own is kept and reported, the first of a list
+        let mut a = v("--host 0.0.0.0 --api-key a1,b2");
+        let k = secure_listen(&mut a, &[]).unwrap();
+        assert_eq!((k.key.as_str(), k.added), ("a1", false));
+        assert_eq!(a.len(), 4);
+        let env = vec![("LLAMA_API_KEY".to_string(), "e".to_string())];
+        let mut a = v("--host 0.0.0.0");
+        assert_eq!(secure_listen(&mut a, &env).unwrap().key, "e");
+        // keys from a file: unknown here, nothing added
+        let mut a = v("--host 0.0.0.0 --api-key-file /k");
+        assert_eq!(secure_listen(&mut a, &[]), None);
+        assert_eq!(a.len(), 4);
+        // two keys differ
+        assert_ne!(new_api_key(), new_api_key());
     }
     #[test]
     fn free_port_returns_something_bindable() {

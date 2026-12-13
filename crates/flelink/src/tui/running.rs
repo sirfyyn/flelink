@@ -74,6 +74,7 @@ pub fn model_name(base: &str) -> String {
     }
     reqwest::blocking::Client::builder()
         .timeout(Duration::from_millis(1500))
+        .default_headers(flelink_core::server::auth_headers())
         .build()
         .ok()
         .and_then(|c| c.get(format!("{base}/props")).send().ok())
@@ -87,6 +88,7 @@ pub fn model_name(base: &str) -> String {
 pub fn poll(base: &str, gen: &AtomicU64, my: u64, tx: &Sender<Msg>, n_nvidia: usize) {
     let Ok(c) = reqwest::blocking::Client::builder()
         .timeout(Duration::from_millis(1500))
+        .default_headers(flelink_core::server::auth_headers())
         .build()
     else {
         return;

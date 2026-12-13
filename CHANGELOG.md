@@ -16,6 +16,13 @@
   32768 tokens (an agent's system prompt, tool definitions, the files it reads and the command output share the
   context; it is also the most the automatic plan gives).
 
+- **An engine on the network asks for a key.** An engine that listened beyond this machine (the engine host set to
+  `0.0.0.0` in the Studio, or `--host` in a recipe or an own command) answered anyone on the network, with no key. Now
+  FLE Link adds a new API key (`--api-key`, 32 hex digits) to such a start unless it names one itself (`--api-key`,
+  `LLAMA_API_KEY`, `--api-key-file`), and shows it once in the start log so a client can use it
+  (`Authorization: Bearer …`). The Studio, the chat and the terminal's live numbers send it themselves. An engine on
+  127.0.0.1, the default, is unchanged.
+
 - **Recently used models first.** The Start screen of `flelink` lists the models you started there before (up to
   three, newest first) above the suggestion, each with the speed of your last reply measured on this computer and
   when you used it. Enter starts the first one again. The list is kept in `<data>/recent.json`.

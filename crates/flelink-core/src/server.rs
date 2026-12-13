@@ -21,6 +21,25 @@ static OWN_GROUP: AtomicBool = AtomicBool::new(false);
 /// The engines this program started and still owns (not those kept running): pid and data folder.
 static OWNED: std::sync::Mutex<Vec<(u32, std::path::PathBuf)>> = std::sync::Mutex::new(Vec::new());
 
+/// The API key of the engine this program started last, when it asks for one (see [`crate::plan::secure_listen`]).
+static API_KEY: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Remember the API key of the engine just started (None: it asks for none).
+pub fn set_api_key(key: Option<String>) {
+    *API_KEY.lock().unwrap_or_else(|e| e.into_inner()) = key;
+}
+
+/// Headers for requests to the engine this program started: its API key as a Bearer token, when it has one. The chat and
+/// the terminal's live numbers send them, so an engine that listens on the network with a key still answers them.
+pub fn auth_headers() -> reqwest::header::HeaderMap {
+    let mut h = reqwest::header::HeaderMap::new();
+    let key = API_KEY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(v) = key.and_then(|k| format!("Bearer {k}").parse().ok()) {
+        h.insert(reqwest::header::AUTHORIZATION, v);
+    }
+    h
+}
+
 fn owned() -> std::sync::MutexGuard<'static, Vec<(u32, std::path::PathBuf)>> {
     OWNED.lock().unwrap_or_else(|e| e.into_inner())
 }
