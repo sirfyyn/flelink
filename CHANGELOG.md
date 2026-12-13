@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Recipe notes in every Studio language.** The notes of the built-in recipes (Tess, Kate, Katy, Rin, DeepSeek V4.1
+  Flash and the FLE showcase) were English in all seven languages; they are translated now. The models page also
+  folds a long note after its first sentence instead of at the first colon, which cut "(lossless:" in half, as the
+  terminal already did.
+
 ## 0.1.24 (2026-12-13)
 
 - **Tess loads as Tess.** "Load" on Tess' main file (on the welcome page, in the model menu, in the library) started
