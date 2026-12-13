@@ -1075,7 +1075,8 @@ impl Recipe {
     pub fn shape(&self) -> Option<crate::fitcheck::Shape> {
         (self.model.expert_size > 0 || self.model.kv_per_token > 0).then(|| {
             crate::fitcheck::Shape {
-                total: self.model.size,
+                // the draft model sits on the GPU next to the dense part
+                total: self.model.size + self.draft.as_ref().map_or(0, |d| d.size),
                 experts: self.model.expert_size.min(self.model.size),
                 kv_per_token: self.model.kv_per_token as f64,
             }
@@ -1083,8 +1084,8 @@ impl Recipe {
     }
 
     /// Whole on the GPU, experts in RAM or no, at the recipe's context (32768 when it sets none), from the shape the
-    /// recipe gives; None without one. The draft model, vision encoder and extra files are not counted: a measured
-    /// `[requires]` is the answer for recipes that bring them.
+    /// recipe gives; None without one. The draft model counts on the GPU; the vision encoder and extra files (an n-gram
+    /// table read from disk) do not: a measured `[requires]` is the answer for recipes that bring them.
     pub fn fit_check(&self, sys: &crate::system::SysInfo) -> Option<crate::fitcheck::FitCheck> {
         let shape = self.shape()?;
         let ctx = self.run.context.unwrap_or(crate::fitcheck::DEFAULT_CTX);

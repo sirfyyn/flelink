@@ -247,6 +247,25 @@ mod tests {
     }
 
     #[test]
+    fn tess_for_24_and_16_gb_matches_how_it_was_measured() {
+        // header of Tess-Qwen4-35B-A3B-24GB-16GB.gguf (`flelink inspect --json`, Titan, 13 Dec 2026) plus its MTP head;
+        // the recipe measured it whole on a 24 GB card (server peak 23.7 GB at 64k) and with the experts in RAM on the
+        // 16 GB RTX PRO 2000 (40k)
+        let tess = Shape {
+            total: 21_024_985_248 + 2_006_806_272,
+            experts: 17_540_579_328,
+            kv_per_token: 20_480.0,
+        };
+        let mut s = pc(16, 120);
+        s.gpu_usable_bytes = 24_564 << 20;
+        let c = check(&tess, 65536, &s);
+        assert_eq!(c.verdict, Verdict::Whole, "{}", c.line());
+        s.gpu_usable_bytes = 15 << 30;
+        let c = check(&tess, 40960, &s);
+        assert_eq!(c.verdict, Verdict::ExpertsInRam, "{}", c.line());
+    }
+
+    #[test]
     fn the_same_model_fits_whole_on_a_32_gb_card() {
         assert_eq!(check(&a3b(), 65536, &pc(32, 64)).verdict, Verdict::Whole);
     }

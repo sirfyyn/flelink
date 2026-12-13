@@ -322,7 +322,12 @@ fn start_with(
     // big for the GPU as a whole can still run with its experts in RAM, and the engine's own fit places them)
     if let Ok(m) = crate::gguf::read_model(&path) {
         let (k, v) = crate::fitcheck::cache_types(&pl.args);
-        let shape = crate::fitcheck::Shape::from_gguf(&m, &k, &v);
+        let mut shape = crate::fitcheck::Shape::from_gguf(&m, &k, &v);
+        // the draft model sits on the GPU next to the dense part (Tess' MTP head: 1.9 GiB)
+        shape.total += r
+            .draft_path(&home.join("models"))
+            .and_then(|p| std::fs::metadata(p).ok())
+            .map_or(0, |md| md.len());
         emit(Event::Step(
             crate::fitcheck::check(&shape, pl.ctx, sys).line(),
         ));
