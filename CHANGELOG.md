@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **`q` can leave the model running.** In `flelink`, `q` with a model of yours loaded now asks first. Enter keeps the
+  model running in the background on its API, also after the terminal is closed; `s` stops it, as before. The next
+  `flelink` opens that model first, and `q` then `s` (or Ctrl+E) stops it there. A terminal closed without `q` still
+  stops the model. Linux and macOS; on Windows `q` stops the model as before.
+
 - **Recipe notes in every Studio language.** The notes of the built-in recipes (Tess, Kate, Katy, Rin, DeepSeek V4.1
   Flash and the FLE showcase) were English in all seven languages; they are translated now. The models page also
   folds a long note after its first sentence instead of at the first colon, which cut "(lossless:" in half, as the

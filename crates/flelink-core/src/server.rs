@@ -17,6 +17,45 @@ pub struct Server {
 
 static STOP: AtomicBool = AtomicBool::new(false);
 static ENGINES: AtomicUsize = AtomicUsize::new(0);
+static OWN_GROUP: AtomicBool = AtomicBool::new(false);
+/// The engines this program started and still owns (not those kept running): pid and data folder.
+static OWNED: std::sync::Mutex<Vec<(u32, std::path::PathBuf)>> = std::sync::Mutex::new(Vec::new());
+
+fn owned() -> std::sync::MutexGuard<'static, Vec<(u32, std::path::PathBuf)>> {
+    OWNED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// For a signal handler, from any thread: stop every engine this program still owns the way `Server::stop` does
+/// (SIGTERM, up to ten seconds, then SIGKILL), before the program ends. The TUI needs this: after a closed terminal its
+/// main thread is stuck reading the dead terminal, so no `Server` would ever be dropped.
+pub fn stop_all() {
+    let engines = std::mem::take(&mut *owned());
+    for (pid, home) in engines {
+        #[cfg(unix)]
+        // SAFETY: plain signals to, and a non-blocking wait for, our own child
+        unsafe {
+            let pid = pid as i32;
+            libc::kill(pid, libc::SIGTERM);
+            let t = Instant::now();
+            let mut status = 0;
+            while libc::waitpid(pid, &mut status, libc::WNOHANG) == 0
+                && t.elapsed() < Duration::from_secs(10)
+            {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            if t.elapsed() >= Duration::from_secs(10) {
+                libc::kill(pid, libc::SIGKILL);
+            }
+        }
+        crate::orphans::forget(&home, pid);
+    }
+}
+
+/// Engines started from now on get a process group of their own (Unix), so they can outlive the terminal; the caller
+/// then stops them itself on SIGHUP and SIGTERM. The TUI turns this on.
+pub fn own_process_group(on: bool) {
+    OWN_GROUP.store(on, Ordering::SeqCst);
+}
 
 /// A stop signal arrived. True when an engine of this program must be ended first; false when the program can simply go.
 pub fn request_stop() -> bool {
@@ -46,6 +85,14 @@ impl Server {
         for (k, v) in &plan.env {
             cmd.env(k, v);
         }
+        // for the TUI, a process group of its own: a closed terminal sends SIGHUP to the terminal's group, so without this
+        // an engine kept running (`Server::keep_running`) died with the window. The TUI stops its engines itself on
+        // SIGHUP and SIGTERM (`stop_all`). Other commands (`ask`, `code`) still let Ctrl+C reach the engine directly.
+        #[cfg(unix)]
+        if OWN_GROUP.load(Ordering::SeqCst) {
+            use std::os::unix::process::CommandExt;
+            cmd.process_group(0);
+        }
         if let Some(dir) = server.parent() {
             // the engine's shared libraries sit next to it
             #[cfg(target_os = "macos")]
@@ -71,6 +118,7 @@ impl Server {
             }
         };
         crate::orphans::record(&home, child.id());
+        owned().push((child.id(), home.clone()));
         Ok(Server {
             child,
             base: format!("http://127.0.0.1:{}", plan.port),
@@ -164,9 +212,26 @@ impl Server {
         let _ = self.child.kill();
         let _ = self.child.wait();
         crate::orphans::forget(&self.home, self.child.id());
+        let pid = self.child.id();
+        owned().retain(|(p, _)| *p != pid);
         if std::mem::take(&mut self.counted) {
             ENGINES.fetch_sub(1, Ordering::SeqCst);
         }
+    }
+}
+
+impl Server {
+    /// Let the engine run on after this program ends (`flelink` closed with "keep it running"); its note says so, so
+    /// the next `flelink` finds it and can stop it. Returns the engine's pid.
+    pub fn keep_running(mut self) -> u32 {
+        let pid = self.child.id();
+        crate::orphans::keep(&self.home, pid, &self.base);
+        owned().retain(|(p, _)| *p != pid);
+        if std::mem::take(&mut self.counted) {
+            ENGINES.fetch_sub(1, Ordering::SeqCst);
+        }
+        std::mem::forget(self); // no Drop: that would stop it
+        pid
     }
 }
 

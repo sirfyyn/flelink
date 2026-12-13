@@ -135,8 +135,9 @@ impl App {
             _ => "open",
         };
         let right = match &self.ready {
-            Some(r) if r.owned => format!("q quits and stops {}", r.model),
-            Some(r) => format!("q closes · {} keeps running", r.model),
+            Some(_) if self.can_keep() => "q quit: keep the model running or stop it".to_string(),
+            Some(r) if r.owned => format!("q quits and stops {}", self.shown_model()),
+            Some(_) => format!("q closes · {} keeps running", self.shown_model()),
             None => "q quit".into(),
         };
         draw::footer(

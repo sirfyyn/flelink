@@ -28,6 +28,47 @@ pub fn forget(home: &Path, engine_pid: u32) {
     let _ = std::fs::remove_file(dir(home).join(format!("engine-{engine_pid}")));
 }
 
+/// The engine stays when its program ends, on purpose (`flelink` closed with "keep it running"). Its file then holds
+/// `kept <address>` instead of a program's pid: `kept` finds it again, and the next engine start still stops it, as it
+/// would any engine left behind (one model at a time).
+pub fn keep(home: &Path, engine_pid: u32, base: &str) {
+    let _ = std::fs::write(
+        dir(home).join(format!("engine-{engine_pid}")),
+        format!("kept {base}"),
+    );
+}
+
+/// The engines kept running on purpose that still run: (pid, address).
+pub fn kept(home: &Path) -> Vec<(u32, String)> {
+    let Ok(rd) = std::fs::read_dir(dir(home)) else {
+        return vec![];
+    };
+    rd.flatten()
+        .filter_map(|e| {
+            let pid = e
+                .file_name()
+                .to_string_lossy()
+                .strip_prefix("engine-")?
+                .parse::<u32>()
+                .ok()?;
+            let base = kept_base(&std::fs::read_to_string(e.path()).ok()?)?;
+            alive(pid).then_some((pid, base))
+        })
+        .collect()
+}
+
+fn kept_base(note: &str) -> Option<String> {
+    Some(note.trim().strip_prefix("kept ")?.trim().to_string())
+}
+
+/// Stop an engine kept running earlier (only if it still is an engine) and clear its file.
+pub fn stop_kept(home: &Path, engine_pid: u32) {
+    if alive(engine_pid) && is_engine(engine_pid) {
+        terminate(engine_pid);
+    }
+    forget(home, engine_pid);
+}
+
 /// Stop the engines whose program no longer runs. Returns their pids.
 pub fn reap(home: &Path) -> Vec<u32> {
     let mut stopped = vec![];
@@ -294,6 +335,26 @@ mod tests {
         assert!(dir(&home).join(format!("engine-{me}")).exists());
         forget(&home, me);
         assert!(!dir(&home).join(format!("engine-{me}")).exists());
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_kept_engine_is_found_again_until_it_ends() {
+        let home = std::env::temp_dir().join(format!("fle-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(dir(&home)).unwrap();
+        // this test process stands in for the engine that was kept running
+        let me = std::process::id();
+        record(&home, me);
+        assert!(kept(&home).is_empty()); // a normal note is not a kept one
+        keep(&home, me, "http://127.0.0.1:8642");
+        assert_eq!(kept(&home), vec![(me, "http://127.0.0.1:8642".to_string())]);
+        // one that has ended is not offered
+        keep(&home, 999999997, "http://127.0.0.1:8643");
+        assert_eq!(kept(&home).len(), 1);
+        assert_eq!(kept_base("999"), None);
+        forget(&home, me);
+        assert!(kept(&home).is_empty());
         let _ = std::fs::remove_dir_all(&home);
     }
 }
