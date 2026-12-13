@@ -328,12 +328,7 @@ impl App {
         let Some(r) = &self.ready else { return };
         let short = r.base.trim_start_matches("http://").to_string();
         // a model started from a recipe is called by the recipe's short name, not its id (13 Dec 2026)
-        let model = self
-            .rows
-            .iter()
-            .find(|row| row.recipe.id == r.model && !row.recipe.name.is_empty())
-            .map(|row| row.recipe.name.clone())
-            .unwrap_or_else(|| r.model.clone());
+        let model = self.shown_model();
         let owned = r.owned;
         let machine = self.machine_line.clone();
         draw::header(g, &format!("{model} · {short}"), &machine);
