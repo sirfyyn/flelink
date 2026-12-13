@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Lists judge by the card's total memory; only a start looks at what is free.** Wrong: after the MoE fit check (0.1.25)
+  a model could read "fits" in one hour and "too big" in the next on the same machine, which looked like the check
+  following the GPU memory other programs held at the moment. Now it is stated and tested: the fit of `flelink models`,
+  `flelink recipes`, the Studio's cards and the start line goes by the total memory of the biggest visible card
+  (`SysInfo::gpu_usable_bytes`, never the free part), so a busy card does not change a list. A start, which needs the
+  memory now, adds a second line when other programs hold too much of the card: "Fits GPU 0 (24.0 GiB in all), but not
+  right now: … It fits once 12.6 GiB more are free on GPU 0." What still moves a list: which cards `CUDA_VISIBLE_DEVICES`
+  leaves (set it the same way in every shell) and the free disk space for a model not yet downloaded.
+
 - **`CUDA_VISIBLE_DEVICES` counts.** The fit check, the engine choice and the start plan saw every NVIDIA card even when
   the variable hid them: with it empty, a start said "Fits whole on the GPU" and picked the CUDA engine for a run on the
   CPU. Now they see only the cards the variable leaves, by index or UUID ("" or "-1" hides all, as in CUDA). Without a

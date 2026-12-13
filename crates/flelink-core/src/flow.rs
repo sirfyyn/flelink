@@ -328,9 +328,19 @@ fn start_with(
             .draft_path(&home.join("models"))
             .and_then(|p| std::fs::metadata(p).ok())
             .map_or(0, |md| md.len());
-        emit(Event::Step(
-            crate::fitcheck::check(&shape, pl.ctx, sys).line(),
-        ));
+        let c = crate::fitcheck::check(&shape, pl.ctx, sys);
+        emit(Event::Step(c.line()));
+        // the verdict above goes by the card's total memory (so the lists stay the same); a start needs it now, so say when
+        // other programs hold too much of it (the card the verdict went by: the biggest visible one)
+        if let Some(g) = crate::launch::nvidia_gpus()
+            .into_iter()
+            .max_by_key(|g| g.memory_total)
+        {
+            if let Some(h) = crate::fitcheck::busy_hint(&c, g.index, g.memory_total, g.memory_used)
+            {
+                emit(Event::Step(h));
+            }
+        }
     }
     // less context than the recipe's use needs (agent work by default): say so before the start, not after a failed step
     if let Some(w) = plan::context_warning(pl.ctx, r.min_context()) {
