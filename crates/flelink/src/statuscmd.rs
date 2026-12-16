@@ -407,10 +407,13 @@ pub fn run(
 
 /// `flelink completions SHELL`: the completion script on stdout, for `flelink` and its short name `fle`.
 pub fn completions(cmd: &mut clap::Command, shell: clap_complete::Shell) {
-    let mut out = std::io::stdout();
-    clap_complete::generate(shell, cmd, "flelink", &mut out);
+    // into a buffer first: clap_complete panics when stdout closes early (`flelink completions bash | head`), seen with 0.1.28
+    let mut buf: Vec<u8> = vec![];
+    clap_complete::generate(shell, cmd, "flelink", &mut buf);
     let mut fle = cmd.clone().name("fle").bin_name("fle");
-    clap_complete::generate(shell, &mut fle, "fle", &mut out);
+    clap_complete::generate(shell, &mut fle, "fle", &mut buf);
+    use std::io::Write;
+    let _ = std::io::stdout().write_all(&buf); // a closed pipe is fine: the reader had what it wanted
 }
 
 #[cfg(test)]
