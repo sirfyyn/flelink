@@ -1227,6 +1227,9 @@ fn run() -> Result<()> {
                     }
                 },
             )?;
+            if st.tokens > 0 {
+                flelink_core::count::first_answer();
+            }
             println!(
                 "\n\n[{} tokens, {} tok/s decode, {} tok/s prompt]",
                 st.tokens,

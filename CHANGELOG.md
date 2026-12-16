@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **`flelink status`.** What the engine that serves here is doing, in one command: state, speed now and on average,
+  context, memory, expert cache. On a terminal it opens FLE's own status screen when the engine brings one (FLE 2.0),
+  otherwise FLE Link's Running screen for that server (quitting leaves it running). `--once` prints a text block and
+  `--json` an object, for scripts and ssh. It finds the server the way `flelink` does; a Studio or the app is asked for
+  its engine.
+- **`flelink completions bash|zsh|fish|powershell|elvish`** prints the shell completion for `flelink` and `fle`.
+- **A second anonymous count: the first answer.** Until now FLE Link counted installs and could not tell whether anyone
+  got as far as a working model. The first time a model answers in a data folder (terminal chat, `flelink ask`, the
+  Studio or the app) it sends one request to `flelink.run/c/first-answer` with the same four values as the first-start
+  count (version, OS, processor family, app or terminal), nothing about the question or the answer, once per data
+  folder (file `first-answer`). `DO_NOT_TRACK=1` or `FLE_NO_COUNT=1` switch both off. Privacy pages, README and the
+  Studio's settings text (8 languages) say so.
+
 - **The bridge to FLE 2.0.** When FLE 2.x is released (one package: the engine, FLE Link and the monitor, on the
   releases of sirfyyn/FastLocalExperts), FLE Link says so at its start: a line on the terminal's Start screen (`u` shows
   how to install it, `l` is "not now"), a card in the Studio's sidebar with the release notes, the command and a "Not
