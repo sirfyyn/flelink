@@ -490,10 +490,20 @@ pub fn main() {
                 eprintln!("hint: {}", fe.hint);
             }
         } else {
+            // an error nobody wrote a hint for: say where help comes from, with the report that makes it quick
             eprintln!("{prog}: {e:#}");
+            eprintln!("{}", help_line(&prog));
         }
         std::process::exit(2);
     }
+}
+
+/// The last line of an unexpected error: what to run, and where to take it.
+fn help_line(prog: &str) -> String {
+    format!(
+        "help: `{prog} doctor` checks this computer; `{prog} report --zip` writes a report (keys removed) to attach at {}",
+        "https://github.com/sirfyyn/flelink/issues/new"
+    )
 }
 
 fn run_config(config: Option<String>, json: bool, action: ConfigAction) -> Result<()> {
@@ -1239,6 +1249,17 @@ fn run() -> Result<()> {
                 st.prefill_tps
                     .map(|v| format!("{v:.0}"))
                     .unwrap_or("-".into())
+            );
+            // `ask` stops the model again: the way to keep it for chats and coding tools, once it has shown it works
+            eprintln!(
+                "{}",
+                paint(
+                    "2",
+                    &format!(
+                        "To keep it running for your own tools: `flelink run {}`, then `flelink connect` (Claude Code, Codex, OpenCode, pi).",
+                        r.id
+                    )
+                )
             );
             Ok(())
         }
