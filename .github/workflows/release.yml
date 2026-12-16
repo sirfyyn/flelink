@@ -70,6 +70,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          # the C runtime is inside (.cargo/config.toml): a fresh Windows has no VCRUNTIME140.dll
+          if (Select-String -Path target/${{ matrix.target }}/release/flelink.exe -Pattern 'VCRUNTIME140' -SimpleMatch -Quiet) { throw "flelink.exe still needs VCRUNTIME140.dll" }
           Compress-Archive -Path target/${{ matrix.target }}/release/flelink.exe,target/${{ matrix.target }}/release/fle.exe -DestinationPath flelink-${{ matrix.target }}.zip
           $h = (Get-FileHash flelink-${{ matrix.target }}.zip -Algorithm SHA256).Hash.ToLower()
           "$h  flelink-${{ matrix.target }}.zip" | Out-File -Encoding ascii flelink-${{ matrix.target }}.zip.sha256
