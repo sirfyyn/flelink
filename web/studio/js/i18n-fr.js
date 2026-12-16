@@ -893,6 +893,7 @@ export const T = {
   "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "La conversation dépasse le contexte du modèle. Commence un nouveau chat ou charge le modèle avec un contexte plus grand.",
   "The engine ran into an error. Its log on the Engine page says more.": "Le moteur a rencontré une erreur. Son journal sur la page Moteur en dit plus.",
   "Open the Engine page": "Ouvrir la page Moteur",
+  "Ask anything: FLE Link answers or keeps it for the model": "Demande ce que tu veux : FLE Link répond ou le garde pour le modèle",
 };
 
 export const P = [

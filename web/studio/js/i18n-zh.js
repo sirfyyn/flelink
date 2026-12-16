@@ -894,6 +894,7 @@ export const T = {
   "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "对话超过了模型的上下文长度。请开始新的聊天，或以更大的上下文加载模型。",
   "The engine ran into an error. Its log on the Engine page says more.": "引擎出现错误。引擎页面上的日志有更多信息。",
   "Open the Engine page": "打开引擎页面",
+  "Ask anything: FLE Link answers or keeps it for the model": "随便问：FLE Link 会回答，或为模型先记下",
 };
 
 export const P = [

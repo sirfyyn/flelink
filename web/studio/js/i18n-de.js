@@ -800,6 +800,7 @@ export const DE = {
   "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "Das Gespräch ist länger als der Kontext des Modells. Starte einen neuen Chat oder lade das Modell mit größerem Kontext.",
   "The engine ran into an error. Its log on the Engine page says more.": "Die Engine hatte einen Fehler. Ihr Log auf der Engine-Seite sagt mehr.",
   "Open the Engine page": "Engine-Seite öffnen",
+  "Ask anything: FLE Link answers or keeps it for the model": "Frag einfach: FLE Link antwortet oder hebt es für das Modell auf",
 };
 
 // texts with a number, a size or a path in them

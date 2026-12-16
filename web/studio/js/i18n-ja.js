@@ -894,6 +894,7 @@ export const T = {
   "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "会話がモデルのコンテキストより長くなっています。新しいチャットを始めるか、より大きなコンテキストでモデルを読み込んでください。",
   "The engine ran into an error. Its log on the Engine page says more.": "エンジンでエラーが起きました。詳しくはエンジンページのログをご覧ください。",
   "Open the Engine page": "エンジンページを開く",
+  "Ask anything: FLE Link answers or keeps it for the model": "何でも聞いてください：FLE Link が答えるか、モデルのために預かります",
 };
 
 export const P = [

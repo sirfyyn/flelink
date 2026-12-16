@@ -894,6 +894,7 @@ export const T = {
   "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "대화가 모델의 컨텍스트보다 깁니다. 새 채팅을 시작하거나 더 큰 컨텍스트로 모델을 불러오세요.",
   "The engine ran into an error. Its log on the Engine page says more.": "엔진에 오류가 발생했습니다. 엔진 페이지의 로그에 자세한 내용이 있습니다.",
   "Open the Engine page": "엔진 페이지 열기",
+  "Ask anything: FLE Link answers or keeps it for the model": "무엇이든 물어보세요: FLE Link가 답하거나 모델을 위해 보관합니다",
 };
 
 export const P = [

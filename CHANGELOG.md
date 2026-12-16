@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Without a model, FLE Link speaks for itself** (decision 2239). The chat is never an empty form: FLE Link greets as
+  a message that builds up like an answer, says what it sees on this computer (GPUs, RAM), recommends the model that
+  fits with its measured speed, download size and time, and offers it as a button in the message. One can type right
+  away: questions about the set-up (which model, how long, help, "yes, load it") are answered here, without a model;
+  any other question is kept, and when the model runs FLE Link says it is ready and the model answers that question by
+  itself. The download and the load into memory show as a live line under FLE Link's message, and a model downloaded
+  from the greeting starts when the download is done. FLE Link's own lines are never sent to the model. Rule-based and
+  local (web/studio/js/guide.js), in all eight languages.
+
 - **The Studio's normal view speaks plainly** (decision 2237). A recipe shows one plain sentence (`summary`, new field,
   in all eight languages) instead of its quant details, which stay in the expert view with the draft head. Under an
   answer the normal view shows speed and time; tokens, prompt speed, draft acceptance and first token are for experts.
