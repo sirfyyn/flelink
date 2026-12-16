@@ -15,7 +15,7 @@ mod plancmd;
     name = "flelink",
     version,
     about = "Run large language models locally. No flags, no variables: just `flelink`.",
-    after_help = "Start with `flelink` (the terminal interface) or `flelink studio` (the browser). The commands from `recipe` down look closer: the plan behind a start, model files, measurements.\n\nWhere things are: `flelink system` prints the data folder (engines, models, chats, logs). It is called \"FLE Studio\" and the settings of the command line are in ~/.config/fle, because FLE Link grew out of FLE Studio and keeps its places: nothing has to move."
+    after_help = "Start with `flelink` (the terminal interface) or `flelink studio` (the browser). The commands from `recipe` down look closer: the plan behind a start, model files, measurements.\n\nWhere things are: `flelink system` prints the data folder (engines, models, chats, logs); the settings of the command line are in ~/.config/fle. Something wrong? `flelink doctor MODEL` checks model, engine, memory and disk."
 )]
 struct Cli {
     /// Keep engines, models and logs in this folder (default: per-user app data)

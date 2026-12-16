@@ -77,7 +77,7 @@ pub fn parse_repo(text: &str) -> Result<(String, String, String), String> {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    crate::http::agent()
         .timeout_connect(std::time::Duration::from_secs(20))
         .timeout_read(std::time::Duration::from_secs(30))
         .user_agent(&format!("flelink/{}", env!("CARGO_PKG_VERSION")))

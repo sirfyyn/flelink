@@ -357,6 +357,17 @@ pub fn run_doctor(c: Common, strict: bool, home: &std::path::Path) -> Result<i32
         println!("{}", gguf::py_json(&r));
     } else {
         print!("{}", flelink_core::doctor::print_report(&r));
+        // before the first start no engine is there, and the report's hint (set one in the config) reads like a fault
+        let no_engine = r["checks"].as_array().is_some_and(|c| {
+            c.iter()
+                .any(|c| c["name"] == "engine" && c["detail"] == "no llama-server found")
+        });
+        if no_engine {
+            println!(
+                "\nNo engine is installed yet, which is normal before the first start: `flelink` or `flelink run MODEL`\n\
+                 installs the one that fits this machine (`flelink system` shows which)."
+            );
+        }
     }
     let st = r["status"].as_str().unwrap_or("");
     Ok(if st == "fail" || (st == "warn" && strict) {

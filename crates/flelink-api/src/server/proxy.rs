@@ -326,7 +326,7 @@ pub(super) async fn proxy(
     let (meta_tx, meta_rx) = tokio::sync::oneshot::channel::<Upstream>();
     std::thread::spawn(move || {
         let url = format!("{}{}", base.trim_end_matches('/'), path_q);
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::http::agent()
             .redirects(0)
             .timeout_connect(Duration::from_secs(900))
             .timeout_read(Duration::from_secs(900))

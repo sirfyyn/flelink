@@ -432,7 +432,7 @@ impl Http {
     }
 
     fn post_once(&self, payload: &Value, timeout: Duration, want: Option<u64>) -> R<Option<Value>> {
-        let agent = ureq::AgentBuilder::new().timeout(timeout).build();
+        let agent = crate::http::agent().timeout(timeout).build();
         let mut req = agent
             .post(&self.url)
             .set("Content-Type", "application/json")
@@ -578,9 +578,7 @@ impl Transport for Http {
         if session.is_empty() {
             return;
         }
-        let agent = ureq::AgentBuilder::new()
-            .timeout(Duration::from_secs(5))
-            .build();
+        let agent = crate::http::agent().timeout(Duration::from_secs(5)).build();
         let mut req = agent.delete(&self.url).set("Mcp-Session-Id", &session);
         for (k, v) in &self.headers {
             req = req.set(k, v);
@@ -649,7 +647,7 @@ impl Sse {
         let (ready_tx, ready_rx) = channel::<()>();
         let url = t.http.url.clone();
         // the stream has no read timeout: it stays open as long as the server keeps it
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::http::agent()
             .timeout_connect(Duration::from_secs(30))
             .build();
         let mut req = agent.get(&url).set("Accept", "text/event-stream").set(
@@ -767,7 +765,7 @@ impl Sse {
                 .clone()
                 .unwrap_or_else(|| McpError::new("Not connected")));
         }
-        let agent = ureq::AgentBuilder::new().timeout(timeout).build();
+        let agent = crate::http::agent().timeout(timeout).build();
         let mut req = agent
             .post(&endpoint)
             .set("Content-Type", "application/json")
