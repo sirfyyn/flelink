@@ -272,7 +272,7 @@ export const T = {
   "Like the browser": "ブラウザーに合わせる",
   "Kept in settings.json on this computer and only sent to huggingface.co. FLE Link never shows it again.": "このコンピューターの settings.json に保存され、huggingface.co にだけ送られます。FLE Link が再び表示することはありません。",
   "Only needed for gated or private repos. Public models download without it.": "制限付き・非公開のリポジトリにだけ必要です。公開モデルはなしでダウンロードできます。",
-  "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat, and once on its first start for an anonymous install count (no ID; DO_NOT_TRACK=1 switches it off). No tracking.": "FLE Link がインターネットに接続するのは、モデルやエンジンのダウンロード、Hugging Face の検索、アップデートの確認（1 日 1 回、上で無効化可）、チャットでウェブ検索やウェブ MCP サーバーを有効にしたとき、そして初回起動時の匿名のインストール数カウント 1 回（ID なし、DO_NOT_TRACK=1 で無効）だけです。トラッキングはありません。",
+  "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat, and twice for an anonymous count: on its first start and when a model first answers (no ID; DO_NOT_TRACK=1 switches it off). No tracking.": "FLE Link がインターネットに接続するのは、モデルやエンジンのダウンロード、Hugging Face の検索、アップデートの確認（1 日 1 回、上で無効化可）、チャットでウェブ検索やウェブ MCP サーバーを有効にしたとき、そして匿名カウントのための 2 回（初回起動時と、モデルが初めて応答したとき。ID なし、DO_NOT_TRACK=1 で無効）だけです。トラッキングはありません。",
   // 10 Nov 2026: every page (settings, engine, agent, remote access, updates)
   "Allow": "許可",
   "It remembers this conversation across restarts and can plan its own follow-ups.": "再起動をまたいでこの会話を覚えており、続きの作業を自分で予定できます。",
@@ -876,6 +876,25 @@ export const T = {
   "Tess is Qwen4-35B-A3B with the refusal direction removed from the weights, as our own mixed quant (expert gate/up Q4_K up to layer 22 and Q5_K after, expert down Q5_K, hyper-connections F16, everything else Q8_0, importance matrix) with our own MTP draft head (MTP v2, trained on Tess' own outputs).": "Tess は、重みから拒否方向を取り除いた Qwen4-35B-A3B を独自の混合量子化（エキスパートの gate/up は 22 層まで Q4_K、それ以降は Q5_K、エキスパートの down は Q5_K、ハイパーコネクションは F16、その他はすべて Q8_0、重要度行列）にしたもので、独自の MTP 下書きヘッド（MTP v2、Tess 自身の出力で学習）を組み合わせています。",
   "On one 32 GB RTX PRO 4500 through this recipe: 239.5 tok/s decode on agent tasks (temperature 1.0), +26 % over Qwen's own MTP head. Public benchmarks are not significantly different from unsloth's UD-Q4_K_XL of the same size; vision works (87.6 % on 900 MMMU/ChartQA questions). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. The separate n-gram (PLE) table is read from your disk, so put the models folder on a fast NVMe. Needs FLE v1.5.0 or newer. Licence: Apache-2.0, see the model page.": "32 GB の RTX PRO 4500 1 枚でこのレシピを使うと、エージェントタスクでデコード 239.5 tok/s（温度 1.0）で、Qwen 自身の MTP ヘッドより +26% です。公開ベンチマークでは、同じサイズの unsloth の UD-Q4_K_XL と有意な差はありません。ビジョンも動作します（MMMU/ChartQA の 900 問で 87.6%）。元のモデルが安全上の理由で拒否していた要求も、もう拒否しません。これを使って行うことの責任はご自身にあります。独立した n-gram（PLE）テーブルはお使いのディスクから読み込まれるため、モデルフォルダは高速な NVMe に置いてください。FLE v1.5.0 以降が必要です。ライセンス: Apache-2.0 です。詳しくはモデルページをご覧ください。",
   "The FLE showcase: ~90 tok/s on one 32 GB GPU with 120 GB RAM. Runs from a 16 GB GPU and 64 GB RAM, then about 15 tok/s.": "FLE のショーケースです。32 GB GPU 1 枚と 120 GB RAM で ~90 tok/s が出ます。16 GB GPU と 64 GB RAM から動作し、その場合は約 15 tok/s です。",
+  // 16 Dec 2026: recipe summaries (normal view) and the explained errors in the chat
+  "Our fastest model for a 32 GB card: Qwen 4 without refusals, with our own draft head.": "32 GBカード向けの最速モデル：拒否のない Qwen 4、独自のドラフトヘッド付き。",
+  "Tess for 24 and 16 GB cards; on 16 GB the experts stay in RAM.": "24 GB・16 GBカード向けの Tess。16 GBではエキスパートが RAM に残ります。",
+  "A dense 27B model without refusals, fast on 16 to 32 GB cards.": "拒否のない 27B の密モデル。16〜32 GBカードで高速。",
+  "A dense 27B model with a draft model, for 12 to 32 GB cards.": "ドラフトモデル付きの 27B 密モデル。12〜32 GBカード向け。",
+  "Qwen 4 entirely on a 16 GB card, in a 3-bit quant by ISTA.": "ISTA による 3 ビット量子化で、Qwen 4 を 16 GBカード1枚に丸ごと。",
+  "Qwen 4 retrained by UkisAI to think less, entirely on a 16 GB card.": "UkisAI が思考を短く再学習した Qwen 4。16 GBカード1枚に丸ごと。",
+  "DeepSeek V4.1 Flash (763B) for a 32 GB card and 128 GB RAM, with a lossless draft.": "32 GBカードと 128 GB RAM 向けの DeepSeek V4.1 Flash（763B）、ロスレスなドラフト付き。",
+  "DeepSeek V4.1 Flash in its smallest form: faster, a little less exact.": "最小構成の DeepSeek V4.1 Flash。より速く、少しだけ精度が下がります。",
+  "DeepSeek V4.1 Flash, exact: the experts come from a store in RAM.": "正確版の DeepSeek V4.1 Flash：エキスパートは RAM 上のストアから読み込みます。",
+  "Rin: DeepSeek V4.1 Flash, split so the busy half sits on the GPU.": "Rin：よく使う半分が GPU に載るよう分割した DeepSeek V4.1 Flash。",
+  "The engine does not answer. Is it still running? The Engine page shows its state and log.": "エンジンが応答しません。まだ動いていますか？エンジンページで状態とログを確認できます。",
+  "This server cannot chat: it has no chat endpoint (an embedding or rerank server?).": "このサーバーはチャットできません。チャット用エンドポイントがありません（埋め込みまたはリランク用サーバー？）。",
+  "The model is still loading. Try again in a moment.": "モデルはまだ読み込み中です。少ししてからもう一度お試しください。",
+  "The server asks for an API key.": "サーバーが API キーを求めています。",
+  "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "会話がモデルのコンテキストより長くなっています。新しいチャットを始めるか、より大きなコンテキストでモデルを読み込んでください。",
+  "The engine ran into an error. Its log on the Engine page says more.": "エンジンでエラーが起きました。詳しくはエンジンページのログをご覧ください。",
+  "Open the Engine page": "エンジンページを開く",
+  "Ask anything: FLE Link answers or keeps it for the model": "何でも聞いてください：FLE Link が答えるか、モデルのために預かります",
 };
 
 export const P = [

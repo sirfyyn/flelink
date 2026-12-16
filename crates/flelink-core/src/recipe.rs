@@ -20,6 +20,10 @@ pub struct Recipe {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// One plain sentence for the normal view ("Our fastest model for a 32 GB card: …"); the note keeps the details for the
+    /// expert view. Empty: the normal view shows the note.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub summary: String,
     /// The model's licence as its publisher names it (an SPDX id such as `Apache-2.0`, or the licence's name), shown
     /// before the download and at every start. Empty: the lists point to the model page.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -1180,6 +1184,8 @@ fn builtin_catalog() -> Vec<Recipe> {
                 title: m.title.into(),
                 name: name.into(),
                 note: m.note.into(),
+                // the catalog's notes are one plain sentence already
+                summary: m.note.into(),
                 license: m.license.into(),
                 model: ModelSpec {
                     repo: m.repo.into(),

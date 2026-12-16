@@ -87,7 +87,7 @@ export function renderCockpit(box) {
     h("b", null, "Now"), ...words,
     h("span", { class: `ck-word ${queued ? "warn" : ""}` }, `queued ${queued}`),
     h("span", { class: "grow" }),
-    slot ? h("span", { class: "ck-slot num" },
+    slot ? h("span", { class: "ck-slot num expert-only" },
       `slot ${slot.id}`, h("span", { class: "faint" }, " · prompt "), fmt.int(slot.prompt),
       slot.decoded ? [h("span", { class: "faint" }, " · reply "), fmt.int(slot.decoded)] : null,
       h("span", { class: "faint" }, " · "), `${fmt.tokens((slot.prompt || 0) + (slot.decoded || 0))} / ${fmt.ctx(slot.n_ctx)}`) : null);
@@ -157,26 +157,33 @@ export function renderCockpit(box) {
   }
   // the engine's host as /metrics reports it, else this computer
   const host = (d.devices || []).find((x) => x.type === "cpu");
-  const ramUsed = host ? host.used : local ? last.ram_used : null, ramTotal = host ? host.total : local ? last.ram_total : null;
+  let ramUsed = host ? host.used : local ? last.ram_used : null;
+  const ramTotal = host ? host.total : local ? last.ram_total : null;
+  // llama-server's CPU device reports nothing used: then the engine's own share is the number to show
+  const engineOnly = host && !(host.used > 0) && !(local && last.ram_used > 0) && d.rss > 0;
+  if (host && !(host.used > 0) && local && last.ram_used > 0) ramUsed = last.ram_used;
+  if (engineOnly) ramUsed = d.rss;
   if (ramTotal) {
-    mem.push(tile("RAM", [`${gib(ramUsed)} / ${gib(ramTotal)}`, h("small", null, "GiB")], d.rss || last.engine_mem ? `engine ${fmt.mem(d.rss || last.engine_mem)}` : null, bar(ratio(ramUsed, ramTotal))));
+    mem.push(tile("RAM", [`${gib(ramUsed)} / ${gib(ramTotal)}`, h("small", null, "GiB")],
+      engineOnly ? "engine only" : d.rss || last.engine_mem ? `engine ${fmt.mem(d.rss || last.engine_mem)}` : null, bar(ratio(ramUsed, ramTotal))));
   }
   if (d.kv_total) {
-    mem.push(tile("KV cache", `${fmt.tokens(d.kv_used)} / ${fmt.ctx(d.kv_total)}`,
-      d.checkpoints_created !== undefined ? `checkpoints ${fmt.int(d.checkpoints_created)} / ${fmt.int(d.checkpoints_restored)}` : "tokens held by the slots",
+    mem.push(tile("Context", `${fmt.tokens(d.kv_used)} / ${fmt.ctx(d.kv_total)}`,
+      d.checkpoints_created !== undefined ? h("span", { class: "expert-only" }, `checkpoints ${fmt.int(d.checkpoints_created)} / ${fmt.int(d.checkpoints_restored)}`) : "tokens held by the slots",
       bar(ratio(d.kv_used, d.kv_total))));
   }
   if (d.moe && d.moe.hits !== undefined) {
     const hit = ratio(d.moe.hits, d.moe.hits + (d.moe.misses || 0));
     mem.push(tile("Expert cache", [fmt.pct(hit, 1), h("small", null, "hits")], d.moe.misses ? `${fmt.pct(ratio(d.moe.misses_cpu || 0, d.moe.misses))} of misses on the CPU` : null, bar(hit)));
   } else if (Object.keys(d).length) {
-    mem.push(tile("Experts", "off", "no expert cache", null, "rest"));
+    mem.push(tile("Experts", "off", "no expert cache", null, "rest expert-only"));
   }
 
   box.setAttribute("aria-label", `Cockpit: ${word}`);
   clear(box,
     nowRow,
     strip,
-    h("div", { class: "ck-main" }, decode, h("div", { class: "ck-tiles" }, pre, draft, cache, ptime)),
+    // the normal view: speed, context and memory; prefill, draft, prompt cache and prompt time are for experts
+    h("div", { class: "ck-main" }, decode, h("div", { class: "ck-tiles expert-only" }, pre, draft, cache, ptime)),
     h("div", { class: "ck-mem" }, mem));
 }

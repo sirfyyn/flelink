@@ -1228,7 +1228,10 @@ impl Studio {
                         json!({"kinds": &d.kinds, "file": &d.file, "n_max": d.n_max, "short": d.short(),
                             "line": d.line()})
                     });
-                json!({"id": r.id, "title": r.title, "name": r.name, "note": r.note, "measured": r.measured,
+                // `download`: what a download brings, the extra files included (draft head, image part, n-gram table);
+                // `size` stays the model alone (the first-start rule compares that)
+                json!({"id": r.id, "title": r.title, "name": r.name, "note": r.note, "summary": r.summary,
+                    "download": r.missing_bytes(&self.models_dir()), "measured": r.measured,
                     "license": r.license, "license_line": r.license_line(), "min_context": r.min_context(),
                     "drafter": drafter, "fit_check": fit_check,
                     "repo": r.model.repo, "files": r.model.files,

@@ -10,52 +10,55 @@ impl App {
         draw::header(g, "Start", &machine);
         let w = g.w();
         let h = g.h();
-        // what runs now
-        g.put(2, 3, "Running now", fg(DIM));
-        match (&self.ready, &self.found, &self.load) {
-            (Some(r), _, _) => {
-                let x = g.put(16, 3, "● ", bold(PINK));
-                let x = g.put(x, 3, &r.model, bold(WHITE));
-                let how = if r.owned {
-                    "started here"
-                } else {
-                    "already running"
-                };
-                g.put(
-                    x,
-                    3,
-                    &format!("  {} · {how}", r.base.trim_start_matches("http://")),
-                    fg(DIM),
-                );
-            }
-            (None, Some((base, model)), _) => {
-                let x = g.put(16, 3, "● ", bold(PINK));
-                let x = g.put(x, 3, model, bold(WHITE));
-                g.put(
-                    x,
-                    3,
-                    &format!(
-                        "  {} · found on this computer",
-                        base.trim_start_matches("http://")
-                    ),
-                    fg(DIM),
-                );
-            }
-            (None, None, Some(l)) => {
-                let x = g.put(16, 3, "● ", bold(PINK));
-                g.put(x, 3, &format!("loading {}", l.name), fg(FG));
-            }
-            (None, None, None) => {
-                g.put(
-                    16,
-                    3,
-                    if self.looked {
-                        "nothing"
+        // nothing runs: FLE Link speaks (tui/guide.rs); otherwise the line with what runs
+        let guide = self.guide_on() && self.looked;
+        if !guide {
+            g.put(2, 3, "Running now", fg(DIM));
+            match (&self.ready, &self.found, &self.load) {
+                (Some(r), _, _) => {
+                    let x = g.put(16, 3, "● ", bold(PINK));
+                    let x = g.put(x, 3, &r.model, bold(WHITE));
+                    let how = if r.owned {
+                        "started here"
                     } else {
-                        "looking …"
-                    },
-                    fg(FG),
-                );
+                        "already running"
+                    };
+                    g.put(
+                        x,
+                        3,
+                        &format!("  {} · {how}", r.base.trim_start_matches("http://")),
+                        fg(DIM),
+                    );
+                }
+                (None, Some((base, model)), _) => {
+                    let x = g.put(16, 3, "● ", bold(PINK));
+                    let x = g.put(x, 3, model, bold(WHITE));
+                    g.put(
+                        x,
+                        3,
+                        &format!(
+                            "  {} · found on this computer",
+                            base.trim_start_matches("http://")
+                        ),
+                        fg(DIM),
+                    );
+                }
+                (None, None, Some(l)) => {
+                    let x = g.put(16, 3, "● ", bold(PINK));
+                    g.put(x, 3, &format!("loading {}", l.name), fg(FG));
+                }
+                (None, None, None) => {
+                    g.put(
+                        16,
+                        3,
+                        if self.looked {
+                            "nothing"
+                        } else {
+                            "looking …"
+                        },
+                        fg(FG),
+                    );
+                }
             }
         }
         // the bridge to FLE 2.0: there only once a FLE 2.x release exists, and not after "not now"
@@ -70,8 +73,16 @@ impl App {
         }
         let items = self.start_items();
         self.start_sel = self.start_sel.min(items.len().saturating_sub(1));
+        // the guide gets the rows the list and the typing line leave
+        let list_rows = items.len() as u16 + 3;
+        let mut y = if guide {
+            let top = if self.fle2.is_some() { 6 } else { 3 };
+            self.draw_guide(g, top, h.saturating_sub(6 + list_rows))
+                .max(top + 2)
+        } else {
+            5
+        };
         // headings: "Recently used" over the models started here before, "For this computer" over the suggestions
-        let mut y = 5;
         let (mut said_recent, mut said_for, mut gap) = (false, false, false);
         for (i, it) in items.iter().enumerate() {
             if matches!(it, StartItem::Recent(_)) && !said_recent {
@@ -93,7 +104,7 @@ impl App {
                 }
                 gap = true;
             }
-            if y + 5 >= h {
+            if y + if guide { 6 } else { 5 } >= h {
                 break;
             }
             let sel = i == self.start_sel;
@@ -140,6 +151,9 @@ impl App {
             }
             y += 1;
         }
+        if guide {
+            self.draw_ask(g, h.saturating_sub(5));
+        }
         // what the selected item does, in two lines
         g.hline(0, h.saturating_sub(4), w);
         let (a, b) = self.start_explain(items.get(self.start_sel).copied());
@@ -166,18 +180,38 @@ impl App {
             Some(_) => format!("q closes · {} keeps running", self.shown_model()),
             None => "q quit".into(),
         };
-        draw::footer(
-            g,
-            &[
-                ("↑↓", "choose"),
-                ("Enter", enter),
-                ("2", "models"),
-                ("/", "search"),
-                ("m", "this computer"),
-                ("?", "help"),
-            ],
-            &right,
-        );
+        if guide {
+            let send = if self.ask.trim().is_empty() {
+                enter
+            } else {
+                "send"
+            };
+            draw::footer(
+                g,
+                &[
+                    ("type", "ask"),
+                    ("Enter", send),
+                    ("↑↓", "choose"),
+                    ("Esc", "clear"),
+                    ("/", "search"),
+                    ("?", "help"),
+                ],
+                &right,
+            );
+        } else {
+            draw::footer(
+                g,
+                &[
+                    ("↑↓", "choose"),
+                    ("Enter", enter),
+                    ("2", "models"),
+                    ("/", "search"),
+                    ("m", "this computer"),
+                    ("?", "help"),
+                ],
+                &right,
+            );
+        }
     }
 
     /// A model started here before: name, the speed of your last reply with it, when, fit and download.

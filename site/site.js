@@ -52,6 +52,30 @@
       return { m: F.machine(vendor, Number(gpu), Number(form.elements.ram.value)), vendor, gpu: Number(gpu), ram: Number(form.elements.ram.value) };
     };
 
+    const costEl = document.getElementById("fit-cost");
+    const heroFit = document.getElementById("hero-fit");
+    const guessEl = document.getElementById("fit-guess");
+    const gbText = (b) => { const x = b / 1e9; return x >= 10 ? x.toFixed(0) : x.toFixed(1); };
+    const timeText = (min) => (min >= 90 ? (min / 60).toFixed(1) + " h" : min + " min");
+    let guessed = null;
+
+    // The browser names its GPU (WebGL). Read here, used here, sent nowhere. Only a name we know changes the sentence.
+    try {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const ext = gl && gl.getExtension("WEBGL_debug_renderer_info");
+      // a phone names an Apple or Arm GPU too, and FLE Link does not run there: no guess
+      const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
+      const g = ext && !phone ? F.guessGpu(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : null;
+      const opt = g && form.elements.gpu.querySelector(`option[value="${g.vendor}:${g.gpu}"]`);
+      if (opt) {
+        form.elements.gpu.value = opt.value;
+        form.elements.ram.value = String(g.ram);
+        guessed = g;
+        guessEl.textContent = `Guessed from your browser: ${g.label}. Nothing is sent; change it if it is wrong.`;
+        guessEl.hidden = false;
+      }
+    } catch (e) { /* no WebGL: the sentence keeps its default */ }
+
     const render = () => {
       const { m, vendor, gpu, ram } = machine();
       const cands = [];
@@ -87,12 +111,33 @@
         tokEl.innerHTML = best.s ? `<b>${best.s.about ? "~" : ""}${num(best.s.tok)}</b> tok/s, measured on this hardware` : "Nobody has measured this size yet.";
         cmdEl.textContent = "flelink run " + best.model.id;
         what.textContent = `What FLE Link suggests first on ${name}${best.fit === "tight" ? " (tight: runs, slower)" : ""}. Bigger ones that fit are in the list below.` + (best.s ? " " + best.s.note + "." : "");
+        // what it costs before it runs: the download, how long at a common home line, and what stays on the disk
+        const d = F.download(best.model);
+        const all = `${gbText(d.main + d.extra)} GB to download, about ${timeText(F.minutes(d.main + d.extra, 100))} at 100 Mbit/s`;
+        costEl.textContent = d.extra
+          ? `${all}: ${gbText(d.main)} GB for the model, ${gbText(d.extra)} GB ${best.model.extraWhat || "that stay on the disk (the n-gram table)"}.`
+          : `${all}.`;
+        costEl.hidden = false;
+        // the hero's line: only for a machine the browser named, so it never claims to know what it guessed
+        if (guessed) {
+          // the browser's name only while the sentence still says that machine; after a change, the machine chosen
+          const same = vendor === guessed.vendor && (vendor === "apple" || gpu === guessed.gpu);
+          const chosen = vendor === "apple" ? "Apple Silicon" : vendor === "none" ? "a computer without a GPU" : `a ${gpu} GB NVIDIA card`;
+          document.getElementById("hero-fit-on").textContent = same
+            ? `On your ${vendor === "apple" ? guessed.label : `${guessed.label} (${gpu} GB)`}:`
+            : `On ${chosen}:`;
+          document.getElementById("hero-fit-model").textContent = best.model.title;
+          document.getElementById("hero-fit-tok").textContent = best.s ? `, ${best.s.about ? "~" : ""}${num(best.s.tok)} tok/s` : "";
+          heroFit.hidden = false;
+        }
         if (window.FLECubes) window.FLECubes.fit(Math.max(1, Math.round(best.model.size / F.GIB)), cardGib);
       } else {
         big.textContent = "–";
         nameEl.textContent = "None of the five";
         tokEl.textContent = "A smaller GGUF may fit: open the list below and try a size.";
         cmdEl.textContent = "flelink models";
+        costEl.hidden = true;
+        heroFit.hidden = true;
         what.textContent = `Nothing in the catalog fits on ${name}.`;
         if (window.FLECubes) window.FLECubes.fit(0, cardGib);
       }

@@ -2,6 +2,67 @@
 
 ## Unreleased
 
+- **Without a model, FLE Link speaks for itself** (decision 2239). The chat is never an empty form: FLE Link greets as
+  a message that builds up like an answer, says what it sees on this computer (GPUs, RAM), recommends the model that
+  fits with its measured speed, download size and time, and offers it as a button in the message. One can type right
+  away: questions about the set-up (which model, how long, help, "yes, load it") are answered here, without a model;
+  any other question is kept, and when the model runs FLE Link says it is ready and the model answers that question by
+  itself. The download and the load into memory show as a live line under FLE Link's message, and a model downloaded
+  from the greeting starts when the download is done. FLE Link's own lines are never sent to the model. Rule-based and
+  local (web/studio/js/guide.js), in all eight languages.
+  The terminal interface does the same on its Start screen: FLE Link's greeting above the list, a line one types
+  into right away (letters go there; `/` searches and `?` helps on an empty line, arrows and Enter still choose), its
+  answers above the list, and a kept question is the first message once the chat with the model opens (tui/guide.rs).
+
+- **The Studio's normal view speaks plainly** (decision 2237). A recipe shows one plain sentence (`summary`, new field,
+  in all eight languages) instead of its quant details, which stay in the expert view with the draft head. Under an
+  answer the normal view shows speed and time; tokens, prompt speed, draft acceptance and first token are for experts.
+  The Engine page's cockpit shows speed, context, GPUs and RAM in the normal view; prefill, draft, prompt cache, prompt
+  time and checkpoints in the expert view. "Fits this machine" only appears in the expert view; tight and too big stay.
+- **The real download size.** Download buttons and the first start showed the model alone (Tess: 24.6 GB); with draft
+  head, image part and n-gram table it is 68.5 GB, as the terminal and flelink.run already said. The expert line keeps
+  both numbers.
+- **Swift and ISTA recipes** have short names ("Swift Qwen 4 35B (UkisAI, 3-bit)", "Qwen 4 35B, ISTA 3-bit") and their
+  licence (Apache-2.0) instead of "see the model page".
+- **Errors in the chat say what they mean.** "501 Not Implemented" became: this server cannot chat (an embedding or
+  rerank server?), with the engine's own words below and a link to the Engine page; the same for no answer, loading,
+  API key, context too long and other engine errors. The log's "nothing written yet" line is translated.
+- **RAM in the cockpit:** llama-server's CPU device reports nothing used; the tile then shows the engine's share.
+
+- **`flelink status`.** What the engine that serves here is doing, in one command: state, speed now and on average,
+  context, memory, expert cache. On a terminal it opens FLE's own status screen when the engine brings one (FLE 2.0),
+  otherwise FLE Link's Running screen for that server (quitting leaves it running). `--once` prints a text block and
+  `--json` an object, for scripts and ssh. It finds the server the way `flelink` does; a Studio or the app is asked for
+  its engine.
+- **`flelink completions bash|zsh|fish|powershell|elvish`** prints the shell completion for `flelink` and `fle`.
+- **`flelink uninstall`: the way back in one step.** It shows what FLE Link put on this computer and how big each part
+  is (models, engines, chats and settings, the program and `fle`, the menu entry, the PATH line the installer wrote),
+  asks once and removes it; engines still running are stopped and the start at login is turned off first.
+  `--keep-models` keeps the models for a later install, `--yes` does not ask. Only FLE Link's own files are touched:
+  the data folder only when it looks like one, a profile only the two lines the installer marked.
+- **flelink.run knows your card before you scroll.** The page reads the GPU name the browser reports (WebGL, in your
+  browser, sent nowhere), sets "What runs on your machine" to it and says it in one line under the install command: on
+  your RTX 4080 (16 GB), this model, this fast. The card now also says what it costs: how many GB to download, about
+  how long at 100 Mbit/s, and what stays on the disk (Tess: 27 GB model plus the 42 GB n-gram table). Phones, AMD, Intel
+  and hidden names get no guess; the sentence keeps its default. `tests/site-guess.test.mjs` checks the guess against real
+  renderer strings, and both site tests now run in CI.
+- **Before a download, one line says what comes:** how many gigabytes in how many files and about how long that takes
+  at 100 Mbit/s and at 1 Gbit/s, and that an interrupted download continues at the next start. With several files the
+  bar counts them (`file 2/3`).
+- **A missing system library is named before the engine starts.** On a fresh Ubuntu 24.04 or Debian 12 without a GPU
+  (a container, a minimal server) the CPU engine needs `libgomp.so.1`, and the first start ended with "the engine
+  stopped (exit status 127)". Now FLE Link checks the engine with `ldd` first and says which library is missing and the
+  command that installs it (`sudo apt install libgomp1`, or dnf, pacman, zypper). The Studio's hint for that log line
+  says the same.
+- **Errors without a hint end with where help comes from** (`flelink doctor`, `flelink report --zip` and the issue
+  page), and `flelink ask` closes with how to keep the model running for your own tools.
+- **A second anonymous count: the first answer.** Until now FLE Link counted installs and could not tell whether anyone
+  got as far as a working model. The first time a model answers in a data folder (terminal chat, `flelink ask`, the
+  Studio or the app) it sends one request to `flelink.run/c/first-answer` with the same four values as the first-start
+  count (version, OS, processor family, app or terminal), nothing about the question or the answer, once per data
+  folder (file `first-answer`). `DO_NOT_TRACK=1` or `FLE_NO_COUNT=1` switch both off. Privacy pages, README and the
+  Studio's settings text (8 languages) say so.
+
 - **The Linux program starts on older distributions, and there is one for arm64.** 0.1.26 needed glibc 2.34 and stopped
   with "GLIBC_2.34 not found" on Ubuntu 20.04, Debian 11 and RHEL/Rocky 8. It is now built with zig against glibc 2.17
   (the release job refuses a build that asks for more), and the AppImage on Ubuntu 22.04. New:

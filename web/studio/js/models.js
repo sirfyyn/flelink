@@ -153,7 +153,7 @@ export function mount(main) {
             toast(res.state === "done" ? `${r.title} is already on this machine${found}` : `Downloading ${r.title}${found}`);
           }
           catch (e) { toast(e.message, "bad"); }
-        } }, icon("download", "sm"), r.size ? `Download ${fmt.bytes(r.size)}` : "Download");
+        } }, icon("download", "sm"), r.download || r.size ? `Download ${fmt.bytes(r.download || r.size)}` : "Download");
     // the normal view shows the recipes that fit; the expert view all of them, with repo, engine and the run command
     const fits = ["good", "tight"].includes(r.fit?.verdict) || r.downloaded;
     return h("div", { class: `card cat${r.id === bestId ? " best" : ""}${fits ? "" : " expert-only"}` },
@@ -161,18 +161,22 @@ export function mount(main) {
       // the short name (the full title in the tooltip and the repo line below), then the measured speed for this card
       h("div", { class: "row wrap" }, h("b", { title: r.title }, r.name || r.title),
         r.source && r.source !== "builtin" ? h("span", { class: "tag", title: r.source }, r.source.startsWith("plugin") ? r.source.split(":")[0] : "yours") : null,
-        label ? h("span", { class: `pill ${cls}` }, label) : null),
+        // "fits" is the rule on this page, so only the expert view says it; tight and too big stay for everybody
+        label ? h("span", { class: `pill ${cls}${r.fit?.verdict === "good" ? " expert-only" : ""}` }, label) : null),
       speedLine(r, store.state?.system),
       fitWhy(r.fit),
       // a mixture-of-experts recipe that fits only with its experts in RAM, or not at all, says so with the numbers
       r.fit_check && r.fit_check.verdict !== "fits whole" ? h("div", { class: "small faint" }, r.fit_check.line) : null,
-      noteBlock(r.note),
+      // the normal view: one plain sentence; the expert view: the full note with quants and measurements
+      r.summary ? h("p", { class: "small muted normal-only" }, r.summary) : null,
+      r.summary ? h("div", { class: "expert-only" }, noteBlock(r.note)) : noteBlock(r.note),
       // the draft head (part of why the recipe is fast) and the licence, before anything is downloaded
-      r.drafter ? h("div", { class: "small faint", title: r.drafter.line },
+      r.drafter ? h("div", { class: "small faint expert-only", title: r.drafter.line },
         h("span", null, "Draft head"), `: ${r.drafter.kinds.join(" + ")}${r.drafter.n_max ? ` (≤ ${r.drafter.n_max} tok/step)` : ""}`) : null,
       h("div", { class: "small faint" }, h("span", null, "Licence"), ": ",
         r.license ? r.license : h("a", { href: `https://huggingface.co/${r.repo}`, target: "_blank", rel: "noopener" }, h("span", null, "see the model page"))),
-      h("div", { class: "small faint mono expert-only" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : ""),
+      h("div", { class: "small faint mono expert-only" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : "",
+        r.download && r.size && r.download > r.size ? ` · model ${fmt.bytes(r.size)}, with draft, image part and extra files ${fmt.bytes(r.download)}` : ""),
       h("div", { class: "row wrap" }, action,
         h("button", { class: "btn ghost sm expert-only", title: "Run it from a terminal with these settings",
           onclick: (e) => navigator.clipboard.writeText(runCmd).then(() => toast(`Copied: ${runCmd}`)).catch(() => toast(runCmd)) },

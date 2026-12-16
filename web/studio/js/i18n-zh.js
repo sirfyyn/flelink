@@ -272,7 +272,7 @@ export const T = {
   "Like the browser": "跟随浏览器",
   "Kept in settings.json on this computer and only sent to huggingface.co. FLE Link never shows it again.": "保存在这台电脑的 settings.json 中，只发送给 huggingface.co。FLE Link 不会再显示它。",
   "Only needed for gated or private repos. Public models download without it.": "只有受限或私有仓库才需要。公开模型无需它即可下载。",
-  "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat, and once on its first start for an anonymous install count (no ID; DO_NOT_TRACK=1 switches it off). No tracking.": "FLE Link 只在你下载模型或引擎、搜索 Hugging Face、检查更新（每天一次，可在上面关闭）、为对话开启网页搜索或网络 MCP 服务器时，以及首次启动时为匿名统计安装数联网一次（不含 ID；设置 DO_NOT_TRACK=1 即关闭）。没有跟踪。",
+  "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat, and twice for an anonymous count: on its first start and when a model first answers (no ID; DO_NOT_TRACK=1 switches it off). No tracking.": "FLE Link 只在你下载模型或引擎、搜索 Hugging Face、检查更新（每天一次，可在上面关闭）、为对话开启网页搜索或网络 MCP 服务器时，以及为匿名统计联网两次（首次启动时和模型第一次回答时；不含 ID；设置 DO_NOT_TRACK=1 即关闭）。没有跟踪。",
   // 10 Nov 2026: every page (settings, engine, agent, remote access, updates)
   "Allow": "允许",
   "It remembers this conversation across restarts and can plan its own follow-ups.": "它会在重启之间记住这次对话，并能自行安排后续工作。",
@@ -876,6 +876,25 @@ export const T = {
   "Tess is Qwen4-35B-A3B with the refusal direction removed from the weights, as our own mixed quant (expert gate/up Q4_K up to layer 22 and Q5_K after, expert down Q5_K, hyper-connections F16, everything else Q8_0, importance matrix) with our own MTP draft head (MTP v2, trained on Tess' own outputs).": "Tess 是从权重中移除了拒绝方向的 Qwen4-35B-A3B，采用我们自己的混合量化（专家 gate/up 到第 22 层为 Q4_K、之后为 Q5_K，专家 down 为 Q5_K，超连接 F16，其余全部 Q8_0，重要性矩阵），并配有我们自己的 MTP 草稿头（MTP v2，基于 Tess 自己的输出训练）。",
   "On one 32 GB RTX PRO 4500 through this recipe: 239.5 tok/s decode on agent tasks (temperature 1.0), +26 % over Qwen's own MTP head. Public benchmarks are not significantly different from unsloth's UD-Q4_K_XL of the same size; vision works (87.6 % on 900 MMMU/ChartQA questions). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. The separate n-gram (PLE) table is read from your disk, so put the models folder on a fast NVMe. Needs FLE v1.5.0 or newer. Licence: Apache-2.0, see the model page.": "在一块 32 GB 的 RTX PRO 4500 上使用本配方：智能体任务解码 239.5 tok/s（温度 1.0），比 Qwen 自带的 MTP 头高 26%。公开基准测试与同等大小的 unsloth UD-Q4_K_XL 没有显著差异；视觉功能可用（900 道 MMMU/ChartQA 题目上为 87.6%）。它不再拒绝原模型出于安全原因拒绝的请求：你要为自己用它做的事负责。单独的 n-gram（PLE）表从你的磁盘读取，所以请把模型文件夹放在快速 NVMe 上。需要 FLE v1.5.0 或更新版本。许可证：Apache-2.0，详见模型页面。",
   "The FLE showcase: ~90 tok/s on one 32 GB GPU with 120 GB RAM. Runs from a 16 GB GPU and 64 GB RAM, then about 15 tok/s.": "FLE 的展示作品：在一块 32 GB GPU 和 120 GB 内存上可达 ~90 tok/s。最低可在 16 GB GPU 和 64 GB 内存上运行，此时约 15 tok/s。",
+  // 16 Dec 2026: recipe summaries (normal view) and the explained errors in the chat
+  "Our fastest model for a 32 GB card: Qwen 4 without refusals, with our own draft head.": "适用于 32 GB 显卡的最快模型：无拒答的 Qwen 4，配有我们自己的草稿头。",
+  "Tess for 24 and 16 GB cards; on 16 GB the experts stay in RAM.": "适用于 24 GB 和 16 GB 显卡的 Tess；16 GB 时专家留在内存中。",
+  "A dense 27B model without refusals, fast on 16 to 32 GB cards.": "无拒答的 27B 稠密模型，在 16 到 32 GB 显卡上很快。",
+  "A dense 27B model with a draft model, for 12 to 32 GB cards.": "带草稿模型的 27B 稠密模型，适用于 12 到 32 GB 显卡。",
+  "Qwen 4 entirely on a 16 GB card, in a 3-bit quant by ISTA.": "ISTA 的 3 位量化，让 Qwen 4 完整运行在一张 16 GB 显卡上。",
+  "Qwen 4 retrained by UkisAI to think less, entirely on a 16 GB card.": "UkisAI 重新训练、思考更少的 Qwen 4，完整运行在一张 16 GB 显卡上。",
+  "DeepSeek V4.1 Flash (763B) for a 32 GB card and 128 GB RAM, with a lossless draft.": "适用于 32 GB 显卡和 128 GB 内存的 DeepSeek V4.1 Flash（763B），带无损草稿。",
+  "DeepSeek V4.1 Flash in its smallest form: faster, a little less exact.": "最小形式的 DeepSeek V4.1 Flash：更快，精度略低。",
+  "DeepSeek V4.1 Flash, exact: the experts come from a store in RAM.": "精确版 DeepSeek V4.1 Flash：专家来自内存中的存储。",
+  "Rin: DeepSeek V4.1 Flash, split so the busy half sits on the GPU.": "Rin：拆分后的 DeepSeek V4.1 Flash，常用的一半放在 GPU 上。",
+  "The engine does not answer. Is it still running? The Engine page shows its state and log.": "引擎没有响应。它还在运行吗？引擎页面会显示其状态和日志。",
+  "This server cannot chat: it has no chat endpoint (an embedding or rerank server?).": "这个服务器无法聊天：它没有聊天端点（是嵌入或重排服务器吗？）。",
+  "The model is still loading. Try again in a moment.": "模型仍在加载，请稍后再试。",
+  "The server asks for an API key.": "服务器要求提供 API 密钥。",
+  "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "对话超过了模型的上下文长度。请开始新的聊天，或以更大的上下文加载模型。",
+  "The engine ran into an error. Its log on the Engine page says more.": "引擎出现错误。引擎页面上的日志有更多信息。",
+  "Open the Engine page": "打开引擎页面",
+  "Ask anything: FLE Link answers or keeps it for the model": "随便问：FLE Link 会回答，或为模型先记下",
 };
 
 export const P = [
