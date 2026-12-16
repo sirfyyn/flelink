@@ -24,6 +24,7 @@ mod models;
 mod pick;
 mod recent;
 mod running;
+pub(crate) use running::model_name;
 mod start;
 
 use anyhow::Result;

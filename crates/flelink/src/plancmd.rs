@@ -176,7 +176,7 @@ fn env_pairs(v: &[String]) -> Result<Vec<(String, String)>> {
 }
 
 /// The engines FLE Link installed, newest build of each first (so `doctor` and `plan` take the one `run` takes).
-fn installed(home: &std::path::Path) -> Vec<PathBuf> {
+pub(crate) fn installed(home: &std::path::Path) -> Vec<PathBuf> {
     let mut all = flelink_core::engines::installed(home);
     // variants keep their name order (fle before upstream); within one variant the newest build comes first
     let variant = |n: &str| {

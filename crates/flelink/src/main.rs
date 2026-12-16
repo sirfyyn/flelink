@@ -4,11 +4,12 @@ mod mcp;
 mod tui;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use flelink_core::{catalog, chat, data_dir, engines, flow, system, Event};
 use std::io::Write;
 
 mod plancmd;
+mod statuscmd;
 
 #[derive(Parser)]
 #[command(
@@ -70,6 +71,27 @@ enum Cmd {
         #[arg(long)]
         pre: bool,
     },
+    /// What the engine that serves here is doing: state, speed, context, memory, expert cache (FLE's own screen when it has one)
+    #[command(display_order = 4)]
+    Status {
+        /// the server to show (default: the one `flelink` would open, a Studio's engine, ports 8642-8645 and 8080-8089)
+        url: Option<String>,
+        /// print one text block and exit (also without a terminal, for scripts and ssh)
+        #[arg(long)]
+        once: bool,
+        /// print one JSON object and exit
+        #[arg(long)]
+        json: bool,
+        /// seconds between two readings
+        #[arg(long, value_name = "SEC")]
+        interval: Option<f64>,
+    },
+    /// Print the shell completion for flelink and fle (bash, zsh, fish, powershell, elvish)
+    #[command(
+        display_order = 22,
+        after_help = "bash:  flelink completions bash > ~/.local/share/bash-completion/completions/flelink\nzsh:   flelink completions zsh > \"${fpath[1]}/_flelink\"\nfish:  flelink completions fish > ~/.config/fish/completions/flelink.fish\nPowerShell:  flelink completions powershell | Out-String | Invoke-Expression   (add it to $PROFILE to keep it)"
+    )]
+    Completions { shell: clap_complete::Shell },
     /// The models FLE Link knows, and whether each fits this machine
     #[command(display_order = 5)]
     Models,
@@ -802,6 +824,16 @@ fn run() -> Result<()> {
             &home,
         )?),
         Some(Cmd::Engines { common, all }) => exit(plancmd::run_engines(common, all, &home)?),
+        Some(Cmd::Status {
+            url,
+            once,
+            json,
+            interval,
+        }) => exit(statuscmd::run(&home, url.as_deref(), once, json, interval)?),
+        Some(Cmd::Completions { shell }) => {
+            statuscmd::completions(&mut Cli::command(), shell);
+            Ok(())
+        }
         Some(Cmd::DesktopProbe { out, tippen }) => {
             if tippen.is_some() {
                 std::thread::sleep(std::time::Duration::from_secs(2));
