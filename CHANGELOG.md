@@ -22,6 +22,11 @@
 - **Before a download, one line says what comes:** how many gigabytes in how many files and about how long that takes
   at 100 Mbit/s and at 1 Gbit/s, and that an interrupted download continues at the next start. With several files the
   bar counts them (`file 2/3`).
+- **A missing system library is named before the engine starts.** On a fresh Ubuntu 24.04 or Debian 12 without a GPU
+  (a container, a minimal server) the CPU engine needs `libgomp.so.1`, and the first start ended with "the engine
+  stopped (exit status 127)". Now FLE Link checks the engine with `ldd` first and says which library is missing and the
+  command that installs it (`sudo apt install libgomp1`, or dnf, pacman, zypper). The Studio's hint for that log line
+  says the same.
 - **Errors without a hint end with where help comes from** (`flelink doctor`, `flelink report --zip` and the issue
   page), and `flelink ask` closes with how to keep the model running for your own tools.
 - **A second anonymous count: the first answer.** Until now FLE Link counted installs and could not tell whether anyone

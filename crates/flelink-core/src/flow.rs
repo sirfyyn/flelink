@@ -395,6 +395,11 @@ fn start_with(
     }
     // the command as shown (ready line, Ctrl+O): the key stands on its own line there, not in the command
     let command = plan::mask_key(&pl.command_line(&program), &key_text);
+    // a fresh Linux (a container, a minimal server) can lack a library the engine links, libgomp above all: say which and
+    // the command that brings it, instead of "the engine stopped (exit status 127)" (seen 16 Dec 2026 on Ubuntu 24.04)
+    if let Some(e) = missing_libs_error(&missing_libs(&program)) {
+        return Err(e.into());
+    }
     emit(Event::Step(format!(
         "Starting the engine (context {} tokens)",
         pl.ctx
@@ -464,9 +469,110 @@ pub fn download_plan(files: usize, bytes: u64) -> Option<String> {
     ))
 }
 
+/// Linux: the shared libraries `program` needs that this computer does not have (`ldd` says "not found"). The CUDA
+/// libraries are left out: FLE Link brings the CUDA runtime itself, and the driver is a different story. Empty elsewhere,
+/// and when `ldd` is not there.
+pub fn missing_libs(program: &Path) -> Vec<String> {
+    if !cfg!(target_os = "linux") {
+        return vec![];
+    }
+    let Ok(out) = std::process::Command::new("ldd").arg(program).output() else {
+        return vec![];
+    };
+    parse_ldd_missing(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The names `ldd` marks as "not found", without the CUDA ones.
+pub fn parse_ldd_missing(ldd: &str) -> Vec<String> {
+    let mut v: Vec<String> = ldd
+        .lines()
+        .filter(|l| l.contains("=> not found"))
+        .filter_map(|l| l.split_whitespace().next().map(String::from))
+        .filter(|n| {
+            !["libcud", "libcublas", "libnvidia", "libnvrtc"]
+                .iter()
+                .any(|p| n.starts_with(p))
+        })
+        .collect();
+    v.dedup();
+    v
+}
+
+/// The package that brings a library, per package manager (apt, dnf, pacman, zypper).
+fn lib_package(lib: &str) -> Option<[&'static str; 4]> {
+    Some(match lib.split(".so").next()? {
+        "libgomp" => ["libgomp1", "libgomp", "gcc-libs", "libgomp1"],
+        "libstdc++" => ["libstdc++6", "libstdc++", "gcc-libs", "libstdc++6"],
+        "libcurl" => ["libcurl4", "libcurl", "curl", "libcurl4"],
+        "libvulkan" => [
+            "libvulkan1",
+            "vulkan-loader",
+            "vulkan-icd-loader",
+            "libvulkan1",
+        ],
+        "libssl" | "libcrypto" => ["libssl3", "openssl-libs", "openssl", "libopenssl3"],
+        _ => return None,
+    })
+}
+
+/// The error for missing libraries: which ones, and the one command that installs them here.
+pub fn missing_libs_error(missing: &[String]) -> Option<crate::FleError> {
+    if missing.is_empty() {
+        return None;
+    }
+    let managers = [
+        ("apt-get", "sudo apt install"),
+        ("dnf", "sudo dnf install"),
+        ("pacman", "sudo pacman -S"),
+        ("zypper", "sudo zypper install"),
+    ];
+    let have = |b: &str| {
+        ["/usr/bin", "/bin", "/usr/sbin"]
+            .iter()
+            .any(|d| Path::new(d).join(b).exists())
+    };
+    let pick = managers.iter().position(|(b, _)| have(b));
+    let pkgs: Vec<&str> = missing
+        .iter()
+        .filter_map(|l| lib_package(l))
+        .map(|p| p[pick.unwrap_or(0)])
+        .collect();
+    let hint = match (pick, pkgs.is_empty()) {
+        (Some(i), false) => format!(
+            "Install it once with `{} {}`, then start again.",
+            managers[i].1,
+            pkgs.join(" ")
+        ),
+        (None, false) => format!(
+            "Install the package that brings it ({} on Debian and Ubuntu), then start again.",
+            pkgs.join(" ")
+        ),
+        _ => "Install the package that brings it with your package manager, then start again."
+            .to_string(),
+    };
+    Some(crate::FleError::new(
+        format!(
+            "The engine needs {}, which this computer does not have yet.",
+            missing.join(", ")
+        ),
+        hint,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_system_library_is_named_with_its_package() {
+        let ldd = "\tlinux-vdso.so.1 (0x00007ffd)\n\tlibgomp.so.1 => not found\n\tlibcudart.so.13 => not found\n\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x7f)\n";
+        let m = parse_ldd_missing(ldd);
+        assert_eq!(m, ["libgomp.so.1"], "CUDA is FLE Link's own business");
+        let e = missing_libs_error(&m).unwrap();
+        assert!(e.message.contains("libgomp.so.1"), "{}", e.message);
+        assert!(e.hint.contains("libgomp"), "{}", e.hint);
+        assert!(missing_libs_error(&[]).is_none());
+    }
 
     #[test]
     fn the_download_is_announced_with_its_size_and_time() {
