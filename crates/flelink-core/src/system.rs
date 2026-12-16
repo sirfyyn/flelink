@@ -143,6 +143,20 @@ pub fn allow_memlock(env: &[(String, String)]) -> Option<String> {
     }
 }
 
+/// The major version of the NVIDIA driver (`580` for 580.95.05), 0 without nvidia-smi or a driver.
+pub fn nvidia_driver_major() -> i64 {
+    run(
+        "nvidia-smi",
+        &["--query-gpu=driver_version", "--format=csv,noheader"],
+    )
+    .and_then(|o| {
+        o.lines()
+            .next()
+            .and_then(|l| l.trim().split('.').next().and_then(|n| n.parse().ok()))
+    })
+    .unwrap_or(0)
+}
+
 pub fn detect(dir: &Path) -> SysInfo {
     let os = std::env::consts::OS.to_string();
     let arch = match std::env::consts::ARCH {

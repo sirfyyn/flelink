@@ -47,18 +47,7 @@ pub fn os_arch() -> (&'static str, String) {
     (os, arch)
 }
 
-/// CUDA major.minor -> lowest NVIDIA driver branch that runs it.
-fn cuda_driver(version: &str) -> Option<i64> {
-    match version {
-        "13" => Some(580),
-        "12.8" => Some(570),
-        "12.9" => Some(575),
-        "12.6" => Some(560),
-        "12.4" => Some(550),
-        _ => None,
-    }
-}
-
+/// The NVIDIA driver's major version from the system summary (0 when unknown).
 pub fn driver_major(sys: &Value) -> i64 {
     for g in sys["gpus"].as_array().into_iter().flatten() {
         if g["vendor"] == "nvidia" {
@@ -70,13 +59,6 @@ pub fn driver_major(sys: &Value) -> i64 {
         }
     }
     0
-}
-
-pub fn cuda_ok(version: &str, driver: i64) -> bool {
-    let need = cuda_driver(version)
-        .or_else(|| cuda_driver(version.split('.').next().unwrap_or("")))
-        .unwrap_or(999);
-    driver >= need
 }
 
 /// Engine choices for this machine, best first, each with the reason it is offered.
@@ -112,8 +94,11 @@ pub fn variants(sys: &Value, os: &str, arch: &str) -> Vec<Value> {
         }
         return out;
     }
-    if has_nvidia && arch == "x64" {
-        if avx2 {
+    // NVIDIA on ARM (DGX Spark, Jetson Thor, Grace): llama.cpp publishes a CUDA build for Linux arm64; FLE's own builds
+    // are x64 only
+    let cuda_arch = arch == "x64" || (arch == "arm64" && os == "linux");
+    if has_nvidia && cuda_arch {
+        if avx2 && arch == "x64" {
             add(
                 "fle-cuda",
                 "fle",
@@ -153,7 +138,7 @@ pub fn variants(sys: &Value, os: &str, arch: &str) -> Vec<Value> {
     out
 }
 
-pub use flelink_core::assets::{asset_patterns, cudart_pattern, Pattern};
+pub use flelink_core::assets::{asset_patterns, cuda_ok, cudart_pattern, Pattern};
 
 pub struct Engines {
     inner: Arc<Inner>,

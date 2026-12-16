@@ -174,7 +174,30 @@ pub fn ensure_and_start_recipe(
             )?
         }
     };
+    if v.backend == "cuda" {
+        cuda_runtime(&server_bin, &sys, emit);
+    }
     start_with(home, r, &sys, &server_bin, v.kind, v.label, None, emit)
+}
+
+/// The CUDA runtime beside a CUDA engine (see [`engines::ensure_cuda_runtime`]): installed when missing, and a plain
+/// warning when that fails, because the engine then runs on the CPU.
+fn cuda_runtime(server: &Path, sys: &system::SysInfo, emit: &mut dyn FnMut(Event)) {
+    let missing = engines::missing_cuda_libs(server);
+    if missing.is_empty() {
+        return;
+    }
+    emit(Event::Step(format!(
+        "Installing the CUDA runtime the engine needs ({}), once",
+        missing.join(", ")
+    )));
+    let done = engines::ensure_cuda_runtime(server, sys, &mut progress(&mut *emit));
+    if let Err(e) = done {
+        emit(Event::Step(format!(
+            "Warning: without the CUDA runtime the engine computes on the CPU and is much slower ({e:#}). \
+             Install the NVIDIA CUDA runtime, or run again to retry."
+        )));
+    }
 }
 
 /// Download what is missing, plan, start and wait until the engine answers.

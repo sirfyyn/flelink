@@ -40,8 +40,11 @@ pub fn variants(s: &SysInfo) -> Vec<Variant> {
         }
         return v;
     }
-    if nvidia && s.arch == "x64" {
-        if s.avx2 {
+    // NVIDIA on ARM (DGX Spark, Jetson Thor, Grace): llama.cpp publishes a CUDA build for Linux arm64; FLE's own builds
+    // are x64 only
+    let cuda_arch = s.arch == "x64" || (s.arch == "arm64" && s.os == "linux");
+    if nvidia && cuda_arch {
+        if s.avx2 && s.arch == "x64" {
             v.push(Variant {
                 id: "fle-cuda",
                 kind: "fle",
@@ -320,7 +323,15 @@ fn parse_expanded(html: &str, repo: &str, tag: &str) -> Vec<Asset> {
 }
 
 /// The engine archive of a variant for this platform (crate::assets), the newest CUDA build when there are several.
-fn pick<'a>(assets: &'a [Asset], v: &Variant, os: &str, arch: &str) -> Option<&'a Asset> {
+/// The engine archive of a release for this machine; among CUDA builds the newest the driver runs (`driver` is its major
+/// version, 0 when unknown: then every CUDA build counts, as before).
+fn pick<'a>(
+    assets: &'a [Asset],
+    v: &Variant,
+    os: &str,
+    arch: &str,
+    driver: i64,
+) -> Option<&'a Asset> {
     let pattern = crate::assets::asset_patterns(v.id, os, arch)
         .ok()?
         .remove(0);
@@ -328,6 +339,11 @@ fn pick<'a>(assets: &'a [Asset], v: &Variant, os: &str, arch: &str) -> Option<&'
         .iter()
         .filter_map(|a| {
             let cuda = pattern.matches(&a.name)?;
+            if let Some(c) = &cuda {
+                if driver > 0 && !crate::assets::cuda_ok(c, driver) {
+                    return None;
+                }
+            }
             let key: Vec<u64> = cuda
                 .unwrap_or_default()
                 .split('.')
@@ -580,9 +596,19 @@ pub fn install(
             rel.tag_name
         );
     }
-    let asset = pick(&rel.assets, v, &s.os, &s.arch).with_context(|| {
+    let driver = if v.backend == "cuda" {
+        crate::system::nvidia_driver_major()
+    } else {
+        0
+    };
+    let asset = pick(&rel.assets, v, &s.os, &s.arch, driver).with_context(|| {
+        let hint = if driver > 0 {
+            format!(" that runs on NVIDIA driver {driver} (update the driver, or use the Vulkan or CPU engine)")
+        } else {
+            String::new()
+        };
         format!(
-            "no {} build for {}-{} in {repo} {}",
+            "no {} build for {}-{}{hint} in {repo} {}",
             v.id, s.os, s.arch, rel.tag_name
         )
     })?;
@@ -616,6 +642,189 @@ pub fn install(
         std::fs::set_permissions(&server, std::fs::Permissions::from_mode(0o755)).ok();
     }
     Ok(server)
+}
+
+// ------------------------------------------------------------------------------------------- the CUDA runtime libraries
+
+/// The CUDA major version the CUDA module of an engine was built against (`13` for `libcudart.so.13` or
+/// `cublas64_13.dll`), read from the module itself; None for an engine without a CUDA module.
+pub fn cuda_major_of(server: &Path) -> Option<u32> {
+    let dir = server.parent()?;
+    let module = std::fs::read_dir(dir).ok()?.flatten().find(|e| {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        n.starts_with("libggml-cuda.so") || n == "ggml-cuda.dll"
+    })?;
+    cuda_import_major(&std::fs::read(module.path()).ok()?)
+}
+
+/// The number after `libcublas.so.` or `cublas64_` in a module's import list.
+fn cuda_import_major(data: &[u8]) -> Option<u32> {
+    for needle in [&b"libcublas.so."[..], &b"cublas64_"[..]] {
+        let mut i = 0;
+        while let Some(pos) = data[i..].windows(needle.len()).position(|w| w == needle) {
+            let start = i + pos + needle.len();
+            let digits: Vec<u8> = data[start..]
+                .iter()
+                .take_while(|b| b.is_ascii_digit())
+                .copied()
+                .collect();
+            if let Some(n) = std::str::from_utf8(&digits)
+                .ok()
+                .and_then(|d| d.parse().ok())
+            {
+                return Some(n);
+            }
+            i = start;
+        }
+    }
+    None
+}
+
+/// The file names of the CUDA runtime a CUDA `major` build loads (cuBLAS is the one every build links).
+fn cuda_lib_names(major: u32) -> Vec<String> {
+    if cfg!(windows) {
+        vec![
+            format!("cublas64_{major}.dll"),
+            format!("cublasLt64_{major}.dll"),
+        ]
+    } else {
+        vec![
+            format!("libcudart.so.{major}"),
+            format!("libcublas.so.{major}"),
+            format!("libcublasLt.so.{major}"),
+        ]
+    }
+}
+
+/// Whether the system finds `lib` by itself: the dynamic linker's cache on Linux, a folder of the PATH on Windows.
+fn system_has_lib(lib: &str) -> bool {
+    if cfg!(windows) {
+        std::env::var_os("PATH")
+            .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(lib).is_file()))
+    } else {
+        let cache = std::process::Command::new("ldconfig")
+            .arg("-p")
+            .output()
+            .or_else(|_| {
+                std::process::Command::new("/sbin/ldconfig")
+                    .arg("-p")
+                    .output()
+            });
+        let in_cache = cache.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains(lib));
+        in_cache
+            || std::env::var_os("LD_LIBRARY_PATH")
+                .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(lib).is_file()))
+    }
+}
+
+/// The CUDA runtime libraries the engine at `server` lacks: none beside it and none the system finds. Empty for an engine
+/// without a CUDA module, on macOS, and when everything is there.
+pub fn missing_cuda_libs(server: &Path) -> Vec<String> {
+    let Some(major) = cuda_major_of(server) else {
+        return vec![];
+    };
+    let dir = server.parent().unwrap_or(Path::new("."));
+    cuda_lib_names(major)
+        .into_iter()
+        .filter(|l| !dir.join(l).is_file() && !system_has_lib(l))
+        .collect()
+}
+
+/// FLE's and llama.cpp's CUDA engines do not carry the CUDA runtime (cudart, cuBLAS; about 450 MB): without it the engine
+/// skips the GPU and computes on the CPU, with no error. This puts llama.cpp's runtime package for the engine's CUDA
+/// version beside llama-server when the engine and the system both lack it. Returns whether something was installed.
+pub fn ensure_cuda_runtime(
+    server: &Path,
+    s: &SysInfo,
+    progress: &mut dyn FnMut(&str, u64, u64),
+) -> Result<bool> {
+    let missing = missing_cuda_libs(server);
+    if missing.is_empty() {
+        return Ok(false);
+    }
+    let major = cuda_major_of(server).context("not a CUDA engine")?;
+    let rel = release(crate::adapter::UPSTREAM_REPO, Some(LLAMA_TAG))?;
+    let asset = cuda_runtime_asset(&rel.assets, &s.os, &s.arch, major).with_context(|| {
+        format!(
+            "the engine needs {} and llama.cpp {LLAMA_TAG} has no CUDA {major} runtime package for {}-{}; install the CUDA {major} runtime",
+            missing.join(", "),
+            s.os,
+            s.arch
+        )
+    })?;
+    let dir = server.parent().context("the engine has no folder")?;
+    let home = dir
+        .ancestors()
+        .find(|a| a.file_name().is_some_and(|n| n == "engines"))
+        .and_then(Path::parent)
+        .unwrap_or(dir);
+    let archive = home.join("downloads").join(&asset.name);
+    let sha = asset
+        .digest
+        .as_deref()
+        .and_then(|d| d.strip_prefix("sha256:"));
+    let label = format!("CUDA runtime {}", asset.name);
+    fetch(&asset.browser_download_url, &archive, sha, &mut |d, t| {
+        progress(&label, d, t)
+    })?;
+    let stage = dir.join(".cuda-runtime");
+    let _ = std::fs::remove_dir_all(&stage);
+    std::fs::create_dir_all(&stage)?;
+    let unpacked = extract(&archive, &stage);
+    let _ = std::fs::remove_file(&archive);
+    unpacked?;
+    // the libraries land beside llama-server, wherever the package put them
+    let mut stack = vec![stage.clone()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d)?.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if let Some(n) = p.file_name() {
+                let _ = std::fs::rename(&p, dir.join(n));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&stage);
+    let still = missing_cuda_libs(server);
+    if !still.is_empty() {
+        bail!(
+            "the CUDA runtime package did not bring {}",
+            still.join(", ")
+        );
+    }
+    Ok(true)
+}
+
+/// llama.cpp's CUDA runtime package for CUDA `major` on this platform, the newest minor version.
+fn cuda_runtime_asset<'a>(
+    assets: &'a [Asset],
+    os: &str,
+    arch: &str,
+    major: u32,
+) -> Option<&'a Asset> {
+    assets
+        .iter()
+        .filter_map(|a| {
+            let rest = a.name.strip_prefix("cudart-llama-")?;
+            let plat = if os == "windows" || os == "win" {
+                format!("bin-win-cuda-{major}.")
+            } else {
+                format!("bin-ubuntu-cuda-{major}.")
+            };
+            let at = rest.find(&plat)?;
+            let after = &rest[at + plat.len()..];
+            let (minor, tail) = after.split_once('-')?;
+            let ext = if os == "windows" || os == "win" {
+                ".zip"
+            } else {
+                ".tar.gz"
+            };
+            (tail == format!("{arch}{ext}") && minor.chars().all(|c| c.is_ascii_digit()))
+                .then(|| (minor.parse::<u32>().unwrap_or(0), a))
+        })
+        .max_by_key(|(m, _)| *m)
+        .map(|(_, a)| a)
 }
 
 fn safe(dest: &Path, rel: &Path) -> Result<PathBuf> {
@@ -714,6 +923,114 @@ mod tests {
         );
     }
     #[test]
+    fn nvidia_on_linux_arm64_gets_the_upstream_cuda_build() {
+        let v = variants(&s("linux", "arm64", true, false));
+        assert_eq!(v[0].id, "upstream-cuda");
+        assert!(v.iter().all(|x| x.id != "fle-cuda"));
+        let p = crate::assets::asset_patterns("upstream-cuda", "linux", "arm64")
+            .unwrap()
+            .remove(0);
+        assert_eq!(
+            p.matches("llama-b11540-bin-ubuntu-cuda-13.4-arm64.tar.gz"),
+            Some(Some("13.4".into()))
+        );
+    }
+    #[test]
+    fn the_cuda_version_comes_from_the_modules_import_list() {
+        assert_eq!(
+            cuda_import_major(b"..\0libcudart.so.13\0libcublas.so.13\0.."),
+            Some(13)
+        );
+        assert_eq!(
+            cuda_import_major(b"KERNEL32.dll\0cublas64_12.dll\0"),
+            Some(12)
+        );
+        assert_eq!(cuda_import_major(b"no cuda here"), None);
+    }
+    #[test]
+    fn the_cuda_runtime_package_matches_platform_and_major_version() {
+        let a = |n: &str| Asset {
+            name: n.into(),
+            browser_download_url: format!("https://x/{n}"),
+            digest: None,
+        };
+        let assets = vec![
+            a("cudart-llama-b11540-bin-ubuntu-cuda-12.8-x64.tar.gz"),
+            a("cudart-llama-b11540-bin-ubuntu-cuda-13.4-x64.tar.gz"),
+            a("cudart-llama-b11540-bin-ubuntu-cuda-13.4-arm64.tar.gz"),
+            a("cudart-llama-bin-win-cuda-12.4-x64.zip"),
+            a("cudart-llama-bin-win-cuda-13.4-x64.zip"),
+            a("llama-b11540-bin-ubuntu-cuda-13.4-x64.tar.gz"),
+        ];
+        let name =
+            |os, arch, major| cuda_runtime_asset(&assets, os, arch, major).map(|a| a.name.as_str());
+        assert_eq!(
+            name("linux", "x64", 13),
+            Some("cudart-llama-b11540-bin-ubuntu-cuda-13.4-x64.tar.gz")
+        );
+        assert_eq!(
+            name("linux", "x64", 12),
+            Some("cudart-llama-b11540-bin-ubuntu-cuda-12.8-x64.tar.gz")
+        );
+        assert_eq!(
+            name("linux", "arm64", 13),
+            Some("cudart-llama-b11540-bin-ubuntu-cuda-13.4-arm64.tar.gz")
+        );
+        assert_eq!(
+            name("windows", "x64", 13),
+            Some("cudart-llama-bin-win-cuda-13.4-x64.zip")
+        );
+        assert_eq!(name("linux", "arm64", 12), None);
+    }
+    #[test]
+    fn missing_cuda_libs_are_those_neither_beside_the_engine_nor_on_the_system() {
+        let d = std::env::temp_dir().join(format!("flelink-cudart-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let server = d.join(if cfg!(windows) {
+            "llama-server.exe"
+        } else {
+            "llama-server"
+        });
+        std::fs::write(&server, b"").unwrap();
+        // an engine without a CUDA module needs nothing
+        assert!(missing_cuda_libs(&server).is_empty());
+        let (module, import) = if cfg!(windows) {
+            ("ggml-cuda.dll", &b"cublas64_77.dll"[..])
+        } else {
+            ("libggml-cuda.so", &b"libcublas.so.77"[..])
+        };
+        std::fs::write(d.join(module), import).unwrap();
+        assert_eq!(missing_cuda_libs(&server), cuda_lib_names(77));
+        for l in cuda_lib_names(77) {
+            std::fs::write(d.join(l), b"").unwrap();
+        }
+        assert!(missing_cuda_libs(&server).is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+    #[test]
+    fn a_cuda_build_the_driver_cannot_run_is_skipped() {
+        let a = |n: &str| Asset {
+            name: n.into(),
+            browser_download_url: String::new(),
+            digest: None,
+        };
+        let assets = vec![
+            a("llama-b1-bin-ubuntu-cuda-12.8-x64.tar.gz"),
+            a("llama-b1-bin-ubuntu-cuda-13.4-x64.tar.gz"),
+        ];
+        let c = variants(&s("linux", "x64", true, false))
+            .into_iter()
+            .find(|v| v.id == "upstream-cuda")
+            .unwrap();
+        let name = |driver| pick(&assets, &c, "linux", "x64", driver).map(|a| a.name.as_str());
+        assert_eq!(name(580), Some("llama-b1-bin-ubuntu-cuda-13.4-x64.tar.gz"));
+        assert_eq!(name(570), Some("llama-b1-bin-ubuntu-cuda-12.8-x64.tar.gz"));
+        assert_eq!(name(535), None);
+        // unknown driver: as before, the newest
+        assert_eq!(name(0), Some("llama-b1-bin-ubuntu-cuda-13.4-x64.tar.gz"));
+    }
+    #[test]
     fn no_gpu_gets_the_cpu_build() {
         assert_eq!(
             variants(&s("linux", "x64", false, true))[0].id,
@@ -745,7 +1062,7 @@ mod tests {
         ];
         let m = variants(&s("macos", "arm64", false, false)).remove(0);
         assert_eq!(
-            pick(&assets, &m, "macos", "arm64").unwrap().name,
+            pick(&assets, &m, "macos", "arm64", 0).unwrap().name,
             "llama-b1-bin-macos-arm64.tar.gz"
         );
         let c = variants(&s("windows", "x64", true, false))
@@ -753,7 +1070,7 @@ mod tests {
             .find(|v| v.id == "upstream-cuda")
             .unwrap();
         assert_eq!(
-            pick(&assets, &c, "windows", "x64").unwrap().name,
+            pick(&assets, &c, "windows", "x64", 0).unwrap().name,
             "llama-b1-bin-win-cuda-12.4-x64.zip"
         );
     }
