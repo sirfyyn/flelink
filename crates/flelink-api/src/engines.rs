@@ -155,7 +155,7 @@ struct Inner {
 }
 
 fn http_json(url: &str) -> Result<Value, EngineError> {
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::http::agent()
         .timeout_connect(std::time::Duration::from_secs(30))
         .timeout_read(std::time::Duration::from_secs(30))
         .user_agent(&format!("fle-studio/{}", env!("CARGO_PKG_VERSION")))

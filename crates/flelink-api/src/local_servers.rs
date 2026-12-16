@@ -96,7 +96,7 @@ fn process_ports() -> Vec<u16> {
 /// What answers on this port, if it is a llama-server: its address, model and context. `locked`: it wants a key.
 fn probe(port: u16) -> Option<Value> {
     let base = format!("http://127.0.0.1:{port}");
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::http::agent()
         .timeout(Duration::from_millis(700))
         .build();
     let health = match agent.get(&format!("{base}/health")).call() {

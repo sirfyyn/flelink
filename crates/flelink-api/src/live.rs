@@ -401,9 +401,7 @@ impl Live {
     }
 
     fn get(&self, base: &str, path: &str, key: &str) -> (i64, String) {
-        let agent = ureq::AgentBuilder::new()
-            .timeout(Duration::from_secs(2))
-            .build();
+        let agent = crate::http::agent().timeout(Duration::from_secs(2)).build();
         let mut req = agent.get(&format!("{base}{path}"));
         if !key.is_empty() {
             req = req.set("Authorization", &format!("Bearer {key}"));

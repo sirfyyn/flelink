@@ -326,7 +326,7 @@ fn worth_installing(candidate: &str) -> bool {
 fn fetch(base: &str, name: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let mut buf = vec![];
-    ureq::AgentBuilder::new()
+    crate::http::agent()
         .timeout(Duration::from_secs(600))
         .build()
         .get(&format!("{base}/{name}"))
@@ -565,7 +565,7 @@ impl Updates {
     }
 
     fn get(&self, path: &str) -> Result<Value, (bool, String)> {
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::http::agent()
             .timeout(Duration::from_secs(15))
             .build();
         match agent

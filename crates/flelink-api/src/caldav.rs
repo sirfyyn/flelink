@@ -112,7 +112,7 @@ impl Dav {
     fn new(user: &str, password: &str) -> Self {
         let token = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{password}"));
         Self {
-            agent: ureq::AgentBuilder::new()
+            agent: crate::http::agent()
                 .timeout(Duration::from_secs(20))
                 .redirects(0)
                 .build(),
