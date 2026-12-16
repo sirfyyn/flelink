@@ -306,7 +306,9 @@ pub fn text(s: &Value) -> String {
     if let Some(ds) = s["devices"].as_array() {
         for d in ds {
             // the CPU "device" of a GPU build holds nothing worth a line
-            if let (Some(u), Some(t)) = (d["used"].as_f64().filter(|u| *u > 0.0), d["total"].as_f64()) {
+            if let (Some(u), Some(t)) =
+                (d["used"].as_f64().filter(|u| *u > 0.0), d["total"].as_f64())
+            {
                 line(
                     "memory",
                     format!(
@@ -447,7 +449,13 @@ mod tests {
             1000.0,
             "",
         );
-        let s = summary("http://x", "/m/Tess-35B.gguf", &json!({"total_slots": 1}), Some(&a), &b);
+        let s = summary(
+            "http://x",
+            "/m/Tess-35B.gguf",
+            &json!({"total_slots": 1}),
+            Some(&a),
+            &b,
+        );
         assert_eq!(s["model"], "Tess-35B");
         assert_eq!(s["state"], "writing");
         assert_eq!(s["decode_now"], json!(230.0));
