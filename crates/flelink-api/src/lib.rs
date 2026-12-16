@@ -18,6 +18,7 @@ pub mod found;
 pub mod gguf;
 pub mod github;
 pub mod hf;
+pub mod http;
 pub mod launch;
 pub mod library;
 pub mod live;

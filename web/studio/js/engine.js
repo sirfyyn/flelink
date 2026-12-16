@@ -794,7 +794,7 @@ export function mount(main) {
     const shown = filter ? logLines.filter((l) => l.text.toLowerCase().includes(filter)) : logLines;
     logView.replaceChildren(...shown.slice(-2000).map(lineEl));
     placeholderShown = !shown.length;
-    if (placeholderShown) logView.append(h("div", { class: "ln" }, filter ? "No line matches." : "The engine has not written anything yet."));
+    if (placeholderShown) logView.append(h("div", { class: "ln" }, tr(filter ? "No line matches." : "The engine has not written anything yet.")));
     if (follow) logView.scrollTop = logView.scrollHeight;
   }
 

@@ -216,7 +216,7 @@ pub fn http_request(
     form: Option<&[(&str, &str)]>,
     body: Option<&Value>,
 ) -> R<(u16, Value)> {
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::http::agent()
         .timeout(Duration::from_secs(20))
         .build();
     let req = agent

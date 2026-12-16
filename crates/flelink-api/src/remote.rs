@@ -770,7 +770,7 @@ fn agent_for(pinned: &str, timeout: Duration) -> (ureq::Agent, Arc<Mutex<String>
             provider,
         }))
         .with_no_client_auth();
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::http::agent()
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(timeout)
         .tls_config(Arc::new(config))

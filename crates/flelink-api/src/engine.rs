@@ -982,7 +982,7 @@ impl Engine {
     // ------------------------------------------------------------------ HTTP
 
     fn agent(timeout: u64) -> ureq::Agent {
-        ureq::AgentBuilder::new()
+        crate::http::agent()
             .timeout(Duration::from_secs(timeout))
             .build()
     }
@@ -1032,7 +1032,7 @@ impl Engine {
         if !matches!(state.as_str(), "ready" | "attached") {
             return json!({"available": false});
         }
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::http::agent()
             .timeout(std::time::Duration::from_secs(2))
             .build();
         let mut req = agent.get(&format!("{base}/fle/status"));

@@ -135,9 +135,20 @@ fn offers_and_asset_patterns_match_the_python_studio() {
     let mut k = 0;
     for s in &systems {
         for (os, arch) in osarch {
+            let mut theirs = py["variants"][k].clone();
+            // D20: an NVIDIA GPU on Linux arm64 gets llama.cpp's CUDA build here, first, which Python does not offer
+            let nvidia = s["gpus"]
+                .as_array()
+                .is_some_and(|g| g.iter().any(|g| g["vendor"] == "nvidia"));
+            if os == "linux" && arch == "arm64" && nvidia {
+                let ours = variants(s, os, arch);
+                assert_eq!(ours[0]["id"], "upstream-cuda", "D20 {s}");
+                assert!(ours.iter().all(|v| v["id"] != "fle-cuda"), "D20 {s}");
+                theirs.as_array_mut().unwrap().insert(0, ours[0].clone());
+            }
             assert_eq!(
                 Value::Array(variants(s, os, arch)),
-                py["variants"][k],
+                theirs,
                 "variants {s} {os}-{arch}"
             );
             k += 1;

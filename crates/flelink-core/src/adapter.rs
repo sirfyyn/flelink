@@ -57,7 +57,7 @@ pub const LLAMA_HINTS: [(&str, &str); 6] = [
     ),
     (
         r"(?i)error while loading shared libraries|cannot open shared object|\.dll was not found|Library not loaded|image not found",
-        "The engine misses a library. Reinstall the engine on the Engine page.",
+        "The engine misses a library (the line above names it). A system library such as libgomp.so.1 comes from your package manager (Ubuntu and Debian: sudo apt install libgomp1); a CUDA library comes with a reinstall of the engine on the Engine page.",
     ),
     (
         r"(?i)CUDA driver version is insufficient|no CUDA-capable device|cudaGetDeviceCount",

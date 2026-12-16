@@ -160,7 +160,47 @@
     return { vendor, ram, gpu: gpuGib * GIB };
   }
 
-  const api = { GIB, MODELS, MEASURED, fitSize, fitFle, fitAny, fitRecipe, verdict, speed, machine };
+  // The GPU the browser reports (WebGL's renderer string, read in the visitor's browser and never sent anywhere) as one of
+  // the page's choices. Memory is the card's, rounded down to the next choice (8, 12, 16, 24, 32, 48), and where a model
+  // comes in two sizes, the smaller one. The RAM cannot be read by a page: a usual amount for that class of card.
+  // null when the string names nothing we know (an integrated GPU, a browser that hides it).
+  // First match wins, so the longer names come before the shorter ones they contain (5070 Ti before 5070).
+  const CARDS = [
+    [/RTX PRO 6000|RTX 6000|A6000|RTX 8000|RTX PRO 5000|RTX 5000 Ada|L40|A40/i, 48],
+    [/RTX PRO 4500|RTX 5090/i, 32],
+    [/RTX PRO 4000|A5000|RTX 4500 Ada|RTX 4090|RTX 3090/i, 24],
+    [/RTX 4000 Ada|RTX PRO 2000|A4000|RTX 2000 Ada|RTX 5080|RTX 5070 Ti|RTX 4080|RTX 4070 Ti SUPER/i, 16],
+    [/RTX 5070|RTX 4070|RTX 3080 Ti|RTX 3060(?! Ti)/i, 12],
+    [/RTX 5060|RTX 4060|RTX 3080|RTX 3070|RTX 3060 Ti|RTX 20[0-9]0/i, 8],
+  ];
+  function guessGpu(renderer) {
+    const r = String(renderer || "");
+    if (/Apple M\d|Apple GPU/i.test(r)) {
+      const m = r.match(/Apple M\d( (Pro|Max|Ultra))?/i);
+      return { vendor: "apple", gpu: 0, ram: 16, label: m ? m[0] : "Apple Silicon Mac" };
+    }
+    if (!/NVIDIA|GeForce|RTX|Quadro/i.test(r)) return null;
+    const hit = CARDS.find(([re]) => re.test(r));
+    if (!hit) return null;
+    let gpu = hit[1];
+    // a laptop's card of the same name has less memory: 5090 24, 4090 and 5080 16, 4080 12, the rest 8
+    if (/Laptop/i.test(r)) gpu = /5090/.test(r) ? 24 : /4090|5080/.test(r) ? 16 : /4080/.test(r) ? 12 : 8;
+    const name = (r.match(/(RTX|Quadro|GeForce)[^,()]*/i) || [r])[0]
+      .replace(/\s*(\/PCIe.*|Direct3D.*)$/i, "").trim();
+    return { vendor: "nvidia", gpu, ram: gpu >= 24 ? 64 : 32, label: name };
+  }
+
+  // What a recipe downloads: the model with its draft and vision parts, and the extra files that stay on the disk.
+  function download(model) {
+    return { main: model.size + (model.draft || 0) + (model.mmproj || 0), extra: model.extra || 0 };
+  }
+
+  // Minutes to download `bytes` at `mbit` Mbit/s, at least one.
+  function minutes(bytes, mbit) {
+    return Math.max(1, Math.ceil((bytes * 8) / (mbit * 1e6) / 60));
+  }
+
+  const api = { GIB, MODELS, MEASURED, fitSize, fitFle, fitAny, fitRecipe, verdict, speed, machine, guessGpu, download, minutes };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.FLEFit = api;
 })(typeof window !== "undefined" ? window : globalThis);

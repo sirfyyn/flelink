@@ -66,7 +66,7 @@ fn bind_addr(host: &str, port: u16) -> SocketAddr {
 
 /// Is an FLE Studio already answering on this port?
 fn running(port: u16) -> bool {
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::http::agent()
         .timeout(Duration::from_millis(1500))
         .build();
     match agent

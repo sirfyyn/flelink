@@ -27,6 +27,21 @@ pub struct Load {
 }
 
 impl Load {
+    /// Where the load stands in one phrase, for FLE Link's answer to "how long?" (tui/guide.rs).
+    pub fn progress_line(&self) -> Option<String> {
+        if let Some((label, done, total)) = &self.progress {
+            if *total > 0 {
+                return Some(format!(
+                    "{label} {:.0} % ({} of {})",
+                    *done as f64 * 100.0 / *total as f64,
+                    super::draw::gb(*done),
+                    super::draw::gb(*total)
+                ));
+            }
+        }
+        Some(format!("step {} of 5", (self.phase + 1).min(5)))
+    }
+
     pub fn new(r: &Recipe, models: &Path) -> Load {
         let name = if r.name.is_empty() {
             r.title.clone()

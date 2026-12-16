@@ -176,7 +176,7 @@ fn env_pairs(v: &[String]) -> Result<Vec<(String, String)>> {
 }
 
 /// The engines FLE Link installed, newest build of each first (so `doctor` and `plan` take the one `run` takes).
-fn installed(home: &std::path::Path) -> Vec<PathBuf> {
+pub(crate) fn installed(home: &std::path::Path) -> Vec<PathBuf> {
     let mut all = flelink_core::engines::installed(home);
     // variants keep their name order (fle before upstream); within one variant the newest build comes first
     let variant = |n: &str| {
@@ -357,6 +357,17 @@ pub fn run_doctor(c: Common, strict: bool, home: &std::path::Path) -> Result<i32
         println!("{}", gguf::py_json(&r));
     } else {
         print!("{}", flelink_core::doctor::print_report(&r));
+        // before the first start no engine is there, and the report's hint (set one in the config) reads like a fault
+        let no_engine = r["checks"].as_array().is_some_and(|c| {
+            c.iter()
+                .any(|c| c["name"] == "engine" && c["detail"] == "no llama-server found")
+        });
+        if no_engine {
+            println!(
+                "\nNo engine is installed yet, which is normal before the first start: `flelink` or `flelink run MODEL`\n\
+                 installs the one that fits this machine (`flelink system` shows which)."
+            );
+        }
     }
     let st = r["status"].as_str().unwrap_or("");
     Ok(if st == "fail" || (st == "warn" && strict) {

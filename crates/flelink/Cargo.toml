@@ -18,11 +18,12 @@ flelink-core = { path = "../flelink-core" }
 flelink-api = { path = "../flelink-api" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+clap_complete = "4"
 ratatui = "0.29"
 crossterm = "0.28"
 serde_json = { version = "1", features = ["preserve_order"] }
 ctrlc = { version = "3.5.2", features = ["termination"] }
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls", "rustls-tls-native-roots"] }
 libc = "0.2"
 
 [dev-dependencies]

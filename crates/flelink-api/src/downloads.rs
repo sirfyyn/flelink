@@ -521,7 +521,7 @@ impl Downloads {
         sha: &Option<String>,
     ) -> Result<(), PullErr> {
         let url = str_of(&self.file_field(id, idx, "url")).to_string();
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::http::agent()
             .redirects(0)
             .timeout_connect(Duration::from_secs(60))
             .timeout_read(Duration::from_secs(60))

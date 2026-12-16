@@ -1,6 +1,6 @@
 name: release
 
-# Tag vX.Y.Z builds (a tag with a dash, vX.Y.Z-rc.N, is a pre-release: install.sh and the updater skip it) `flelink` for macOS (arm64, x64), Linux (x64) and Windows (x64) and attaches the files plus the installers.
+# Tag vX.Y.Z builds (a tag with a dash, vX.Y.Z-rc.N, is a pre-release: install.sh and the updater skip it) `flelink` for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64) and attaches the files plus the installers.
 # The release stays a DRAFT: nobody sees it, /releases/latest keeps pointing at the last signed release. It is published
 # by hand after SHA256SUMS is signed (docs/RELEASING.md). Until 0.1.22 the app jobs published it at once, and when GitHub
 # had no macOS runner the build jobs were cancelled, the publish job skipped, and a release without the CLI packages,
@@ -38,7 +38,10 @@ jobs:
         include:
           - { os: macos-latest,   target: aarch64-apple-darwin }
           - { os: macos-latest,   target: x86_64-apple-darwin }   # cross-compiled: the Intel macOS images are gone
-          - { os: ubuntu-latest,  target: x86_64-unknown-linux-gnu }
+          # Linux with zig against glibc 2.17: built on the runner's own glibc (2.39) the program needed 2.34 and did not
+          # start on Ubuntu 20.04, Debian 11 or RHEL 8 ("GLIBC_2.34 not found"); arm64 for DGX Spark, Jetson, Raspberry Pi
+          - { os: ubuntu-latest,  target: x86_64-unknown-linux-gnu,  zig: "2.17" }
+          - { os: ubuntu-latest,  target: aarch64-unknown-linux-gnu, zig: "2.17" }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     steps:
@@ -46,7 +49,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "${{ matrix.target }}" }
       # the Google sign-in needs the client secret of FLE Link's desktop app (accounts.rs); it is built in, never in the repo
-      - run: cargo build --release -p flelink --target ${{ matrix.target }}
+      - if: ${{ !matrix.zig }}
+        run: cargo build --release -p flelink --target ${{ matrix.target }}
+        env: { FLE_GOOGLE_CLIENT_SECRET: "${{ secrets.FLE_GOOGLE_CLIENT_SECRET }}" }
+      - if: ${{ matrix.zig }}
+        run: |
+          pip install ziglang==0.17.1 cargo-zigbuild==0.25.0
+          cargo zigbuild --release -p flelink --target ${{ matrix.target }}.${{ matrix.zig }}
+          # the newest glibc version the program asks for must not be above the target
+          need=$(readelf -V target/${{ matrix.target }}/release/flelink | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "needs $need"
+          test "$(printf '%s\nGLIBC_%s\n' "$need" "${{ matrix.zig }}" | sort -V | tail -1)" = "GLIBC_${{ matrix.zig }}"
         env: { FLE_GOOGLE_CLIENT_SECRET: "${{ secrets.FLE_GOOGLE_CLIENT_SECRET }}" }
       - name: Package (unix)
         if: runner.os != 'Windows'
@@ -57,6 +70,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          # the C runtime is inside (.cargo/config.toml): a fresh Windows has no VCRUNTIME140.dll
+          if (Select-String -Path target/${{ matrix.target }}/release/flelink.exe -Pattern 'VCRUNTIME140' -SimpleMatch -Quiet) { throw "flelink.exe still needs VCRUNTIME140.dll" }
           Compress-Archive -Path target/${{ matrix.target }}/release/flelink.exe,target/${{ matrix.target }}/release/fle.exe -DestinationPath flelink-${{ matrix.target }}.zip
           $h = (Get-FileHash flelink-${{ matrix.target }}.zip -Algorithm SHA256).Hash.ToLower()
           "$h  flelink-${{ matrix.target }}.zip" | Out-File -Encoding ascii flelink-${{ matrix.target }}.zip.sha256
@@ -70,7 +85,8 @@ jobs:
         include:
           - { os: macos-latest,   args: "--target aarch64-apple-darwin" }
           - { os: macos-latest,   args: "--target x86_64-apple-darwin" }
-          - { os: ubuntu-latest,  args: "" }
+          # the AppImage takes the glibc of the machine it is built on: 22.04 (2.35) instead of the newest Ubuntu
+          - { os: ubuntu-22.04,   args: "" }
           - { os: windows-latest, args: "" }
     runs-on: ${{ matrix.os }}
     steps:

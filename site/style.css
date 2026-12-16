@@ -122,6 +122,13 @@ details.small p{text-align:left;line-height:1.55}
 .card-tok b{font-weight:700;font-size:28px;letter-spacing:-.03em;color:var(--ink);margin-right:4px}
 .card-out .cmd{background:var(--tile);max-width:560px}
 .card-note{font-size:13px;color:var(--faint);margin-top:14px;max-width:60ch}
+.card-cost{font-size:15px;color:var(--muted);margin-top:14px;max-width:60ch}
+.say-guess{font-size:13px;color:var(--faint);margin-top:12px}
+.hero-fit{margin-top:18px;font-size:17px}
+.hero-fit a{display:inline-block;color:var(--ink);background:var(--tile);border-radius:999px;padding:8px 18px}
+.hero-fit a:hover{text-decoration:none;background:var(--line-soft)}
+.hero-fit b{color:var(--accent);font-weight:600}
+.hero-fit a::after{content:" ›";color:var(--accent)}
 .fit-scroll{overflow-x:auto;background:#fff;border-radius:18px;margin-top:14px;border:1px solid var(--line-soft)}
 .fit-table{width:100%;border-collapse:collapse;font-size:15px;min-width:680px;text-align:left}
 .fit-table th,.fit-table td{padding:14px 18px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top;font-weight:400;color:var(--muted)}

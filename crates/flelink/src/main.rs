@@ -4,18 +4,20 @@ mod mcp;
 mod tui;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use flelink_core::{catalog, chat, data_dir, engines, flow, system, Event};
 use std::io::Write;
 
 mod plancmd;
+mod statuscmd;
+mod uninstallcmd;
 
 #[derive(Parser)]
 #[command(
     name = "flelink",
     version,
     about = "Run large language models locally. No flags, no variables: just `flelink`.",
-    after_help = "Start with `flelink` (the terminal interface) or `flelink studio` (the browser). The commands from `recipe` down look closer: the plan behind a start, model files, measurements.\n\nWhere things are: `flelink system` prints the data folder (engines, models, chats, logs). It is called \"FLE Studio\" and the settings of the command line are in ~/.config/fle, because FLE Link grew out of FLE Studio and keeps its places: nothing has to move."
+    after_help = "Start with `flelink` (the terminal interface) or `flelink studio` (the browser). The commands from `recipe` down look closer: the plan behind a start, model files, measurements.\n\nWhere things are: `flelink system` prints the data folder (engines, models, chats, logs); the settings of the command line are in ~/.config/fle. Something wrong? `flelink doctor MODEL` checks model, engine, memory and disk."
 )]
 struct Cli {
     /// Keep engines, models and logs in this folder (default: per-user app data)
@@ -69,6 +71,37 @@ enum Cmd {
         /// also take pre-releases
         #[arg(long)]
         pre: bool,
+    },
+    /// What the engine that serves here is doing: state, speed, context, memory, expert cache (FLE's own screen when it has one)
+    #[command(display_order = 4)]
+    Status {
+        /// the server to show (default: the one `flelink` would open, a Studio's engine, ports 8642-8645 and 8080-8089)
+        url: Option<String>,
+        /// print one text block and exit (also without a terminal, for scripts and ssh)
+        #[arg(long)]
+        once: bool,
+        /// print one JSON object and exit
+        #[arg(long)]
+        json: bool,
+        /// seconds between two readings
+        #[arg(long, value_name = "SEC")]
+        interval: Option<f64>,
+    },
+    /// Print the shell completion for flelink and fle (bash, zsh, fish, powershell, elvish)
+    #[command(
+        display_order = 22,
+        after_help = "bash:  flelink completions bash > ~/.local/share/bash-completion/completions/flelink\nzsh:   flelink completions zsh > \"${fpath[1]}/_flelink\"\nfish:  flelink completions fish > ~/.config/fish/completions/flelink.fish\nPowerShell:  flelink completions powershell | Out-String | Invoke-Expression   (add it to $PROFILE to keep it)"
+    )]
+    Completions { shell: clap_complete::Shell },
+    /// Remove FLE Link from this computer: shows what is where and how big, asks once, then removes it
+    #[command(display_order = 24)]
+    Uninstall {
+        /// keep the downloaded models (for a later install)
+        #[arg(long)]
+        keep_models: bool,
+        /// do not ask
+        #[arg(long)]
+        yes: bool,
     },
     /// The models FLE Link knows, and whether each fits this machine
     #[command(display_order = 5)]
@@ -468,10 +501,20 @@ pub fn main() {
                 eprintln!("hint: {}", fe.hint);
             }
         } else {
+            // an error nobody wrote a hint for: say where help comes from, with the report that makes it quick
             eprintln!("{prog}: {e:#}");
+            eprintln!("{}", help_line(&prog));
         }
         std::process::exit(2);
     }
+}
+
+/// The last line of an unexpected error: what to run, and where to take it.
+fn help_line(prog: &str) -> String {
+    format!(
+        "help: `{prog} doctor` checks this computer; `{prog} report --zip` writes a report (keys removed) to attach at {}",
+        "https://github.com/sirfyyn/flelink/issues/new"
+    )
 }
 
 fn run_config(config: Option<String>, json: bool, action: ConfigAction) -> Result<()> {
@@ -802,6 +845,19 @@ fn run() -> Result<()> {
             &home,
         )?),
         Some(Cmd::Engines { common, all }) => exit(plancmd::run_engines(common, all, &home)?),
+        Some(Cmd::Status {
+            url,
+            once,
+            json,
+            interval,
+        }) => exit(statuscmd::run(&home, url.as_deref(), once, json, interval)?),
+        Some(Cmd::Uninstall { keep_models, yes }) => {
+            exit(uninstallcmd::run(&home, keep_models, yes)?)
+        }
+        Some(Cmd::Completions { shell }) => {
+            statuscmd::completions(&mut Cli::command(), shell);
+            Ok(())
+        }
         Some(Cmd::DesktopProbe { out, tippen }) => {
             if tippen.is_some() {
                 std::thread::sleep(std::time::Duration::from_secs(2));
@@ -1195,6 +1251,9 @@ fn run() -> Result<()> {
                     }
                 },
             )?;
+            if st.tokens > 0 {
+                flelink_core::count::first_answer();
+            }
             println!(
                 "\n\n[{} tokens, {} tok/s decode, {} tok/s prompt]",
                 st.tokens,
@@ -1204,6 +1263,17 @@ fn run() -> Result<()> {
                 st.prefill_tps
                     .map(|v| format!("{v:.0}"))
                     .unwrap_or("-".into())
+            );
+            // `ask` stops the model again: the way to keep it for chats and coding tools, once it has shown it works
+            eprintln!(
+                "{}",
+                paint(
+                    "2",
+                    &format!(
+                        "To keep it running for your own tools: `flelink run {}`, then `flelink connect` (Claude Code, Codex, OpenCode, pi).",
+                        r.id
+                    )
+                )
             );
             Ok(())
         }
