@@ -10,6 +10,7 @@ use std::io::Write;
 
 mod plancmd;
 mod statuscmd;
+mod uninstallcmd;
 
 #[derive(Parser)]
 #[command(
@@ -92,6 +93,16 @@ enum Cmd {
         after_help = "bash:  flelink completions bash > ~/.local/share/bash-completion/completions/flelink\nzsh:   flelink completions zsh > \"${fpath[1]}/_flelink\"\nfish:  flelink completions fish > ~/.config/fish/completions/flelink.fish\nPowerShell:  flelink completions powershell | Out-String | Invoke-Expression   (add it to $PROFILE to keep it)"
     )]
     Completions { shell: clap_complete::Shell },
+    /// Remove FLE Link from this computer: shows what is where and how big, asks once, then removes it
+    #[command(display_order = 24)]
+    Uninstall {
+        /// keep the downloaded models (for a later install)
+        #[arg(long)]
+        keep_models: bool,
+        /// do not ask
+        #[arg(long)]
+        yes: bool,
+    },
     /// The models FLE Link knows, and whether each fits this machine
     #[command(display_order = 5)]
     Models,
@@ -840,6 +851,9 @@ fn run() -> Result<()> {
             json,
             interval,
         }) => exit(statuscmd::run(&home, url.as_deref(), once, json, interval)?),
+        Some(Cmd::Uninstall { keep_models, yes }) => {
+            exit(uninstallcmd::run(&home, keep_models, yes)?)
+        }
         Some(Cmd::Completions { shell }) => {
             statuscmd::completions(&mut Cli::command(), shell);
             Ok(())

@@ -8,6 +8,13 @@
   `--json` an object, for scripts and ssh. It finds the server the way `flelink` does; a Studio or the app is asked for
   its engine.
 - **`flelink completions bash|zsh|fish|powershell|elvish`** prints the shell completion for `flelink` and `fle`.
+- **`flelink uninstall`: the way back in one step.** It shows what FLE Link put on this computer and how big each part
+  is (models, engines, chats and settings, the program and `fle`, the menu entry, the PATH line the installer wrote),
+  asks once and removes it; engines still running are stopped and the start at login is turned off first.
+  `--keep-models` keeps the models for a later install, `--yes` does not ask. Only FLE Link's own files are touched:
+  the data folder only when it looks like one, a profile only the two lines the installer marked.
+- **Errors without a hint end with where help comes from** (`flelink doctor`, `flelink report --zip` and the issue
+  page), and `flelink ask` closes with how to keep the model running for your own tools.
 - **A second anonymous count: the first answer.** Until now FLE Link counted installs and could not tell whether anyone
   got as far as a working model. The first time a model answers in a data folder (terminal chat, `flelink ask`, the
   Studio or the app) it sends one request to `flelink.run/c/first-answer` with the same four values as the first-start

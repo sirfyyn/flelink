@@ -60,8 +60,11 @@ flelink models           # known models and whether each fits
 flelink recipes          # every recipe (built in, yours, from plugins) and whether it fits
 flelink doctor MODEL     # check model, engine, memory, disk
 flelink connect          # the settings for Claude Code, Codex, OpenCode, pi
+flelink status           # what the running model is doing: speed, context, memory
 flelink service on       # start FLE Link at login, with the last model
 flelink update           # install the newest FLE Link (checked against the signed release list)
+flelink uninstall        # remove FLE Link again (--keep-models keeps the models)
+flelink completions zsh  # tab completion for bash, zsh, fish, PowerShell
 fle                      # short name, same program
 ```
 
