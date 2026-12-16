@@ -1,6 +1,7 @@
 id = "deepseek-v41-ista-iq1m"
 title = "DeepSeek-V4.1-Flash ISTA IQ1_M (FLE, the fast way, less exact)"
 name = "DeepSeek V4.1 Flash, IQ1_M"
+summary = "DeepSeek V4.1 Flash in its smallest form: faster, a little less exact."
 note = "A smaller quant for speed: 42.3 tok/s decode on one 32 GB GPU with 120 GB RAM (n=6, 39.1 to 45.6; 3 Nov 2026, before the prefill windows), with the expert-cache bonus on every layer and 80 GB of hot experts locked in RAM. It answers less exactly than IQ2_XXS (KL divergence about 0.13 against it): for speed, not for quality. Needs FLE v1.2.4, permission to lock memory and about 225 GB on a fast NVMe."
 
 [model]

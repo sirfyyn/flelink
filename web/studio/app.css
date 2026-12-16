@@ -927,6 +927,8 @@ table.t tr.bad td { color: var(--bad); }
 .view-switch button { padding: 4px 11px; font-size: 13px; }
 .view-switch button.on { font-weight: 600; color: var(--text); }
 body:not(.view-expert) .expert-only { display: none !important; }
+body.view-expert .normal-only { display: none !important; }
+body:not(.view-expert) .ck-main { grid-template-columns: minmax(0, 1fr); }
 body:not(.view-expert) .live-panel:not(.open) { display: none; }
 @media (max-width: 520px) { .view-switch button { padding: 4px 8px; font-size: 12px; } }
 .settings-col > * { width: 100%; max-width: 860px; }

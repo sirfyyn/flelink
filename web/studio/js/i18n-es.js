@@ -875,6 +875,24 @@ export const T = {
   "Tess is Qwen4-35B-A3B with the refusal direction removed from the weights, as our own mixed quant (expert gate/up Q4_K up to layer 22 and Q5_K after, expert down Q5_K, hyper-connections F16, everything else Q8_0, importance matrix) with our own MTP draft head (MTP v2, trained on Tess' own outputs).": "Tess es Qwen4-35B-A3B con la dirección de rechazo eliminada de los pesos, como nuestro propio quant mixto (gate/up de los expertos en Q4_K hasta la capa 22 y Q5_K después, down de los expertos en Q5_K, hiperconexiones F16, todo lo demás Q8_0, matriz de importancia) con nuestra propia cabeza de esbozo MTP (MTP v2, entrenada con las propias salidas de Tess).",
   "On one 32 GB RTX PRO 4500 through this recipe: 239.5 tok/s decode on agent tasks (temperature 1.0), +26 % over Qwen's own MTP head. Public benchmarks are not significantly different from unsloth's UD-Q4_K_XL of the same size; vision works (87.6 % on 900 MMMU/ChartQA questions). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. The separate n-gram (PLE) table is read from your disk, so put the models folder on a fast NVMe. Needs FLE v1.5.0 or newer. Licence: Apache-2.0, see the model page.": "En una RTX PRO 4500 de 32 GB con esta receta: 239,5 tok/s de decodificación en tareas de agente (temperatura 1,0), +26 % frente a la cabeza MTP propia de Qwen. Los benchmarks públicos no difieren significativamente del UD-Q4_K_XL de unsloth del mismo tamaño; la visión funciona (87,6 % en 900 preguntas de MMMU/ChartQA). Ya no rechaza las peticiones que el original rechazaba por motivos de seguridad: tú eres responsable de lo que hagas con él. La tabla de n-gramas separada (PLE) se lee de tu disco, así que pon la carpeta de modelos en un NVMe rápido. Necesita FLE v1.5.0 o posterior. Licencia: Apache-2.0; consulta la página del modelo.",
   "The FLE showcase: ~90 tok/s on one 32 GB GPU with 120 GB RAM. Runs from a 16 GB GPU and 64 GB RAM, then about 15 tok/s.": "La vitrina de FLE: ~90 tok/s en una GPU de 32 GB con 120 GB de RAM. Funciona desde una GPU de 16 GB y 64 GB de RAM, y entonces da unos 15 tok/s.",
+  // 16 Dec 2026: recipe summaries (normal view) and the explained errors in the chat
+  "Our fastest model for a 32 GB card: Qwen 4 without refusals, with our own draft head.": "Nuestro modelo más rápido para una tarjeta de 32 GB: Qwen 4 sin negativas, con nuestro propio cabezal de borrador.",
+  "Tess for 24 and 16 GB cards; on 16 GB the experts stay in RAM.": "Tess para tarjetas de 24 y 16 GB; con 16 GB los expertos quedan en la RAM.",
+  "A dense 27B model without refusals, fast on 16 to 32 GB cards.": "Un modelo denso de 27B sin negativas, rápido en tarjetas de 16 a 32 GB.",
+  "A dense 27B model with a draft model, for 12 to 32 GB cards.": "Un modelo denso de 27B con modelo de borrador, para tarjetas de 12 a 32 GB.",
+  "Qwen 4 entirely on a 16 GB card, in a 3-bit quant by ISTA.": "Qwen 4 entero en una tarjeta de 16 GB, en una cuantización de 3 bits de ISTA.",
+  "Qwen 4 retrained by UkisAI to think less, entirely on a 16 GB card.": "Qwen 4 reentrenado por UkisAI para pensar menos, entero en una tarjeta de 16 GB.",
+  "DeepSeek V4.1 Flash (763B) for a 32 GB card and 128 GB RAM, with a lossless draft.": "DeepSeek V4.1 Flash (763B) para una tarjeta de 32 GB y 128 GB de RAM, con un borrador sin pérdidas.",
+  "DeepSeek V4.1 Flash in its smallest form: faster, a little less exact.": "DeepSeek V4.1 Flash en su forma más pequeña: más rápido, algo menos exacto.",
+  "DeepSeek V4.1 Flash, exact: the experts come from a store in RAM.": "DeepSeek V4.1 Flash, exacto: los expertos vienen de un almacén en la RAM.",
+  "Rin: DeepSeek V4.1 Flash, split so the busy half sits on the GPU.": "Rin: DeepSeek V4.1 Flash, dividido para que la mitad más usada esté en la GPU.",
+  "The engine does not answer. Is it still running? The Engine page shows its state and log.": "El motor no responde. ¿Sigue en marcha? La página Motor muestra su estado y su registro.",
+  "This server cannot chat: it has no chat endpoint (an embedding or rerank server?).": "Este servidor no puede chatear: no tiene un endpoint de chat (¿un servidor de embeddings o rerank?).",
+  "The model is still loading. Try again in a moment.": "El modelo aún se está cargando. Inténtalo de nuevo en un momento.",
+  "The server asks for an API key.": "El servidor pide una clave de API.",
+  "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "La conversación es más larga que el contexto del modelo. Empieza un chat nuevo o carga el modelo con más contexto.",
+  "The engine ran into an error. Its log on the Engine page says more.": "El motor tuvo un error. Su registro en la página Motor dice más.",
+  "Open the Engine page": "Abrir la página Motor",
 };
 
 export const P = [

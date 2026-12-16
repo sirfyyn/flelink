@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **The Studio's normal view speaks plainly** (decision 2237). A recipe shows one plain sentence (`summary`, new field,
+  in all eight languages) instead of its quant details, which stay in the expert view with the draft head. Under an
+  answer the normal view shows speed and time; tokens, prompt speed, draft acceptance and first token are for experts.
+  The Engine page's cockpit shows speed, context, GPUs and RAM in the normal view; prefill, draft, prompt cache, prompt
+  time and checkpoints in the expert view. "Fits this machine" only appears in the expert view; tight and too big stay.
+- **The real download size.** Download buttons and the first start showed the model alone (Tess: 24.6 GB); with draft
+  head, image part and n-gram table it is 68.5 GB, as the terminal and flelink.run already said. The expert line keeps
+  both numbers.
+- **Swift and ISTA recipes** have short names ("Swift Qwen 4 35B (UkisAI, 3-bit)", "Qwen 4 35B, ISTA 3-bit") and their
+  licence (Apache-2.0) instead of "see the model page".
+- **Errors in the chat say what they mean.** "501 Not Implemented" became: this server cannot chat (an embedding or
+  rerank server?), with the engine's own words below and a link to the Engine page; the same for no answer, loading,
+  API key, context too long and other engine errors. The log's "nothing written yet" line is translated.
+- **RAM in the cockpit:** llama-server's CPU device reports nothing used; the tile then shows the engine's share.
+
 - **`flelink status`.** What the engine that serves here is doing, in one command: state, speed now and on average,
   context, memory, expert cache. On a terminal it opens FLE's own status screen when the engine brings one (FLE 2.0),
   otherwise FLE Link's Running screen for that server (quitting leaves it running). `--once` prints a text block and

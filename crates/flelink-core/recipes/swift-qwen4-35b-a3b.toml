@@ -1,5 +1,8 @@
 id = "swift-qwen4-35b-a3b"
 title = "Swift Qwen4 35B A3B (UkisAI) - GSQ-RCO IQ3_XXS - GGUF (all on a 16 GB card, MTP)"
+name = "Swift Qwen 4 35B (UkisAI, 3-bit)"
+summary = "Qwen 4 retrained by UkisAI to think less, entirely on a 16 GB card."
+license = "Apache-2.0"  # checked on the model pages, 16 Dec 2026
 # Newsticker #2 (YouTube HCzIV8wGINM, 12.12.2026; Max „1-4“, Punkt 4): UkisAIs Swift-Qwen4-35B-A3B in derselben Dateiform
 # wie qwen4-35b-a3b-ista (ISTAs GSQ-RCO-Bitverteilung IQ3_XXS; laut UkisAI nur die 100 Attention-Tensoren neu, Experten und
 # MTP-Kopf bytegleich mit ISTA). Rezept genau wie qwen4-35b-a3b-ista. Gemessen [M] auf Titan GPU1 (RTX PRO 2000 Blackwell

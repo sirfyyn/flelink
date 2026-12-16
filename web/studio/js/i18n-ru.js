@@ -876,6 +876,24 @@ export const T = {
   "Tess is Qwen4-35B-A3B with the refusal direction removed from the weights, as our own mixed quant (expert gate/up Q4_K up to layer 22 and Q5_K after, expert down Q5_K, hyper-connections F16, everything else Q8_0, importance matrix) with our own MTP draft head (MTP v2, trained on Tess' own outputs).": "Tess — это Qwen4-35B-A3B с удалённым из весов направлением отказа, в виде нашего собственного смешанного кванта (gate/up экспертов Q4_K до слоя 22 и Q5_K после него, down экспертов Q5_K, гиперсвязи F16, всё остальное Q8_0, матрица важности) с нашей собственной головой черновика MTP (MTP v2, обученной на собственных выходах Tess).",
   "On one 32 GB RTX PRO 4500 through this recipe: 239.5 tok/s decode on agent tasks (temperature 1.0), +26 % over Qwen's own MTP head. Public benchmarks are not significantly different from unsloth's UD-Q4_K_XL of the same size; vision works (87.6 % on 900 MMMU/ChartQA questions). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. The separate n-gram (PLE) table is read from your disk, so put the models folder on a fast NVMe. Needs FLE v1.5.0 or newer. Licence: Apache-2.0, see the model page.": "На одной RTX PRO 4500 на 32 ГБ с этим рецептом: 239,5 ток/с декодирования на агентных задачах (температура 1,0), +26 % к собственной голове MTP от Qwen. В публичных бенчмарках нет значимых отличий от UD-Q4_K_XL от unsloth того же размера; зрение работает (87,6 % на 900 вопросах MMMU/ChartQA). Модель больше не отклоняет запросы, которые оригинал отклонял из соображений безопасности: вы отвечаете за то, что с ней делаете. Отдельная таблица n-грамм (PLE) читается с вашего диска, поэтому разместите папку моделей на быстром NVMe. Нужен FLE v1.5.0 или новее. Лицензия: Apache-2.0, см. страницу модели.",
   "The FLE showcase: ~90 tok/s on one 32 GB GPU with 120 GB RAM. Runs from a 16 GB GPU and 64 GB RAM, then about 15 tok/s.": "Витрина FLE: ~90 ток/с на одной GPU на 32 ГБ со 120 ГБ RAM. Работает начиная с GPU на 16 ГБ и 64 ГБ RAM, тогда около 15 ток/с.",
+  // 16 Dec 2026: recipe summaries (normal view) and the explained errors in the chat
+  "Our fastest model for a 32 GB card: Qwen 4 without refusals, with our own draft head.": "Наша самая быстрая модель для карты на 32 ГБ: Qwen 4 без отказов, с собственной черновой головой.",
+  "Tess for 24 and 16 GB cards; on 16 GB the experts stay in RAM.": "Tess для карт на 24 и 16 ГБ; на 16 ГБ эксперты остаются в RAM.",
+  "A dense 27B model without refusals, fast on 16 to 32 GB cards.": "Плотная модель 27B без отказов, быстрая на картах от 16 до 32 ГБ.",
+  "A dense 27B model with a draft model, for 12 to 32 GB cards.": "Плотная модель 27B с черновой моделью, для карт от 12 до 32 ГБ.",
+  "Qwen 4 entirely on a 16 GB card, in a 3-bit quant by ISTA.": "Qwen 4 целиком на карте 16 ГБ, в 3-битном квантовании от ISTA.",
+  "Qwen 4 retrained by UkisAI to think less, entirely on a 16 GB card.": "Qwen 4, дообученная UkisAI думать меньше, целиком на карте 16 ГБ.",
+  "DeepSeek V4.1 Flash (763B) for a 32 GB card and 128 GB RAM, with a lossless draft.": "DeepSeek V4.1 Flash (763B) для карты 32 ГБ и 128 ГБ RAM, с черновиком без потерь.",
+  "DeepSeek V4.1 Flash in its smallest form: faster, a little less exact.": "DeepSeek V4.1 Flash в самом малом виде: быстрее, чуть менее точно.",
+  "DeepSeek V4.1 Flash, exact: the experts come from a store in RAM.": "DeepSeek V4.1 Flash, точная: эксперты берутся из хранилища в RAM.",
+  "Rin: DeepSeek V4.1 Flash, split so the busy half sits on the GPU.": "Rin: DeepSeek V4.1 Flash, разделённая так, что активная половина лежит на GPU.",
+  "The engine does not answer. Is it still running? The Engine page shows its state and log.": "Движок не отвечает. Он ещё работает? Страница «Движок» показывает его состояние и журнал.",
+  "This server cannot chat: it has no chat endpoint (an embedding or rerank server?).": "Этот сервер не умеет общаться: у него нет конечной точки чата (сервер эмбеддингов или реранкинга?).",
+  "The model is still loading. Try again in a moment.": "Модель ещё загружается. Попробуйте через минуту.",
+  "The server asks for an API key.": "Сервер просит ключ API.",
+  "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "Разговор длиннее контекста модели. Начните новый чат или загрузите модель с большим контекстом.",
+  "The engine ran into an error. Its log on the Engine page says more.": "В движке произошла ошибка. Подробнее — в его журнале на странице «Движок».",
+  "Open the Engine page": "Открыть страницу «Движок»",
 };
 
 export const P = [

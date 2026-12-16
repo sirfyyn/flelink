@@ -466,7 +466,7 @@ function mountDirect(main, chatId, { seg }) {
       const why = (x) => (x === best && x.fit?.kind === "recipe" ? "Recommended for this computer" : "Small, to try first");
       clear(recBox, list.map((x) => h("div", { class: "row between", style: { gap: "10px" } },
         h("div", { style: { minWidth: 0 } }, h("div", { class: "small", title: x.title }, h("b", null, x.name || x.title)),
-          h("div", { class: "small faint" }, fmt.bytes(x.size), " · ", h("span", null, why(x))),
+          h("div", { class: "small faint" }, fmt.bytes(x.download || x.size), " · ", h("span", null, why(x))),
           speedLine(x, st.system)),
         h("button", { class: `btn sm${x === best ? " primary" : ""}`, onclick: async () => {
           try { await post(`/api/recipes/${encodeURIComponent(x.id)}/download`, {}); toast(`Downloading ${x.title}`); navigate("/models"); }
@@ -573,7 +573,7 @@ function mountDirect(main, chatId, { seg }) {
       body.append(md);
     }
     for (const call of m.tool_calls || []) body.append(toolCardEl(call, infoFor(call.name)));
-    if (m.error) body.append(h("div", { class: "callout bad" }, icon("alert"), h("div", null, m.error)));
+    if (m.error) body.append(errorCallout(m.error));
     // tr(): the page walk skips .msg, so the header time and this note stayed English (12 Dec 2026)
     if (m.note) body.append(h("div", { class: "small faint" }, tr(m.note)));
     if (m.stopped) body.append(h("div", { class: "small faint" }, "Stopped."));
@@ -608,16 +608,40 @@ function mountDirect(main, chatId, { seg }) {
     return d;
   }
 
+  // An error from the engine says what it means and what helps; the engine's own words stay below, small. The message
+  // area is not translated by the page (it holds the model's text), so these sentences go through tr() themselves.
+  function explainError(msg) {
+    const s = String(msg || "");
+    const code = (s.match(/^(\d{3})\b/) || s.match(/\b(\d{3}) [A-Z][a-z]+/) || [])[1];
+    if (/Failed to fetch|NetworkError|ECONNREFUSED|connection refused|error sending request/i.test(s)) return "The engine does not answer. Is it still running? The Engine page shows its state and log.";
+    if (code === "501" || code === "404") return "This server cannot chat: it has no chat endpoint (an embedding or rerank server?).";
+    if (code === "503") return "The model is still loading. Try again in a moment.";
+    if (code === "401" || code === "403") return "The server asks for an API key.";
+    if (/context size|context length|exceeds the available context/i.test(s)) return "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.";
+    if (code && code[0] === "5") return "The engine ran into an error. Its log on the Engine page says more.";
+    return null;
+  }
+
+  function errorCallout(msg) {
+    const why = explainError(msg);
+    if (!why) return h("div", { class: "callout bad" }, icon("alert"), h("div", null, msg));
+    return h("div", { class: "callout bad" }, icon("alert"), h("div", null,
+      h("div", null, tr(why)),
+      h("div", { class: "small faint", style: { marginTop: "4px" } }, msg),
+      h("a", { href: "/engine", "data-link": "", class: "small" }, tr("Open the Engine page"))));
+  }
+
   function statsEl(m) {
     const s = m.stats;
     if (!s || !s.predicted_n) return null;
+    // the normal view: speed and time; the expert view adds tokens, prompt speed, draft acceptance, first token
     const parts = [
       h("span", { class: "hot" }, h("b", null, fmt.rate(s.decode)), " tok/s"),
-      h("span", null, h("b", null, fmt.int(s.predicted_n)), " tokens"),
+      h("span", { class: "expert-only" }, h("b", null, fmt.int(s.predicted_n)), " tokens"),
     ];
-    if (s.prefill && s.prompt_n) parts.push(h("span", null, "prefill ", h("b", null, fmt.rate(s.prefill)), " tok/s"));
-    if (s.accept !== null && s.accept !== undefined) parts.push(h("span", { title: "Share of drafted tokens the model kept" }, "drafts ", h("b", null, fmt.pct(s.accept))));
-    if (s.ttft_ms) parts.push(h("span", null, "first token ", h("b", null, fmt.dur(s.ttft_ms / 1000))));
+    if (s.prefill && s.prompt_n) parts.push(h("span", { class: "expert-only" }, "prefill ", h("b", null, fmt.rate(s.prefill)), " tok/s"));
+    if (s.accept !== null && s.accept !== undefined) parts.push(h("span", { class: "expert-only", title: "Share of drafted tokens the model kept" }, "drafts ", h("b", null, fmt.pct(s.accept))));
+    if (s.ttft_ms) parts.push(h("span", { class: "expert-only" }, "first token ", h("b", null, fmt.dur(s.ttft_ms / 1000))));
     if (s.total_s) parts.push(h("span", null, h("b", null, fmt.dur(s.total_s))));
     return h("div", { class: "stats", title: "Measured by the engine for this answer" }, parts);
   }
