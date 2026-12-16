@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.28 (2026-12-16)
+
 - **Without a model, FLE Link speaks for itself** (decision 2239). The chat is never an empty form: FLE Link greets as
   a message that builds up like an answer, says what it sees on this computer (GPUs, RAM), recommends the model that
   fits with its measured speed, download size and time, and offers it as a button in the message. One can type right
