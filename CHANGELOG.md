@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- **The Linux program starts on older distributions, and there is one for arm64.** 0.1.26 needed glibc 2.34 and stopped
+  with "GLIBC_2.34 not found" on Ubuntu 20.04, Debian 11 and RHEL/Rocky 8. It is now built with zig against glibc 2.17
+  (the release job refuses a build that asks for more), and the AppImage on Ubuntu 22.04. New:
+  `flelink-aarch64-unknown-linux-gnu.tar.gz` for DGX Spark, Jetson and Raspberry Pi; `install.sh` and `flelink update`
+  know it. An NVIDIA GPU on Linux arm64 gets llama.cpp's CUDA build instead of only Vulkan and the CPU (DEVIATIONS D20).
+
+- **A CUDA engine started from the terminal uses the GPU on a machine without the CUDA toolkit.** FLE's packages and
+  llama.cpp's do not carry the CUDA runtime (cudart and cuBLAS); the Studio fetched it, `flelink`, `flelink run` and
+  `flelink ask` did not, so the engine skipped the GPU and computed on the CPU, without an error. Now a start puts
+  llama.cpp's runtime package for the engine's CUDA version beside llama-server when neither the engine nor the system
+  has it (about 450 MB, once), and says plainly if that fails. The terminal also takes the newest CUDA build the NVIDIA
+  driver runs, as the Studio does, instead of always the newest.
+
+- **Windows: no Visual C++ Redistributable needed.** `flelink.exe` needed `VCRUNTIME140.dll`, which a fresh Windows does
+  not have; the C runtime is now inside the program.
+
+- **Downloads work behind company proxies and virus scanners that inspect https.** They sign with a certificate of their
+  own that only the operating system knows, and FLE Link trusted only its built-in list: engine and model downloads,
+  update checks and the Hugging Face search failed with "invalid peer certificate: UnknownIssuer". Now the system's
+  certificates count as well (Windows certificate store, macOS keychain, the Linux CA bundle, `SSL_CERT_FILE`).
+
+- **The installers.** `install.sh` adds `~/.local/bin` to the profile of the shell in use (zsh, bash, fish, else
+  `~/.profile`; `--no-modify-path` leaves it), because on macOS `flelink` was "command not found" right after the install.
+  Both installers run the program once before they put it in place: one that cannot start says why and nothing is
+  replaced. `install.ps1` downloads without the progress bar that made Windows PowerShell 5.1 many times slower, turns on
+  TLS 1.2 for older Windows 10, makes `flelink` work in the same window, keeps the `%VARIABLES%` of the user PATH, renames
+  a running `flelink.exe` aside instead of failing with "file in use", updates `fle.exe` with it (it stayed at the first
+  version), installs on Windows 11 on ARM, and shows an error as one sentence. `install.sh --help` works through the
+  pipe; Alpine/musl and Git Bash get a clear sentence; a missing libfuse2 for the AppImage is named with the command.
+
+- **`flelink doctor` before the first start** says that no engine yet is normal and what installs one; `flelink --help`
+  no longer says the data folder is called "FLE Studio".
+
 - **The bridge to FLE 2.0.** When FLE 2.x is released (one package: the engine, FLE Link and the monitor, on the
   releases of sirfyyn/FastLocalExperts), FLE Link says so at its start: a line on the terminal's Start screen (`u` shows
   how to install it, `l` is "not now"), a card in the Studio's sidebar with the release notes, the command and a "Not
