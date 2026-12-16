@@ -19,6 +19,7 @@
 //! (found on the Start screen, or `flelink --attach URL`) is only watched: quitting leaves it running.
 mod draw;
 mod found;
+mod guide;
 mod loading;
 mod models;
 mod pick;
@@ -130,6 +131,10 @@ struct App {
     reasoning: String,
     sent_at: Option<Instant>,
     input: String,
+    /// the Start screen's line while no model runs (tui/guide.rs), FLE Link's exchanges there, and a question it keeps
+    ask: String,
+    guide_log: Vec<(bool, String)>,
+    pending_q: Option<String>,
     busy: bool,
     stats: chat::Stats,
     err: Option<String>,
@@ -302,6 +307,9 @@ fn new_app(home: &Path) -> App {
         reasoning: String::new(),
         sent_at: None,
         input: String::new(),
+        ask: String::new(),
+        guide_log: vec![],
+        pending_q: None,
         busy: false,
         stats: Default::default(),
         err: None,
@@ -357,6 +365,7 @@ fn main_loop(term: &mut DefaultTerminal, app: &mut App) -> Result<()> {
         while let Ok(m) = app.rx.try_recv() {
             app.on_msg(m);
         }
+        app.answer_pending(); // a question FLE Link kept goes to the model once its chat is open
         term.draw(|f| app.draw(f))?;
         if event::poll(Duration::from_millis(60))? {
             match event::read()? {
@@ -548,7 +557,9 @@ impl App {
             }
             return;
         }
-        let typing = matches!(self.screen, Screen::Search | Screen::Chat);
+        // the Start screen's line takes every key once something is typed (FLE Link speaks there while no model runs)
+        let typing = matches!(self.screen, Screen::Search | Screen::Chat)
+            || (self.screen == Screen::Start && self.guide_on() && !self.ask.is_empty());
         // the same keys on every screen that has no text field
         if !typing {
             match code {
@@ -605,6 +616,33 @@ impl App {
     }
 
     fn start_key(&mut self, code: KeyCode) {
+        // while no model runs, letters go to the line FLE Link answers (tui/guide.rs); on an empty line `/` still searches
+        // and `u`/`l` still answer the FLE 2.0 notice, arrows and Enter still choose from the list
+        if self.guide_on() {
+            match code {
+                KeyCode::Char(c)
+                    if !self.ask.is_empty()
+                        || !(c == '/' || (matches!(c, 'u' | 'l') && self.fle2.is_some())) =>
+                {
+                    self.ask.push(c);
+                    return;
+                }
+                KeyCode::Backspace => {
+                    self.ask.pop();
+                    return;
+                }
+                KeyCode::Esc => {
+                    self.ask.clear();
+                    return;
+                }
+                KeyCode::Enter if !self.ask.trim().is_empty() => {
+                    let text = std::mem::take(&mut self.ask).trim().to_string();
+                    self.guide_turn(text);
+                    return;
+                }
+                _ => {}
+            }
+        }
         let n = self.start_items().len();
         match code {
             KeyCode::Up | KeyCode::Char('k') => self.start_sel = self.start_sel.saturating_sub(1),
@@ -1324,6 +1362,10 @@ mod screen_tests {
         assert!(!text(&render(&mut app)).contains("FLE 2.0"));
         app.on_key(KeyCode::Char('u'), KeyModifiers::NONE);
         assert!(app.info.is_none());
+        // without the notice `u` is a letter for the line FLE Link answers (tui/guide.rs); Esc clears it
+        assert_eq!(app.ask, "u");
+        app.on_key(KeyCode::Esc, KeyModifiers::NONE);
+        assert!(app.ask.is_empty());
         // a release exists: the line is there, `u` names the command and installs nothing
         app.on_msg(Msg::Fle2(Some(flelink_api::updates::Fle2Notice {
             version: "2.0.0".into(),

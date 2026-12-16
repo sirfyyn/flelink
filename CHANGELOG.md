@@ -10,6 +10,9 @@
   itself. The download and the load into memory show as a live line under FLE Link's message, and a model downloaded
   from the greeting starts when the download is done. FLE Link's own lines are never sent to the model. Rule-based and
   local (web/studio/js/guide.js), in all eight languages.
+  The terminal interface does the same on its Start screen: FLE Link's greeting above the list, a line one types
+  into right away (letters go there; `/` searches and `?` helps on an empty line, arrows and Enter still choose), its
+  answers above the list, and a kept question is the first message once the chat with the model opens (tui/guide.rs).
 
 - **The Studio's normal view speaks plainly** (decision 2237). A recipe shows one plain sentence (`summary`, new field,
   in all eight languages) instead of its quant details, which stay in the expert view with the draft head. Under an
