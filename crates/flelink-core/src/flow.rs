@@ -198,12 +198,33 @@ fn start_with(
         .draft
         .as_ref()
         .map(|_| r.draft_path(Path::new("")).unwrap_or_default());
+    // before the first byte: how much comes, and how long that takes, so nobody starts 23 GB without knowing
+    let missing: Vec<usize> = (0..fetches.len())
+        .filter(|&i| !home.join("models").join(&fetches[i].local).exists())
+        .collect();
+    let bytes: u64 = missing
+        .iter()
+        .map(|&i| match fetches[i].size {
+            0 if i < parts && r.model.size > 0 => r.model.size / parts as u64,
+            s => s,
+        })
+        .sum();
+    if let Some(line) = download_plan(missing.len(), bytes) {
+        emit(Event::Step(line));
+    }
+    let mut nth = 0;
     for (i, x) in fetches.iter().enumerate() {
         let path = home.join("models").join(&x.local);
         let f = &x.file;
         if path.exists() {
             continue;
         }
+        nth += 1;
+        let of = if missing.len() > 1 {
+            format!(" {nth}/{}", missing.len())
+        } else {
+            String::new()
+        };
         // after the model's parts come the profile, the draft model, the vision encoder and the `[[extra]]` files: each is
         // named by its file, only the draft model as such
         let is_draft = i >= parts && draft_local.as_deref() == Some(x.local.as_path());
@@ -250,7 +271,7 @@ fn start_with(
         crate::download::fetch(&url, &path, sha, &mut |d, t| {
             emit(Event::Progress {
                 label: format!(
-                    "model {}",
+                    "file{of} {}",
                     Path::new(f)
                         .file_name()
                         .unwrap_or_default()
@@ -415,9 +436,50 @@ fn start_with(
     Ok(srv)
 }
 
+/// One line before a download: how much, in how many files, and roughly how long at a common line speed. None for
+/// nothing (or a size nobody knows).
+pub fn download_plan(files: usize, bytes: u64) -> Option<String> {
+    if files == 0 || bytes == 0 {
+        return None;
+    }
+    // 100 Mbit/s is a common home line; the bar shows the real speed once it runs
+    let mins = |mbit: f64| (bytes as f64 * 8.0 / (mbit * 1e6) / 60.0).ceil().max(1.0) as u64;
+    let time = |m: u64| {
+        if m >= 90 {
+            format!("{:.1} h", m as f64 / 60.0)
+        } else {
+            format!("{m} min")
+        }
+    };
+    let n = if files == 1 {
+        "1 file".to_string()
+    } else {
+        format!("{files} files")
+    };
+    Some(format!(
+        "To download: {} in {n}, about {} at 100 Mbit/s ({} at 1 Gbit/s). If it stops, the next start picks it up again.",
+        system::gib(bytes),
+        time(mins(100.0)),
+        time(mins(1000.0))
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_download_is_announced_with_its_size_and_time() {
+        let l = download_plan(3, 23_400_000_000).unwrap();
+        assert!(
+            l.contains("in 3 files")
+                && l.contains("32 min at 100 Mbit/s")
+                && l.contains("4 min at 1 Gbit/s"),
+            "{l}"
+        );
+        assert!(download_plan(1, 300_000_000_000).unwrap().contains("6.7 h"));
+        assert!(download_plan(0, 5).is_none() && download_plan(2, 0).is_none());
+    }
 
     #[test]
     fn a_refusal_names_the_gpu_memory_and_what_was_measured() {

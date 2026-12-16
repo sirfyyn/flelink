@@ -13,6 +13,9 @@
   asks once and removes it; engines still running are stopped and the start at login is turned off first.
   `--keep-models` keeps the models for a later install, `--yes` does not ask. Only FLE Link's own files are touched:
   the data folder only when it looks like one, a profile only the two lines the installer marked.
+- **Before a download, one line says what comes:** how many gigabytes in how many files and about how long that takes
+  at 100 Mbit/s and at 1 Gbit/s, and that an interrupted download continues at the next start. With several files the
+  bar counts them (`file 2/3`).
 - **Errors without a hint end with where help comes from** (`flelink doctor`, `flelink report --zip` and the issue
   page), and `flelink ask` closes with how to keep the model running for your own tools.
 - **A second anonymous count: the first answer.** Until now FLE Link counted installs and could not tell whether anyone
