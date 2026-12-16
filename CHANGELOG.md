@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `flelink completions bash | head` no longer ends with a panic when the pipe closes early.
+
 ## 0.1.28 (2026-12-16)
 
 - **Without a model, FLE Link speaks for itself** (decision 2239). The chat is never an empty form: FLE Link greets as
