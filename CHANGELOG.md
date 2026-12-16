@@ -13,6 +13,12 @@
   asks once and removes it; engines still running are stopped and the start at login is turned off first.
   `--keep-models` keeps the models for a later install, `--yes` does not ask. Only FLE Link's own files are touched:
   the data folder only when it looks like one, a profile only the two lines the installer marked.
+- **flelink.run knows your card before you scroll.** The page reads the GPU name the browser reports (WebGL, in your
+  browser, sent nowhere), sets "What runs on your machine" to it and says it in one line under the install command: on
+  your RTX 4080 (16 GB), this model, this fast. The card now also says what it costs: how many GB to download, about
+  how long at 100 Mbit/s, and what stays on the disk (Tess: 27 GB model plus the 42 GB n-gram table). Phones, AMD, Intel
+  and hidden names get no guess; the sentence keeps its default. `tests/site-guess.test.mjs` checks the guess against real
+  renderer strings, and both site tests now run in CI.
 - **Before a download, one line says what comes:** how many gigabytes in how many files and about how long that takes
   at 100 Mbit/s and at 1 Gbit/s, and that an interrupted download continues at the next start. With several files the
   bar counts them (`file 2/3`).

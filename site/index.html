@@ -70,6 +70,7 @@
         <button class="copy" type="button" data-copy="#cmd-text" aria-label="Copy the install command">Copy</button>
       </div>
     </div>
+    <p class="hero-fit" id="hero-fit" hidden><a href="#fit"><span id="hero-fit-on"></span> <b id="hero-fit-model"></b><span id="hero-fit-tok"></span></a></p>
     <p class="links"><a href="https://github.com/sirfyyn/flelink/releases/latest">Desktop app</a><a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">How it works</a></p>
     <p class="fine">Open source, MIT. No account, no tracking: an anonymous count of installs and first answers. macOS, Linux, Windows. From Enter to the answer: <b id="run-clock">1:08</b></p>
   </div>
@@ -148,6 +149,7 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
         </select> and <select name="ram" aria-label="Memory">
           <option>8</option><option>16</option><option>32</option><option>64</option><option selected>128</option>
         </select> GB of RAM.</p>
+      <p class="say-guess" id="fit-guess" hidden></p>
     </form>
     <div class="card-out" aria-live="polite">
       <p class="card-b" id="fit-b">35B</p>
@@ -155,6 +157,7 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
         <h2 id="fit-name">Tess 35B-A3B (Qwen 4)</h2>
         <p class="card-tok" id="fit-tok"><b>239.5</b> tok/s, measured on this hardware</p>
         <div class="cmd"><code id="fit-cmd">flelink run tess-35b-a3b</code><button class="copy" type="button" data-copy="#fit-cmd" aria-label="Copy the command">Copy</button></div>
+        <p class="card-cost" id="fit-cost">69 GB to download, about 92 min at 100 Mbit/s: 27 GB for the model, 42 GB that stay on the disk (the n-gram table).</p>
         <p class="card-note" id="fit-what">What FLE Link suggests first on an NVIDIA card with 32 GB and 128 GB RAM. Bigger ones that fit are in the list below.</p>
       </div>
     </div>
