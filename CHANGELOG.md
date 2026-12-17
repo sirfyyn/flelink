@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.29 (2026-12-17)
+
 - **Studio: Measure this machine** (Engine page, decision 2276): the same measurement as `flelink bench` on the model
   that runs, with tiles for writing, reading, knowledge and memory; the full record can be shown and shared with the
   open quant database by one button (CC0, nothing sent without the press).
