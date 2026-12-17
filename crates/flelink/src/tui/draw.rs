@@ -322,7 +322,7 @@ pub fn wrap(text: &str, w: usize) -> Vec<String> {
 
 /// Bytes as decimal gigabytes ("27.5 GB"), as download sizes are named.
 pub fn gb(b: u64) -> String {
-    format!("{:.1} GB", b as f64 / 1e9)
+    super::i18n::dec(format!("{:.1} GB", b as f64 / 1e9))
 }
 
 /// Memory as people name it, in whole GiB ("32 GB"), like the `[requires]` of a recipe.

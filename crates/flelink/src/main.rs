@@ -104,6 +104,10 @@ enum Cmd {
         /// speed only, without the 48 questions
         #[arg(long)]
         quick: bool,
+        /// measure against a second model (recipe or .gguf) in the order A, B, B, A, speed only, and print the difference
+        /// with a 95 % interval
+        #[arg(long, value_name = "MODEL")]
+        compare: Option<String>,
         /// print the record as JSON
         #[arg(long)]
         json: bool,
@@ -886,11 +890,26 @@ fn run() -> Result<()> {
             url,
             runs,
             quick,
+            compare,
             json,
             output,
             share,
             yes,
         }) => {
+            if let Some(b) = compare {
+                let Some(a) = model else {
+                    return Err(flelink_core::FleError::new(
+                        "--compare needs a first model.",
+                        "flelink bench MODEL_A --compare MODEL_B",
+                    )
+                    .into());
+                };
+                let ra = recipe_to_start(&home, &a, yes)?;
+                let rb = recipe_to_start(&home, &b, yes)?;
+                return exit(benchcmd::compare(&home, &ra, &rb, runs, json, &mut |r| {
+                    flow::ensure_and_start_recipe(&home, r, &mut |e| print_event(&e))
+                })?);
+            }
             let started = match model {
                 Some(m) => {
                     let r = recipe_to_start(&home, &m, yes)?;

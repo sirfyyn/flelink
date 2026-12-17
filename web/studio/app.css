@@ -953,3 +953,8 @@ body:not(.view-expert) .live-panel:not(.open) { display: none; }
   background: var(--card); border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); }
 .busy-pill .busy-bar { margin-top: 6px; }
 @media (min-width: 861px) { .busy-pill { display: none; } }
+
+/* Measure this machine (bench-card.js) */
+.bench-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.bench-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--soft-2); }
+.bench-tile b { font-size: 22px; line-height: 1.1; }

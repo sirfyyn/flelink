@@ -3,7 +3,7 @@
 //! measures what already serves here (the same search as `flelink status`).
 use anyhow::Result;
 use flelink_core::{bench, recipe::Recipe, system};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -15,72 +15,6 @@ pub struct Opts {
     pub output: Option<PathBuf>,
     pub share: bool,
     pub yes: bool,
-}
-
-/// Today as YYYY-MM-DD (UTC); only the day goes into a record.
-fn today() -> String {
-    let days = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() / 86_400)
-        .unwrap_or(0) as i64;
-    // civil from days (Howard Hinnant)
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}")
-}
-
-fn get(base: &str, path: &str) -> Option<reqwest::blocking::Response> {
-    reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(10))
-        .default_headers(flelink_core::server::auth_headers_for(base))
-        .build()
-        .ok()?
-        .get(format!("{base}{path}"))
-        .send()
-        .ok()
-        .filter(|r| r.status().is_success())
-}
-
-/// Resident memory of a process in bytes (`ps`, macOS and Linux).
-fn rss(pid: u32) -> Option<u64> {
-    let o = std::process::Command::new("ps")
-        .args(["-o", "rss=", "-p", &pid.to_string()])
-        .output()
-        .ok()?;
-    String::from_utf8_lossy(&o.stdout)
-        .trim()
-        .parse::<u64>()
-        .ok()
-        .map(|k| k * 1024)
-}
-
-/// GPU memory a process holds on NVIDIA cards, in bytes.
-fn gpu_mem(pid: u32) -> Option<u64> {
-    let o = std::process::Command::new("nvidia-smi")
-        .args([
-            "--query-compute-apps=pid,used_memory",
-            "--format=csv,noheader,nounits",
-        ])
-        .output()
-        .ok()?;
-    let mib: u64 = String::from_utf8_lossy(&o.stdout)
-        .lines()
-        .filter_map(|l| l.split_once(','))
-        .filter(|(p, _)| p.trim() == pid.to_string())
-        .filter_map(|(_, m)| m.trim().parse::<u64>().ok())
-        .sum();
-    (mib > 0).then_some(mib << 20)
-}
-
-fn gib(b: u64) -> f64 {
-    (b as f64 / 1_073_741_824.0 * 100.0).round() / 100.0
 }
 
 pub fn run(
@@ -107,70 +41,35 @@ pub fn run(
                 return Ok(1);
             };
             let name = super::tui::model_name(&base);
-            let props: Value = get(&base, "/props")
-                .and_then(|r| r.json().ok())
-                .unwrap_or(json!({}));
-            let path = props["model_path"]
-                .as_str()
-                .map(PathBuf::from)
-                .filter(|p| p.is_file());
+            let path = bench::served_model_path(&base);
             (base, name, path, None, None, None)
         }
     };
-    let props: Value = get(&base, "/props")
-        .and_then(|r| r.json().ok())
-        .unwrap_or(json!({}));
-    let metrics = get(&base, "/metrics")
-        .and_then(|r| r.text().ok())
-        .unwrap_or_default();
-    let model = match path.as_deref().map(flelink_core::gguf::read_model) {
-        Some(Ok(m)) => bench::model_record(&m, sha.as_deref()),
-        _ => json!({"name": name}),
+    let target = bench::Target {
+        base,
+        name,
+        path,
+        sha256: sha,
+        recipe: recipe.map(|r| (r.id.clone(), r.run.args.clone())),
+        pid,
     };
-    eprintln!(
-        "Measuring {} on {} …",
-        model["name"].as_str().unwrap_or(&name),
-        base
-    );
     let p = bench::Params {
         runs: o.runs.max(1),
         probe: !o.quick,
         ..Default::default()
     };
     let tty = std::io::stderr().is_terminal();
-    let results = bench::measure(&base, &name, &p, &mut |s| {
+    let record = bench::record(&sys, &target, &p, &mut |s| {
         if tty {
             eprint!("\r\x1b[2K  {s}");
             let _ = std::io::stderr().flush();
+        } else if s.starts_with("Measuring") {
+            eprintln!("{s}");
         }
     })?;
     if tty {
         eprint!("\r\x1b[2K");
     }
-    let resident = pid.and_then(rss).or_else(|| {
-        metrics
-            .lines()
-            .find(|l| {
-                l.starts_with("process_resident_bytes") || l.contains(":process_resident_bytes")
-            })
-            .and_then(|l| l.split_whitespace().last()?.parse::<f64>().ok())
-            .map(|x| x as u64)
-    });
-    let gpu = pid.and_then(gpu_mem);
-    let gen = &props["default_generation_settings"];
-    let record = json!({
-        "schema": bench::SCHEMA,
-        "date": today(),
-        "flelink": env!("CARGO_PKG_VERSION"),
-        "hardware": bench::hardware(&sys),
-        "engine": {"build": props["build_info"].as_str().unwrap_or(""), "fle": metrics.contains("fle_")},
-        "model": model,
-        "settings": {"recipe": recipe.map(|r| r.id.clone()), "args": recipe.map(|r| r.run.args.clone()),
-            "n_ctx": gen["n_ctx"].as_u64().or(props["n_ctx"].as_u64()), "slots": props["total_slots"]},
-        "results": results,
-        "memory": {"process_gib": resident.map(gib), "gpu_gib": gpu.map(gib)},
-        "local": {"base": base, "path": path.map(|p| p.display().to_string())},
-    });
     drop(started); // a model `bench` loaded stops here
     if let Some(out) = &o.output {
         std::fs::write(out, serde_json::to_string_pretty(&record)? + "\n")?;
@@ -302,12 +201,76 @@ pub fn text(r: &Value) -> String {
     out.join("\n")
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn today_looks_like_a_date() {
-        let d = super::today();
-        assert_eq!(d.len(), 10);
-        assert!(d.starts_with("20"));
+/// `flelink bench A --compare B`: A, B, B, A, each loaded on its own and measured for speed (no questions); the
+/// difference of B over A with a 95 % interval. Nothing of this is shared.
+pub fn compare(
+    home: &Path,
+    a: &Recipe,
+    b: &Recipe,
+    runs: usize,
+    as_json: bool,
+    start: &mut dyn FnMut(&Recipe) -> Result<flelink_core::server::Server>,
+) -> Result<i32> {
+    let sys = system::detect(home);
+    let p = bench::Params {
+        runs: runs.max(2),
+        probe: false,
+        ..Default::default()
+    };
+    let (mut ra, mut rb) = (vec![], vec![]);
+    for (i, r) in [a, b, b, a].into_iter().enumerate() {
+        let arm = if std::ptr::eq(r, a) { "A" } else { "B" };
+        eprintln!("\n== block {} of 4: {arm} = {}", i + 1, r.id);
+        let srv = start(r)?;
+        let file = r.model.files.first().cloned().unwrap_or_default();
+        let t = bench::Target {
+            base: srv.base.clone(),
+            name: r.id.clone(),
+            path: Some(r.file_path(home, &file)),
+            sha256: r.model.sha256.get(&file).cloned(),
+            recipe: Some((r.id.clone(), r.run.args.clone())),
+            pid: Some(srv.child.id()),
+        };
+        let rec = bench::record(&sys, &t, &p, &mut |s| eprintln!("  {s}"))?;
+        drop(srv);
+        let runs: Vec<f64> = rec["results"]["decode_runs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|x| x.as_f64())
+            .collect();
+        eprintln!("  {arm}: {:?} tok/s", runs);
+        if arm == "A" {
+            ra.extend(runs)
+        } else {
+            rb.extend(runs)
+        }
     }
+    let Some(c) = bench::compare(&ra, &rb) else {
+        eprintln!("Too few runs to compare.");
+        return Ok(1);
+    };
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({"a": a.id, "b": b.id, "compare": c}))?
+        );
+    } else {
+        println!(
+            "A {}: {} tok/s\nB {}: {} tok/s\nB against A: {:+.1} % (95 %: {:+.1} to {:+.1} %){}",
+            a.id,
+            c["a_tps"],
+            b.id,
+            c["b_tps"],
+            c["diff_pct"].as_f64().unwrap_or(0.0),
+            c["ci95_pct"][0].as_f64().unwrap_or(0.0),
+            c["ci95_pct"][1].as_f64().unwrap_or(0.0),
+            if c["clear"] == true {
+                ""
+            } else {
+                "  - not clearly different here"
+            }
+        );
+    }
+    Ok(0)
 }

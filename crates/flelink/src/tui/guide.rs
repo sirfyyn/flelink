@@ -61,7 +61,7 @@ pub(super) fn intent(text: &str) -> Intent {
 fn download_time(bytes: u64) -> String {
     let min = ((bytes as f64 * 8.0 / 1e8 / 60.0).ceil() as u64).max(1);
     if min >= 90 {
-        format!("{:.1} h", min as f64 / 60.0)
+        super::i18n::dec(format!("{:.1} h", min as f64 / 60.0))
     } else {
         format!("{min} min")
     }
@@ -81,7 +81,7 @@ impl App {
         let speed = match &row.speed {
             Some((m, true)) => trf(
                 ", {tok} tok/s measured on a card this size",
-                &[("tok", &format!("{:.1}", m.tok_s))],
+                &[("tok", &super::i18n::dec(format!("{:.1}", m.tok_s)))],
             ),
             _ => String::new(),
         };

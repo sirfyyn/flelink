@@ -11,6 +11,17 @@ const FIT = {
   too_big: ["bad", "Too big for this machine"],
 };
 
+// What others measured with this recipe (open quant database on flelink.run, community.rs): on this GPU when someone
+// has, else over all machines. The numbers sit in their own elements so the sentence around them is translated.
+function communityLine(c) {
+  if (!c?.n) return null;
+  const s = c.same_gpu;
+  return h("div", { class: "small faint", title: "Shared with flelink bench --share; flelink.run/quants" },
+    icon("live", "sm"), " ",
+    s ? h("span", null, h("span", null, "Measured by others on this GPU"), ": ", h("b", { class: "mono" }, `${s.decode_tps} tok/s`), ` (${s.n})`)
+      : h("span", null, h("span", null, "Measured by others"), ": ", h("b", { class: "mono" }, `${c.decode_tps} tok/s`), ` (${c.n})`));
+}
+
 export function mount(main) {
   const unsub = [];
   let recipeBusy = false; // before the first renderRecipes() below, which mount calls at once
@@ -164,6 +175,7 @@ export function mount(main) {
         // "fits" is the rule on this page, so only the expert view says it; tight and too big stay for everybody
         label ? h("span", { class: `pill ${cls}${r.fit?.verdict === "good" ? " expert-only" : ""}` }, label) : null),
       speedLine(r, store.state?.system),
+      communityLine(r.community),
       fitWhy(r.fit),
       // a mixture-of-experts recipe that fits only with its experts in RAM, or not at all, says so with the numbers
       r.fit_check && r.fit_check.verdict !== "fits whole" ? h("div", { class: "small faint" }, r.fit_check.line) : null,

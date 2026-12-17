@@ -1,6 +1,27 @@
 // Spanish for the Studio (i18n.js): all pages (names, key names and messages meant for the model stay English). Keys are the English texts as the page shows them;
 // a missing one stays English. Improvements are welcome (github.com/sirfyyn/flelink/discussions).
 export const T = {
+  "Measured by others on this GPU": "Medido por otros en esta GPU",
+  "Measured by others": "Medido por otros",
+  "Shared with flelink bench --share; flelink.run/quants": "Compartido con flelink bench --share; flelink.run/quants",
+  // Measure this machine (bench-card.js, 17 Dec 2026)
+  "Measure this machine": "Medir este equipo",
+  "Reading and writing speed, memory and 48 plain questions with the model that runs, in about two minutes.": "Velocidad de lectura y escritura, memoria y 48 preguntas sencillas con el modelo en marcha, en unos dos minutos.",
+  "Writing": "Escritura",
+  "Reading": "Lectura",
+  "Knowledge": "Conocimiento",
+  "Measure": "Medir",
+  "Measure again": "Medir de nuevo",
+  "Speed only": "Solo velocidad",
+  "Load a model first.": "Carga primero un modelo.",
+  "Share (CC0)": "Compartir (CC0)",
+  "Share it with the open quant database: it helps others pick a model for their card. This is exactly what is sent; no path, no address, no account. Public domain (CC0).": "Compártelo con la base de datos abierta de quants: ayuda a otros a elegir un modelo para su tarjeta. Esto es exactamente lo que se envía; sin rutas, sin direcciones, sin cuenta. Dominio público (CC0).",
+  "Shared. It appears on flelink.run/quants with the next daily update.": "Compartido. Aparecerá en flelink.run/quants con la próxima actualización diaria.",
+  "Show the record": "Mostrar el registro",
+  "Hide the record": "Ocultar el registro",
+  "The measurement stopped.": "La medición se detuvo.",
+  "warming up": "calentando",
+  "starting": "iniciando",
   "Choose…": "Elegir…",
   "Run {a language model} on your own machine": "Ejecuta {un modelo de lenguaje} en tu propio equipo",
   "Use a folder on another drive": "Usar una carpeta en otro disco",
@@ -897,6 +918,11 @@ export const T = {
 };
 
 export const P = [
+  [/^Found (.*); starting it\.$/, "$1 encontrado; iniciándolo."],
+  [/^(.*) is not in the usual places \(Downloads, Desktop, Documents, the model folders\)\. Add its folder on the Models page\.$/, "$1 no está en los lugares habituales (Descargas, Escritorio, Documentos, carpetas de modelos). Añade su carpeta en la página Modelos."],
+  [/^run (.*)$/, "pasada $1"],
+  [/^knowledge (.*)$/, "conocimiento $1"],
+  [/^Measuring (.*) on (.*) …$/, "Midiendo $1 en $2 …"],
   [/^(\d+) min ago$/, "hace $1 min"], [/^(\d+) h ago$/, "hace $1 h"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "Medido con $1 GB de RAM y una GPU de $2 GB; este equipo tiene $3 GB de RAM compartidos con la GPU."],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "Medido con $1 GB de RAM y una GPU de $2 GB; este equipo tiene $3 GB de RAM y una GPU de $4 GB."],

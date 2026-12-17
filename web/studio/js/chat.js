@@ -171,7 +171,13 @@ function mountDirect(main, chatId, { seg }) {
     dropTarget.addEventListener(name, (e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); dropTarget.classList.add("dropping"); } });
   }
   dropTarget.addEventListener("dragleave", (e) => { if (!dropTarget.contains(e.relatedTarget)) dropTarget.classList.remove("dropping"); });
-  dropTarget.addEventListener("drop", (e) => { dropTarget.classList.remove("dropping"); attach.onDrop(e); });
+  dropTarget.addEventListener("drop", (e) => {
+    dropTarget.classList.remove("dropping");
+    // a model file is not an attachment: FLE Link finds it on this machine and starts it (Nr. 2276)
+    const gguf = [...(e.dataTransfer?.files || [])].find((f) => /\.gguf$/i.test(f.name) && !/mmproj/i.test(f.name));
+    if (gguf) { e.preventDefault(); dropModel(gguf); return; }
+    attach.onDrop(e);
+  });
   sendBtn.addEventListener("click", () => (turn ? stop() : submit()));
   thinkChip.addEventListener("click", toggleThinking);
   sampChip.addEventListener("click", () => samplingMenu(sampChip));
@@ -1361,6 +1367,17 @@ function mountDirect(main, chatId, { seg }) {
   }
 
   // ------------------------------------------------------------------------------------------- engine actions
+
+  // the browser gives only the dropped file's name and size; the Studio looks for it in the usual places
+  async function dropModel(file) {
+    try {
+      const { path } = await post("/api/models/locate", { name: file.name, size: file.size });
+      const m = await post("/api/models/add", { path });
+      toast(`Found ${file.name}; starting it.`);
+      await refreshState().catch(() => {});
+      await loadModel(m.id || path);
+    } catch (e) { toast(e.message, "bad", 9000); }
+  }
 
   async function loadModel(id) {
     try {

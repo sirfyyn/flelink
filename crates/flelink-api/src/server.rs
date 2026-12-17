@@ -73,6 +73,8 @@ pub struct Studio {
     pub demo: crate::demo::Demo,
     /// recipes whose files on this machine are being checked in the background before they start
     pub checking: Mutex<std::collections::HashSet<String>>,
+    /// "Measure this machine" (bench.rs)
+    pub bench: crate::bench::Bench,
 }
 
 /// An error the page shows as `{"error": {"message": ...}}`.
@@ -270,6 +272,7 @@ pub fn new_studio_lan(opts: Options, lan: bool) -> Ctx {
         lan: std::sync::atomic::AtomicBool::new(lan),
         demo: crate::demo::Demo::new(false),
         checking: Mutex::new(std::collections::HashSet::new()),
+        bench: crate::bench::Bench::default(),
         live: Live::new(engine.clone(), 1.0),
         updates: crate::updates::Updates::new(&home, &github_api),
         clients: crate::remote::Clients::new(&home),
@@ -303,6 +306,8 @@ pub fn new_studio_lan(opts: Options, lan: bool) -> Ctx {
                     }
                     // the bridge to FLE 2.0: its own answer and clock, quiet until a 2.x release exists
                     st.updates.check_fle2(&config, false);
+                    // the open quant database for the Models page: at most once a day, same switch as the update check
+                    crate::community::refresh(&st.opts.home, &config);
                     st.update_by_itself();
                     drop(st);
                     std::thread::sleep(std::time::Duration::from_secs(1800));
@@ -1216,10 +1221,24 @@ impl Studio {
             .iter()
             .any(|r| r.shape().is_some())
             .then(|| flelink_core::system::detect(&self.opts.home));
+        // what others measured with each recipe (open quant database, community.rs), on this machine's GPU when known
+        let shared = crate::community::records(&self.opts.home);
+        let my_gpus: Vec<String> = core_sys
+            .as_ref()
+            .map(|s| s.gpus.iter().map(|g| g.name.clone()).collect())
+            .unwrap_or_else(|| {
+                flelink_core::system::detect(&self.opts.home)
+                    .gpus
+                    .into_iter()
+                    .map(|g| g.name)
+                    .collect()
+            });
         let list: Vec<Value> = all
             .iter()
             .map(|r| {
                 let have = self.recipe_on_disk(r);
+                let shas: Vec<String> = r.model.sha256.values().cloned().collect();
+                let community = flelink_core::bench::community(&shared, &r.id, &shas, &my_gpus);
                 let fit_check = core_sys.as_ref().and_then(|s| r.fit_check(s)).map(|c| {
                     json!({"verdict": c.verdict.label(), "line": c.line(), "ctx": c.ctx})
                 });
@@ -1239,7 +1258,7 @@ impl Studio {
                     "mmproj": r.mmproj.as_ref().map(|d| json!({"file": d.file, "size": d.size})),
                     "size": r.model.size, "source": r.source, "engine": r.engine.prefer, "strict": r.engine.strict,
                     "context": r.run.context, "chat": serde_json::to_value(&r.chat).unwrap_or(Value::Null),
-                    "downloaded": have,
+                    "downloaded": have, "community": community,
                     "fit": recipe_fit(r, &self.models_dir(), &sys)})
             })
             .collect();
@@ -1986,6 +2005,15 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
                 .map(|d| json!({"ok": true, "folder": d.display().to_string()}))
                 .map_err(|e| ApiError(400, e))
         }),
+        // a .gguf dropped on the page: the browser gives name and size only, so find it on this machine first
+        ("POST", "/api/models/locate") => r.json(MAX_JSON).and_then(|body| {
+            let name = body["name"].as_str().unwrap_or("");
+            let size = body["size"].as_u64().unwrap_or(0);
+            match crate::found::locate_dropped(&st.opts.home, &st.models_dir(), name, size) {
+                Some(p) => Ok(json!({"path": p.to_string_lossy()})),
+                None => Err(ApiError(404, format!("{name} is not in the usual places (Downloads, Desktop, Documents, the model folders). Add its folder on the Models page."))),
+            }
+        }),
         ("POST", "/api/models/add") => r.json(MAX_JSON).and_then(|body| {
             let path = body
                 .get("path")
@@ -2136,6 +2164,13 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
             Ok(st.engine.status())
         }
         ("GET", "/api/engine/found") => Ok(st.engine.found()),
+        ("GET", "/api/bench") => Ok(st.bench.status()),
+        ("POST", "/api/bench") => r.json(MAX_JSON).and_then(|body| {
+            st.bench
+                .start(st.opts.home.clone(), &st.engine.status(), py_truthy(&body["quick"]))
+                .map_err(|e| ApiError(409, e))
+        }),
+        ("POST", "/api/bench/share") => st.bench.share().map_err(|e| ApiError(502, e)),
         // FLE's own status (schema 1, FLE v1.2.6 and newer): what it decided at start (profile, cache, store, warnings)
         // and its live counters. Another engine, or an FLE without the endpoint, answers {"available": false}.
         ("GET", "/api/engine/fle-status") => Ok(st.engine.fle_status()),

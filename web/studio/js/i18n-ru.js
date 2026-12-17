@@ -1,6 +1,27 @@
 // Russian for the Studio (i18n.js): all pages (names, key names and messages meant for the model stay English). Keys are the English texts as the page shows them;
 // a missing one stays English. Improvements are welcome (github.com/sirfyyn/flelink/discussions).
 export const T = {
+  "Measured by others on this GPU": "Измерено другими на этом GPU",
+  "Measured by others": "Измерено другими",
+  "Shared with flelink bench --share; flelink.run/quants": "Опубликовано через flelink bench --share; flelink.run/quants",
+  // Measure this machine (bench-card.js, 17 Dec 2026)
+  "Measure this machine": "Измерить этот компьютер",
+  "Reading and writing speed, memory and 48 plain questions with the model that runs, in about two minutes.": "Скорость чтения и записи, память и 48 простых вопросов на запущенной модели, примерно за две минуты.",
+  "Writing": "Запись",
+  "Reading": "Чтение",
+  "Knowledge": "Знания",
+  "Measure": "Измерить",
+  "Measure again": "Измерить снова",
+  "Speed only": "Только скорость",
+  "Load a model first.": "Сначала загрузите модель.",
+  "Share (CC0)": "Поделиться (CC0)",
+  "Share it with the open quant database: it helps others pick a model for their card. This is exactly what is sent; no path, no address, no account. Public domain (CC0).": "Поделитесь результатом с открытой базой квантов: это помогает другим выбрать модель для своей видеокарты. Отправляется ровно это; без путей, без адресов, без аккаунта. Общественное достояние (CC0).",
+  "Shared. It appears on flelink.run/quants with the next daily update.": "Отправлено. Появится на flelink.run/quants со следующим ежедневным обновлением.",
+  "Show the record": "Показать запись",
+  "Hide the record": "Скрыть запись",
+  "The measurement stopped.": "Измерение остановилось.",
+  "warming up": "разогрев",
+  "starting": "запуск",
   "Choose…": "Выбрать…",
   "Run {a language model} on your own machine": "Запустите {языковую модель} на своём компьютере",
   "Use a folder on another drive": "Выбрать папку на другом диске",
@@ -898,6 +919,11 @@ export const T = {
 };
 
 export const P = [
+  [/^Found (.*); starting it\.$/, "Найден $1; запускаю."],
+  [/^(.*) is not in the usual places \(Downloads, Desktop, Documents, the model folders\)\. Add its folder on the Models page\.$/, "$1 нет в обычных местах (Загрузки, Рабочий стол, Документы, папки моделей). Добавьте его папку на странице «Модели»."],
+  [/^run (.*)$/, "прогон $1"],
+  [/^knowledge (.*)$/, "знания $1"],
+  [/^Measuring (.*) on (.*) …$/, "Измеряю $1 на $2 …"],
   [/^(\d+) min ago$/, "$1 мин назад"], [/^(\d+) h ago$/, "$1 ч назад"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "Измерено при $1 ГБ RAM и GPU на $2 ГБ; у этого компьютера $3 ГБ RAM, общей с GPU."],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "Измерено при $1 ГБ RAM и GPU на $2 ГБ; у этого компьютера $3 ГБ RAM и GPU на $4 ГБ."],

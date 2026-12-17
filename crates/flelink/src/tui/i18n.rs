@@ -13,7 +13,9 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+mod steps;
 mod words;
+pub(super) use steps::STEPS;
 pub(super) use words::WORDS;
 
 /// The languages, in the order of the translations in a row of `WORDS` (English first, it is the key).
@@ -120,6 +122,84 @@ pub(super) fn tr_as<'a>(key: &str, en: &'a str) -> &'a str {
     lookup(current(), key).unwrap_or(en)
 }
 
+/// A number written with a decimal point, in the way of this window's language: German, Spanish, French and Russian
+/// write `0,8`, the others `0.8`.
+pub(super) fn dec(s: String) -> String {
+    dec_as(current(), s)
+}
+
+fn dec_as(lang: usize, s: String) -> String {
+    if !matches!(LANGS[lang], "de" | "es" | "fr" | "ru") {
+        return s;
+    }
+    let b = s.as_bytes();
+    s.char_indices()
+        .map(|(i, c)| {
+            let digit =
+                |j: Option<usize>| j.and_then(|j| b.get(j)).is_some_and(|x| x.is_ascii_digit());
+            if c == '.' && digit(i.checked_sub(1)) && digit(Some(i + 1)) {
+                ','
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+/// A step line of flelink-core (`Event::Step`) in the language of this window: the first pattern of `STEPS` that fits,
+/// its `{}` values carried over; the line as it is when none fits.
+pub(super) fn tr_step(line: &str) -> String {
+    step_as(current(), line)
+}
+
+fn step_as(lang: usize, line: &str) -> String {
+    if lang == 0 {
+        return line.to_string();
+    }
+    for (en, tr) in STEPS {
+        if let Some(vals) = match_places(en, line) {
+            let mut out = String::new();
+            let mut it = vals.into_iter();
+            let mut parts = tr[lang - 1].split("{}").peekable();
+            while let Some(p) = parts.next() {
+                out.push_str(p);
+                if parts.peek().is_some() {
+                    out.push_str(it.next().unwrap_or_default());
+                }
+            }
+            return out;
+        }
+    }
+    line.to_string()
+}
+
+/// The values where `pattern` has `{}`, when `line` fits it (literal parts in order, the last value runs to the end).
+fn match_places<'a>(pattern: &str, line: &'a str) -> Option<Vec<&'a str>> {
+    let parts: Vec<&str> = pattern.split("{}").collect();
+    let mut rest = line.strip_prefix(parts[0])?;
+    let mut vals = vec![];
+    for (i, lit) in parts.iter().enumerate().skip(1) {
+        let last = i == parts.len() - 1;
+        let at = if lit.is_empty() {
+            if last {
+                rest.len()
+            } else {
+                return None;
+            }
+        } else if last {
+            if !rest.ends_with(lit) {
+                return None;
+            }
+            rest.len() - lit.len()
+        } else {
+            rest.find(lit)?
+        };
+        vals.push(&rest[..at]);
+        rest = &rest[at + lit.len()..];
+    }
+    rest.is_empty().then_some(vals)
+}
+
 /// `en` in the language of this window, its `{name}` places filled from `vals`.
 pub(super) fn trf(en: &str, vals: &[(&str, &str)]) -> String {
     fill(tr(en), vals)
@@ -210,6 +290,38 @@ mod tests {
         );
         assert_eq!(LANGS[detect(&env(&[]), &|| Some("zh-CN".into()))], "zh");
         assert_eq!(LANGS[detect(&env(&[("LANG", "")]), &none)], "en");
+    }
+
+    #[test]
+    fn decimals_follow_the_language() {
+        let de = code_of("de").unwrap();
+        assert_eq!(
+            dec_as(de, "0.8 GB · 76.1 tok/s".into()),
+            "0,8 GB · 76,1 tok/s"
+        );
+        assert_eq!(dec_as(code_of("ja").unwrap(), "0.8 GB".into()), "0.8 GB");
+    }
+
+    #[test]
+    fn step_lines_are_translated_with_their_values() {
+        let de = code_of("de").unwrap();
+        assert_eq!(
+            step_as(de, "Starting the engine (context 32768 tokens)"),
+            "Starte die Engine (Kontext 32768 Token)"
+        );
+        assert_eq!(
+            step_as(
+                de,
+                "Resuming the download of model.gguf: 1.2 GB already here"
+            ),
+            "Setze den Download von model.gguf fort: 1.2 GB sind schon da"
+        );
+        assert_eq!(step_as(de, "Something new"), "Something new");
+        assert_eq!(step_as(0, "Downloading x"), "Downloading x");
+        for (en, tr) in STEPS {
+            let n = en.matches("{}").count();
+            assert!(tr.iter().all(|t| t.matches("{}").count() == n), "{en}");
+        }
     }
 
     #[test]

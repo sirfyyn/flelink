@@ -1,6 +1,27 @@
 // French for the Studio (i18n.js): all pages (names, key names and messages meant for the model stay English). Keys are the English texts as the page shows them;
 // a missing one stays English. Improvements are welcome (github.com/sirfyyn/flelink/discussions).
 export const T = {
+  "Measured by others on this GPU": "Mesuré par d'autres sur ce GPU",
+  "Measured by others": "Mesuré par d'autres",
+  "Shared with flelink bench --share; flelink.run/quants": "Partagé avec flelink bench --share ; flelink.run/quants",
+  // Measure this machine (bench-card.js, 17 Dec 2026)
+  "Measure this machine": "Mesurer cette machine",
+  "Reading and writing speed, memory and 48 plain questions with the model that runs, in about two minutes.": "Vitesse de lecture et d'écriture, mémoire et 48 questions simples avec le modèle en cours, en deux minutes environ.",
+  "Writing": "Écriture",
+  "Reading": "Lecture",
+  "Knowledge": "Connaissances",
+  "Measure": "Mesurer",
+  "Measure again": "Mesurer à nouveau",
+  "Speed only": "Vitesse seulement",
+  "Load a model first.": "Chargez d'abord un modèle.",
+  "Share (CC0)": "Partager (CC0)",
+  "Share it with the open quant database: it helps others pick a model for their card. This is exactly what is sent; no path, no address, no account. Public domain (CC0).": "Partagez-le avec la base ouverte de quants : cela aide d'autres personnes à choisir un modèle pour leur carte. Voici exactement ce qui est envoyé ; aucun chemin, aucune adresse, aucun compte. Domaine public (CC0).",
+  "Shared. It appears on flelink.run/quants with the next daily update.": "Partagé. Il apparaîtra sur flelink.run/quants avec la prochaine mise à jour quotidienne.",
+  "Show the record": "Afficher l'enregistrement",
+  "Hide the record": "Masquer l'enregistrement",
+  "The measurement stopped.": "La mesure s'est arrêtée.",
+  "warming up": "échauffement",
+  "starting": "démarrage",
   "Choose…": "Choisir…",
   "Run {a language model} on your own machine": "Lancez {un modèle de langage} sur votre propre machine",
   "Use a folder on another drive": "Utiliser un dossier sur un autre disque",
@@ -897,6 +918,11 @@ export const T = {
 };
 
 export const P = [
+  [/^Found (.*); starting it\.$/, "$1 trouvé ; démarrage."],
+  [/^(.*) is not in the usual places \(Downloads, Desktop, Documents, the model folders\)\. Add its folder on the Models page\.$/, "$1 n'est pas aux endroits habituels (Téléchargements, Bureau, Documents, dossiers de modèles). Ajoutez son dossier sur la page Modèles."],
+  [/^run (.*)$/, "passe $1"],
+  [/^knowledge (.*)$/, "connaissances $1"],
+  [/^Measuring (.*) on (.*) …$/, "Mesure de $1 sur $2 …"],
   [/^(\d+) min ago$/, "il y a $1 min"], [/^(\d+) h ago$/, "il y a $1 h"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "Mesuré avec $1 Go de RAM et un GPU de $2 Go ; cet ordinateur a $3 Go de RAM partagés avec le GPU."],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "Mesuré avec $1 Go de RAM et un GPU de $2 Go ; cet ordinateur a $3 Go de RAM et un GPU de $4 Go."],

@@ -609,7 +609,7 @@ impl App {
                 g.put(
                     sx + 26,
                     18,
-                    &format!("{:.1} GB", u / (1u64 << 30) as f64),
+                    &super::i18n::dec(format!("{:.1} GB", u / (1u64 << 30) as f64)),
                     fg(FG),
                 );
             }

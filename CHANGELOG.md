@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Studio: Measure this machine** (Engine page, decision 2276): the same measurement as `flelink bench` on the model
+  that runs, with tiles for writing, reading, knowledge and memory; the full record can be shown and shared with the
+  open quant database by one button (CC0, nothing sent without the press).
+- **Studio: drop a .gguf on the chat** to run it: the browser gives only the name and size, so FLE Link looks for that
+  file in the model folders, Downloads, Desktop and Documents, adds it and starts it.
+- **Models page: what others measured** with a recipe, on this GPU when someone has ("Measured by others on this GPU:
+  75.1 tok/s (2)"). The published records are loaded once a day from flelink.run with the update check's switch.
+- **`flelink bench A --compare B`**: A, B, B, A, each loaded on its own, speed only; prints the difference with a 95 %
+  interval and says when it is not clearly different on this machine.
+- Terminal interface: the step lines while a model starts are translated too, and numbers use the decimal comma in
+  German, Spanish, French and Russian.
+
 - **`flelink bench` and the open quant database** (decisions 1802 and 2270). `flelink bench MODEL` loads a model (a
   recipe, a `.gguf` file, a `.toml` or a URL; without one: what already serves here), reads a prompt of about 1,300
   tokens, writes 256 tokens three times after a warm-up, asks 48 plain questions (CC0), and prints reading and writing

@@ -1,6 +1,27 @@
 // Korean for the Studio (i18n.js): all pages (names, key names and messages meant for the model stay English). Keys are the English texts as the page shows them;
 // a missing one stays English. Improvements are welcome (github.com/sirfyyn/flelink/discussions).
 export const T = {
+  "Measured by others on this GPU": "이 GPU에서 다른 사람이 측정",
+  "Measured by others": "다른 사람이 측정",
+  "Shared with flelink bench --share; flelink.run/quants": "flelink bench --share로 공유; flelink.run/quants",
+  // Measure this machine (bench-card.js, 17 Dec 2026)
+  "Measure this machine": "이 컴퓨터 측정",
+  "Reading and writing speed, memory and 48 plain questions with the model that runs, in about two minutes.": "실행 중인 모델로 읽기·쓰기 속도, 메모리, 간단한 질문 48개를 약 2분 동안 측정합니다.",
+  "Writing": "쓰기",
+  "Reading": "읽기",
+  "Knowledge": "지식",
+  "Measure": "측정",
+  "Measure again": "다시 측정",
+  "Speed only": "속도만",
+  "Load a model first.": "먼저 모델을 불러오세요.",
+  "Share (CC0)": "공유 (CC0)",
+  "Share it with the open quant database: it helps others pick a model for their card. This is exactly what is sent; no path, no address, no account. Public domain (CC0).": "공개 양자화 데이터베이스에 공유하세요. 다른 사람이 자기 그래픽카드에 맞는 모델을 고르는 데 도움이 됩니다. 전송되는 내용은 정확히 이것뿐이며 경로, 주소, 계정은 없습니다. 퍼블릭 도메인 (CC0).",
+  "Shared. It appears on flelink.run/quants with the next daily update.": "공유했습니다. 다음 일일 업데이트 때 flelink.run/quants에 나타납니다.",
+  "Show the record": "기록 보기",
+  "Hide the record": "기록 숨기기",
+  "The measurement stopped.": "측정이 중단되었습니다.",
+  "warming up": "준비 중",
+  "starting": "시작 중",
   "Choose…": "선택…",
   "Run {a language model} on your own machine": "내 컴퓨터에서 {언어 모델}을 실행하세요",
   "Use a folder on another drive": "다른 드라이브의 폴더 사용",
@@ -898,6 +919,11 @@ export const T = {
 };
 
 export const P = [
+  [/^Found (.*); starting it\.$/, "$1을(를) 찾았습니다. 시작합니다."],
+  [/^(.*) is not in the usual places \(Downloads, Desktop, Documents, the model folders\)\. Add its folder on the Models page\.$/, "$1이(가) 일반적인 위치(다운로드, 데스크탑, 문서, 모델 폴더)에 없습니다. 모델 페이지에서 폴더를 추가하세요."],
+  [/^run (.*)$/, "실행 $1"],
+  [/^knowledge (.*)$/, "지식 $1"],
+  [/^Measuring (.*) on (.*) …$/, "$2에서 $1 측정 중 …"],
   [/^(\d+) min ago$/, "$1분 전"], [/^(\d+) h ago$/, "$1시간 전"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "$1 GB RAM과 $2 GB GPU에서 측정했습니다. 이 컴퓨터는 GPU와 공유하는 $3 GB RAM입니다."],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "$1 GB RAM과 $2 GB GPU에서 측정했습니다. 이 컴퓨터는 $3 GB RAM과 $4 GB GPU입니다."],

@@ -1,6 +1,27 @@
 // Japanese for the Studio (i18n.js): all pages (names, key names and messages meant for the model stay English). Keys are the English texts as the page shows them;
 // a missing one stays English. Improvements are welcome (github.com/sirfyyn/flelink/discussions).
 export const T = {
+  "Measured by others on this GPU": "この GPU での他の人の測定",
+  "Measured by others": "他の人の測定",
+  "Shared with flelink bench --share; flelink.run/quants": "flelink bench --share で共有；flelink.run/quants",
+  // Measure this machine (bench-card.js, 17 Dec 2026)
+  "Measure this machine": "このマシンを測定",
+  "Reading and writing speed, memory and 48 plain questions with the model that runs, in about two minutes.": "実行中のモデルで読み書きの速度、メモリ、48 の簡単な質問を約 2 分で測ります。",
+  "Writing": "書き込み",
+  "Reading": "読み込み",
+  "Knowledge": "知識",
+  "Measure": "測定",
+  "Measure again": "もう一度測定",
+  "Speed only": "速度のみ",
+  "Load a model first.": "先にモデルを読み込んでください。",
+  "Share (CC0)": "共有 (CC0)",
+  "Share it with the open quant database: it helps others pick a model for their card. This is exactly what is sent; no path, no address, no account. Public domain (CC0).": "オープンな量子化データベースで共有しましょう。他の人が自分のカードに合うモデルを選ぶ助けになります。送信されるのはこの内容だけです。パス、アドレス、アカウントは含みません。パブリックドメイン (CC0)。",
+  "Shared. It appears on flelink.run/quants with the next daily update.": "共有しました。次の毎日の更新で flelink.run/quants に表示されます。",
+  "Show the record": "記録を表示",
+  "Hide the record": "記録を隠す",
+  "The measurement stopped.": "測定が止まりました。",
+  "warming up": "ウォームアップ中",
+  "starting": "開始中",
   "Choose…": "選択…",
   "Run {a language model} on your own machine": "自分のマシンで{言語モデル}を動かそう",
   "Use a folder on another drive": "別のドライブのフォルダーを使う",
@@ -898,6 +919,11 @@ export const T = {
 };
 
 export const P = [
+  [/^Found (.*); starting it\.$/, "$1 が見つかりました。起動します。"],
+  [/^(.*) is not in the usual places \(Downloads, Desktop, Documents, the model folders\)\. Add its folder on the Models page\.$/, "$1 はいつもの場所（ダウンロード、デスクトップ、書類、モデルフォルダー）にありません。モデルのページでフォルダーを追加してください。"],
+  [/^run (.*)$/, "実行 $1"],
+  [/^knowledge (.*)$/, "知識 $1"],
+  [/^Measuring (.*) on (.*) …$/, "$2 で $1 を測定中 …"],
   [/^(\d+) min ago$/, "$1 分前"], [/^(\d+) h ago$/, "$1 時間前"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "$1 GB RAM と $2 GB GPU で計測。このコンピューターは GPU と共有の $3 GB RAM です。"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "$1 GB RAM と $2 GB GPU で計測。このコンピューターは $3 GB RAM と $4 GB GPU です。"],

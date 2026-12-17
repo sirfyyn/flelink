@@ -292,7 +292,7 @@ impl App {
                 g.put(
                     41,
                     y,
-                    &pad(&format!("{:.1} tok/s", m.tok_s), 13),
+                    &pad(&super::i18n::dec(format!("{:.1} tok/s", m.tok_s)), 13),
                     fg(if sel { FG } else { DIM }),
                 );
                 let size = pick::card_size(m);
