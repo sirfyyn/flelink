@@ -1,0 +1,20 @@
+[Unit]
+Description=FLE Link open quant database: receiver for flelink bench --share
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/flelink-bench/bench_db.py serve --port 8737 --dir /var/lib/flelink-bench
+User=flelink-bench
+Group=flelink-bench
+ReadWritePaths=/var/lib/flelink-bench
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

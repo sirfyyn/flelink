@@ -492,9 +492,9 @@ function mountDirect(main, chatId, { seg }) {
     const t = g();
     if (have) return [h("button", { class: "btn primary", onclick: () => loadModel(have.id) }, icon("play", "sm"), t.loadHave(have.name))];
     const out = [];
-    if (guide.best) out.push(h("button", { class: "btn primary", onclick: () => guideDownload(guide.best) }, icon("download", "sm"),
+    if (guide.best) out.push(h("button", { class: "btn primary guide-dl", onclick: () => guideDownload(guide.best) }, icon("download", "sm"),
       t.load(guide.best.name || guide.best.title, fmt.bytes(guide.best.download || guide.best.size))));
-    if (guide.small) out.push(h("button", { class: "btn", onclick: () => guideDownload(guide.small) }, icon("download", "sm"),
+    if (guide.small) out.push(h("button", { class: "btn guide-dl", onclick: () => guideDownload(guide.small) }, icon("download", "sm"),
       t.small(guide.small.name || guide.small.title, fmt.bytes(guide.small.download || guide.small.size))));
     return out;
   }
@@ -504,6 +504,9 @@ function mountDirect(main, chatId, { seg }) {
     try {
       const res = await post(`/api/recipes/${encodeURIComponent(r.id)}/download`, {});
       try { localStorage.setItem(AUTOSTART, r.id); } catch { /* storage blocked: then it is started by hand */ }
+      // the poll in app.js asks for downloads only while it knows a running one: without this the chat showed nothing
+      // and the model never started (first real run on a fresh Mac, 17 Dec 2026)
+      try { store.downloads = (await get("/api/downloads")).downloads || store.downloads; } catch { /* the next poll */ }
       emit("downloads");
       if (res.state === "done") guideAutostart(true);
       updateGuideLive();
@@ -541,6 +544,9 @@ function mountDirect(main, chatId, { seg }) {
   }
 
   function updateGuideLive() {
+    // a running download or load hides the download buttons, so nobody starts it twice
+    const busy = !!progressLine(store.downloads, store.engine, "");
+    for (const b of document.querySelectorAll(".guide-dl")) b.hidden = busy;
     for (const el of guide.liveEls) {
       if (!el.isConnected) { guide.liveEls.delete(el); continue; }
       fillGuideLive(el);
@@ -727,7 +733,7 @@ function mountDirect(main, chatId, { seg }) {
     if (m.guide && last) {
       const t = g();
       const acts = (m.actions || []).filter((a) => a.kind === "load" && guide.best && a.id === guide.best.id && !progressLine(store.downloads, store.engine, ""));
-      if (acts.length) body.append(h("div", { class: "row wrap guide-actions" }, h("button", { class: "btn primary", onclick: () => guideDownload(guide.best) },
+      if (acts.length) body.append(h("div", { class: "row wrap guide-actions" }, h("button", { class: "btn primary guide-dl", onclick: () => guideDownload(guide.best) },
         icon("download", "sm"), t.load(guide.best.name || guide.best.title, fmt.bytes(guide.best.download || guide.best.size)))));
       body.append(guideLiveEl());
     }

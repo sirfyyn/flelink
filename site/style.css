@@ -288,3 +288,12 @@ details.small p{text-align:left;line-height:1.55}
   .js .rv{opacity:1;transform:none;transition:none}
   .cast-cur{animation:none}
 }
+
+/* quant database (quants/) */
+.fine-note{font-size:14px;color:var(--faint)}
+.q-filter{display:flex;align-items:center;gap:12px;margin:28px 0 8px}
+.q-filter label{font-size:13px;font-weight:600;color:var(--faint)}
+.q-filter input{flex:1;max-width:420px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:15px}
+.table-scroll{overflow-x:auto;margin:8px 0 32px;-webkit-overflow-scrolling:touch}
+.q-table{min-width:760px}
+.q-table td b{font-size:20px}

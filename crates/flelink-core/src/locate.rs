@@ -231,7 +231,7 @@ fn find(
     None
 }
 
-fn link(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn link(from: &Path, to: &Path) -> std::io::Result<()> {
     if let Some(d) = to.parent() {
         std::fs::create_dir_all(d)?;
     }

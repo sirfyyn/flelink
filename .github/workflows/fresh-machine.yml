@@ -1,0 +1,64 @@
+name: fresh machine
+
+# What a new user does, on a machine that never saw FLE Link: the install line from flelink.run, then one question to the
+# smallest model, timed from the first byte of the installer to the first answer. Runs on every published release (the
+# installer takes the latest one) and by hand. The runners have no GPU, so this is the CPU engine; it proves the way, not
+# the speed. Added 17 Dec 2026 after a fresh Ubuntu container never got an answer (libgomp, flelink#148).
+on:
+  release: { types: [published] }
+  workflow_dispatch:
+  pull_request: { paths: [".github/workflows/fresh-machine.yml"] }
+
+permissions:
+  contents: read
+
+env:
+  FLE_NO_COUNT: "1" # the runs must not show up in the install counts
+  QUESTION: "Name three capital cities in Europe."
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: install and ask (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          t0=$(date +%s)
+          curl -fsSL https://flelink.run/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          flelink --version
+          t1=$(date +%s)
+          flelink ask llama-3.2-1b "$QUESTION" | tee answer.txt
+          t2=$(date +%s)
+          test -s answer.txt
+          grep -qiE 'paris|berlin|madrid|rome|london|vienna|lisbon' answer.txt
+          echo "### ${{ matrix.os }}: install $((t1-t0)) s, first answer $((t2-t0)) s from the first byte" >> "$GITHUB_STEP_SUMMARY"
+      - name: install and ask (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $t0 = Get-Date
+          irm https://flelink.run/install.ps1 | iex
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + $env:Path
+          flelink --version
+          $t1 = Get-Date
+          flelink ask llama-3.2-1b $env:QUESTION | Tee-Object -FilePath answer.txt
+          if ($LASTEXITCODE -ne 0) { throw "flelink ask failed ($LASTEXITCODE)" }
+          $t2 = Get-Date
+          $a = Get-Content answer.txt -Raw
+          if (-not ($a -match '(?i)paris|berlin|madrid|rome|london|vienna|lisbon')) { throw "no capital in the answer" }
+          "### windows-latest: install $([int]($t1-$t0).TotalSeconds) s, first answer $([int]($t2-$t0).TotalSeconds) s from the first byte" >> $env:GITHUB_STEP_SUMMARY
+      - name: log on failure
+        if: failure()
+        shell: bash
+        run: |
+          for d in "$HOME/.local/share/flelink" "$HOME/Library/Application Support/FLE Link" "$LOCALAPPDATA/FLE Link" "$APPDATA/FLE Link"; do
+            [ -d "$d/logs" ] && tail -n 80 "$d"/logs/* || true
+          done

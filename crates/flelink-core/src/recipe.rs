@@ -1076,6 +1076,13 @@ impl Recipe {
 
     /// One line on the model's licence: the recipe's `license`, or where to read it when the recipe names none.
     pub fn license_line(&self) -> String {
+        // a file of your own (`flelink run ./model.gguf`) has no model page: the licence is what its header names
+        if self.model.repo.starts_with("local/") {
+            return match self.license.trim() {
+                "" => "Licence: not named in the file".to_string(),
+                l => format!("Licence: {l} (as the file names it)"),
+            };
+        }
         let page = format!("https://huggingface.co/{}", self.model.repo);
         if self.license.trim().is_empty() {
             format!("Licence: not stated in the recipe, see {page}")
@@ -1330,7 +1337,169 @@ pub fn find_typed(home: &Path, what: &str) -> Result<Recipe> {
             std::fs::read_to_string(what).with_context(|| format!("could not read {what}"))?;
         return Recipe::parse(&text, what);
     }
+    if is_gguf_path(what) {
+        return from_gguf(home, Path::new(what));
+    }
     pick_typed(load_all(home).0, what)
+}
+
+/// Does this name a model file on this machine: a `.gguf` file, or a folder with one (only when it is written as a path,
+/// so a recipe id is never taken for a folder of the same name)?
+pub fn is_gguf_path(what: &str) -> bool {
+    let p = Path::new(what);
+    let named = p
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gguf"));
+    named || (what.contains(['/', '\\']) && p.is_dir())
+}
+
+/// `flelink run ./model.gguf` (Max 17.12.2026, "für Experten und Anfänger"): a model file that is already here, as a
+/// recipe. All parts of a split model and a vision encoder (`mmproj*.gguf`) next to it come along; they are linked into
+/// `<data>/models/local__<name>/` like a found copy (`locate`), never moved or copied. The engine is the one that fits
+/// this machine, the fit check counts the real bytes and the experts of a mixture-of-experts model.
+pub fn from_gguf(home: &Path, path: &Path) -> Result<Recipe> {
+    let m = crate::gguf::read_model(path)?;
+    if !m.missing.is_empty() {
+        let names: Vec<String> = m
+            .missing
+            .iter()
+            .map(|p| {
+                p.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string()
+            })
+            .collect();
+        return Err(crate::FleError::new(
+            format!(
+                "{} parts of this model are missing: {}",
+                names.len(),
+                names.join(", ")
+            ),
+            "Put every part next to the first one, or wait for the download to finish.",
+        )
+        .into());
+    }
+    let first_name = m
+        .first
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    let stem: String = first_name
+        .trim_end_matches(".gguf")
+        .trim_end_matches(".GGUF")
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect::<String>()
+        .trim_matches(['-', '.'])
+        .chars()
+        .take(80)
+        .collect();
+    let stem = if stem.is_empty() {
+        "model".to_string()
+    } else {
+        stem
+    };
+    let repo = format!("local/{stem}");
+    let dir = home.join("models").join(format!("local__{stem}"));
+    let mut files = vec![];
+    for part in &m.parts {
+        let name = part
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        link_here(part, &dir.join(&name))?;
+        files.push(name);
+    }
+    let side = crate::gguf::sidecars(&m.first);
+    let mmproj = side["mmproj"]
+        .as_str()
+        .map(PathBuf::from)
+        .filter(|p| p.is_file());
+    let mut text = format!(
+        "id = {id}\ntitle = {title}\nnote = {note}\n",
+        id = toml_str(&format!("local-{stem}")),
+        title = toml_str(&m.name),
+        note = toml_str(&format!("On this machine: {}", m.first.display())),
+    );
+    if let Some(l) = m.license() {
+        text += &format!("license = {}\n", toml_str(&l));
+    }
+    text += &format!(
+        "[model]\nrepo = {}\nfiles = [{}]\nsize = {}\nexpert_size = {}\n",
+        toml_str(&repo),
+        files
+            .iter()
+            .map(|f| toml_str(f))
+            .collect::<Vec<_>>()
+            .join(", "),
+        m.size,
+        m.expert_bytes
+    );
+    if let Some(mm) = mmproj {
+        let name = mm
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        link_here(&mm, &dir.join(&name))?;
+        let size = std::fs::metadata(&mm).map(|x| x.len()).unwrap_or(0);
+        text += &format!("[mmproj]\nfile = {}\nsize = {size}\n", toml_str(&name));
+        text += "[run]\nargs = [\"-mm\", \"{mmproj}\"]\n";
+    }
+    let mut r = Recipe::parse(&text, &m.first.to_string_lossy())?;
+    r.source = m.first.to_string_lossy().to_string();
+    Ok(r)
+}
+
+fn toml_str(s: &str) -> String {
+    toml::Value::String(s.to_string()).to_string()
+}
+
+/// A link from the models folder to a file that stays where it is; an older link of the same name is replaced, a real
+/// file of the same name and size is kept.
+fn link_here(from: &Path, to: &Path) -> Result<()> {
+    let from = std::fs::canonicalize(from)
+        .with_context(|| format!("could not read {}", from.display()))?;
+    if let Ok(meta) = std::fs::symlink_metadata(to) {
+        if meta.file_type().is_symlink() {
+            if std::fs::canonicalize(to).ok().as_deref() == Some(from.as_path()) {
+                return Ok(());
+            }
+            std::fs::remove_file(to)?;
+        } else if std::fs::canonicalize(to).ok().as_deref() == Some(from.as_path())
+            || meta.len()
+                == std::fs::metadata(&from)
+                    .map(|m| m.len())
+                    .unwrap_or(u64::MAX)
+        {
+            return Ok(());
+        } else {
+            bail!(
+                "{} is taken by another file; move it away or rename the model file",
+                to.display()
+            );
+        }
+    }
+    crate::locate::link(&from, to).map_err(|e| {
+        crate::FleError::new(
+            format!("could not link {} into {}: {e}", from.display(), to.display()),
+            if cfg!(windows) {
+                "On Windows the model has to be on the same drive as the FLE Link data folder (a hard link), or copy it there."
+            } else {
+                "Check that the models folder is writable."
+            },
+        )
+        .into()
+    })
 }
 
 fn pick_typed(all: Vec<Recipe>, what: &str) -> Result<Recipe> {

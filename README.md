@@ -53,6 +53,7 @@ right-click the app and choose Open once; on Windows, choose More info, then Run
 ```bash
 flelink                  # terminal interface; the first run sets everything up
 flelink run MODEL        # serve a model on http://127.0.0.1:8080/v1 until Ctrl+C
+flelink run ./file.gguf  # the same with a GGUF file you already have (parts and mmproj next to it come along)
 flelink ask MODEL "…"    # one question, then everything is cleaned up
 flelink studio           # browser interface on http://127.0.0.1:8642
 flelink system           # what this machine can do, and which engine fits
@@ -61,6 +62,7 @@ flelink recipes          # every recipe (built in, yours, from plugins) and whet
 flelink doctor MODEL     # check model, engine, memory, disk
 flelink connect          # the settings for Claude Code, Codex, OpenCode, pi
 flelink status           # what the running model is doing: speed, context, memory
+flelink bench MODEL      # measure it here; --share offers the result to the open quant database (flelink.run/quants)
 flelink service on       # start FLE Link at login, with the last model
 flelink update           # install the newest FLE Link (checked against the signed release list)
 flelink uninstall        # remove FLE Link again (--keep-models keeps the models)
