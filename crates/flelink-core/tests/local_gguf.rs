@@ -34,9 +34,15 @@ fn a_gguf_file_becomes_a_recipe_with_its_mmproj() {
     assert_eq!(r.run.args, ["-mm", "{mmproj}"]);
     // linked, not copied: the original stays where it is
     let linked = r.file_path(&home, &r.model.files[0]);
+    // a symbolic link on Unix; on Windows a hard link, which has a path of its own but the same contents
+    #[cfg(unix)]
     assert_eq!(
         std::fs::canonicalize(&linked).unwrap(),
         std::fs::canonicalize(&file).unwrap()
+    );
+    assert_eq!(
+        std::fs::read(&linked).unwrap(),
+        std::fs::read(&file).unwrap()
     );
     assert!(file.exists());
     // a second start finds the link it made and keeps it
