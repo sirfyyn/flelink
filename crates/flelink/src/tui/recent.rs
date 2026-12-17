@@ -1,6 +1,7 @@
 //! The models this window started, newest first, in `<data>/recent.json`: the recipe id, when, and the speed of the last
 //! reply measured here (your own number, not the recipe author's). The Start screen lists them first; Enter starts one
 //! as last time.
+use super::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -90,9 +91,9 @@ pub fn measured(home: &Path, id: &str, tok_s: f64) -> Vec<Used> {
 pub fn ago(at: u64) -> String {
     let days = now().saturating_sub(at) / 86_400;
     match days {
-        0 => "today".into(),
-        1 => "yesterday".into(),
-        d => format!("{d} days ago"),
+        0 => tr("today").into(),
+        1 => tr("yesterday").into(),
+        d => trf("{n} days ago", &[("n", &d.to_string())]),
     }
 }
 

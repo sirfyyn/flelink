@@ -3,6 +3,7 @@
 //! away, and FLE Link's answers above the list. Questions about the set-up are answered here; any other question is kept
 //! and sent to the model as the first message once its chat opens. Rule-based and local, no model.
 use super::draw::{self, bold, fg, pad, DIM, FAINT, FG, G, PINK, WHITE};
+use super::i18n::{tr, trf};
 use super::{App, Screen, StartItem};
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -19,12 +20,14 @@ pub(super) fn intent(text: &str) -> Intent {
     let s = text.trim().to_lowercase();
     let first = s.split(|c: char| !c.is_alphanumeric()).next().unwrap_or("");
     let short = s.chars().count() < 40;
+    // the yes of each language of the Studio (as guide.js); Japanese may write on without a space after it
     if short
-        && [
+        && ([
             "ja", "yes", "ok", "okay", "klar", "gern", "los", "lade", "laden", "load", "download",
-            "start", "starte",
+            "start", "starte", "sí", "si", "oui", "да", "好", "好的", "可以", "はい", "네", "예",
         ]
         .contains(&first)
+            || s.starts_with("はい"))
     {
         return Intent::Load;
     }
@@ -72,33 +75,38 @@ impl App {
 
     fn best_line(&self) -> String {
         let Some(i) = self.rec else {
-            return "No model in the catalog fits this computer yet; `2` lists every one with its verdict.".into();
+            return tr("No model in the catalog fits this computer yet; `2` lists every one with its verdict.").into();
         };
         let row = &self.rows[i];
         let speed = match &row.speed {
-            Some((m, true)) => format!(", {:.1} tok/s measured on a card this size", m.tok_s),
+            Some((m, true)) => trf(
+                ", {tok} tok/s measured on a card this size",
+                &[("tok", &format!("{:.1}", m.tok_s))],
+            ),
             _ => String::new(),
         };
         if row.missing == 0 {
-            format!(
-                "The best fit here is {}{speed}, and it is already on disk.",
-                row.name()
+            trf(
+                "The best fit here is {name}{speed}, and it is already on disk.",
+                &[("name", row.name()), ("speed", &speed)],
             )
         } else {
-            format!(
-                "The best fit here is {}{speed}. It brings {}, about {} at 100 Mbit/s.",
-                row.name(),
-                draw::gb(row.missing),
-                download_time(row.missing)
+            trf(
+                "The best fit here is {name}{speed}. It brings {size}, about {time} at 100 Mbit/s.",
+                &[
+                    ("name", row.name()),
+                    ("speed", &speed),
+                    ("size", &draw::gb(row.missing)),
+                    ("time", &download_time(row.missing)),
+                ],
             )
         }
     }
 
     fn greeting(&self) -> String {
-        format!(
-            "Hello! I'm FLE Link. I've had a look at your computer: {}. {} You can type right away: questions about the set-up I answer myself, anything else I keep until the model is there.",
-            self.machine_line,
-            self.best_line()
+        trf(
+            "Hello! I'm FLE Link. I've had a look at your computer: {machine}. {best} You can type right away: questions about the set-up I answer myself, anything else I keep until the model is there.",
+            &[("machine", &self.machine_line), ("best", &self.best_line())],
         )
     }
 
@@ -107,7 +115,7 @@ impl App {
             .as_ref()
             .map(|l| l.name.clone())
             .or_else(|| self.rec.map(|i| self.rows[i].name().to_string()))
-            .unwrap_or_else(|| "the model".into())
+            .unwrap_or_else(|| tr("the model").into())
     }
 
     /// Put the selection on the suggested model, so Enter on an empty line loads it.
@@ -127,13 +135,14 @@ impl App {
     pub(super) fn guide_turn(&mut self, text: String) {
         let name = self.rec_name();
         let loading = self.load.is_some();
+        let n = [("name", name.as_str())];
         let reply = match intent(&text) {
             Intent::Load => {
                 if loading {
-                    format!("I'm loading {name}. Your question is next once it runs.")
+                    trf("I'm loading {name}. Your question is next once it runs.", &n)
                 } else if let Some(i) = self.rec {
                     self.load_row(i);
-                    format!("I'm loading {name}. You can watch it on the next screen; `1` brings you back here.")
+                    trf("I'm loading {name}. You can watch it on the next screen; `1` brings you back here.", &n)
                 } else {
                     self.best_line()
                 }
@@ -142,23 +151,23 @@ impl App {
             Intent::HowLong => match self.load.as_ref().and_then(|l| l.progress_line()) {
                 Some(p) => format!("{name}: {p}."),
                 None => match self.rec.map(|i| self.rows[i].missing) {
-                    Some(m) if m > 0 => format!(
-                        "At 100 Mbit/s about {}; the download continues where it stopped if you close FLE Link.",
-                        download_time(m)
+                    Some(m) if m > 0 => trf(
+                        "At 100 Mbit/s about {time}; the download continues where it stopped if you close FLE Link.",
+                        &[("time", &download_time(m))],
                     ),
-                    _ => "It is on disk already: loading takes a minute or less.".into(),
+                    _ => tr("It is on disk already: loading takes a minute or less.").into(),
                 },
             },
-            Intent::Help => "I set up a model on this computer: I pick one that fits, download it, start the engine and show what it does. Ask me which model fits or how long it takes, or just ask your real question: I keep it until the model is there.".into(),
+            Intent::Help => tr("I set up a model on this computer: I pick one that fits, download it, start the engine and show what it does. Ask me which model fits or how long it takes, or just ask your real question: I keep it until the model is there.").into(),
             Intent::Keep => {
                 self.pending_q = Some(text.clone());
                 if loading {
-                    format!("Good question. I'll keep it, and as soon as {name} is loaded it answers in the chat.")
+                    trf("Good question. I'll keep it, and as soon as {name} is loaded it answers in the chat.", &n)
                 } else if self.rec.is_some() {
                     self.select_rec();
-                    format!("I'll keep your question. Press Enter to load {name} for it; it answers as soon as it runs.")
+                    trf("I'll keep your question. Press Enter to load {name} for it; it answers as soon as it runs.", &n)
                 } else {
-                    "I'll keep your question until a model runs.".into()
+                    tr("I'll keep your question until a model runs.").into()
                 }
             }
         };
@@ -186,7 +195,10 @@ impl App {
 
     /// FLE Link's greeting and the last exchanges, from row `y`; returns the next free row.
     pub(super) fn draw_guide(&mut self, g: &mut G, mut y: u16, bottom: u16) -> u16 {
-        let w = g.w().saturating_sub(8).max(20) as usize;
+        let you = tr("you");
+        // what you typed starts after "you" (two cells wider in some languages)
+        let ux = (2 + draw::width(you) + 1).max(6);
+        let w = g.w().saturating_sub(ux + 2).max(20) as usize;
         let x = g.put(2, y, "◆ ", bold(PINK));
         g.put(x, y, "FLE Link", bold(WHITE));
         y += 1;
@@ -206,9 +218,9 @@ impl App {
                 }
                 if user {
                     if k == 0 {
-                        g.put(2, y, "you", fg(DIM));
+                        g.put(2, y, you, fg(DIM));
                     }
-                    g.put(6, y, l, fg(WHITE));
+                    g.put(ux, y, l, fg(WHITE));
                 } else {
                     g.put(4, y, l, fg(FG));
                 }
@@ -229,21 +241,13 @@ impl App {
                 x + 2,
                 y,
                 &pad(
-                    "Ask anything: FLE Link answers or keeps it for the model",
+                    tr("Ask anything: FLE Link answers or keeps it for the model"),
                     w.saturating_sub(2),
                 ),
                 fg(FAINT),
             );
         } else {
-            let shown: String = {
-                let chars: Vec<char> = self.ask.chars().collect();
-                let keep = w.saturating_sub(2);
-                if chars.len() > keep {
-                    chars[chars.len() - keep..].iter().collect()
-                } else {
-                    self.ask.clone()
-                }
-            };
+            let shown = draw::tail(&self.ask, w.saturating_sub(2));
             let x = g.put(x, y, &shown, fg(WHITE));
             g.put(x, y, "_", bold(WHITE));
         }
@@ -265,6 +269,9 @@ mod tests {
             intent("Mach mir eine Mail an meinen Vermieter"),
             Intent::Keep
         );
+        assert_eq!(intent("はい、お願いします"), Intent::Load);
+        assert_eq!(intent("oui"), Intent::Load);
+        assert_eq!(intent("네트워크 설정은 어떻게 해요?"), Intent::Keep);
         assert_eq!(intent("ja, aber erklär mir erst, wie ein Router in einem MoE-Modell die Experten auswählt"), Intent::Keep);
     }
 

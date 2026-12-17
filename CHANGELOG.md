@@ -17,6 +17,12 @@
   download's progress only once it knew of a running download; now it fetches the list right after the click. Found by
   the first real run from a fresh data folder on a Mac (807.7 MB model, Metal engine: ready 90 s after the click, the
   kept question answered by itself). The download buttons hide while it runs.
+- **The terminal interface speaks the Studio's eight languages** (English, German, Spanish, French, Japanese, Korean,
+  Russian, Chinese): menus, help, the guide's greeting and answers, the chat's lines. The language comes from `FLE_LANG`,
+  else `LC_ALL`/`LC_MESSAGES`/`LANG`, on Windows from the user's locale. Widths count screen cells, so Chinese,
+  Japanese and Korean line up and wrap; texts are shared with the Studio where they are the same (`tui/i18n.rs`, table in
+  `tui/i18n/words.rs`, a test checks every language has every text with the same placeholders). Step messages from the
+  engine set-up and model notes stay English for now.
 - A workflow `fresh machine` installs the latest release from flelink.run on fresh Linux, Windows and macOS runners and
   asks the smallest model one question, timed from the installer's first byte (every release, by hand).
 
