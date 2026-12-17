@@ -156,11 +156,11 @@ impl Load {
                         n.push_str(checked);
                     }
                 } else if main.is_some() || was_engine {
-                    *n = s;
+                    *n = super::i18n::tr_step(&s);
                 } else {
                     // a remark on the step (the engine line, a newer release, another port): after its main line
                     n.push_str(" · ");
-                    n.push_str(&s);
+                    n.push_str(&super::i18n::tr_step(&s));
                 }
             }
             Event::Progress { label, done, total } => {

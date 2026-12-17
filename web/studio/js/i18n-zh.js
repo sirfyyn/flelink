@@ -1,6 +1,27 @@
 // Chinese (simplified) for the Studio (i18n.js): all pages (names, key names and messages meant for the model stay English). Keys are the English texts as the page shows them;
 // a missing one stays English. Improvements are welcome (github.com/sirfyyn/flelink/discussions).
 export const T = {
+  "Measured by others on this GPU": "其他人在此 GPU 上的测量",
+  "Measured by others": "其他人的测量",
+  "Shared with flelink bench --share; flelink.run/quants": "通过 flelink bench --share 分享；flelink.run/quants",
+  // Measure this machine (bench-card.js, 17 Dec 2026)
+  "Measure this machine": "测量这台电脑",
+  "Reading and writing speed, memory and 48 plain questions with the model that runs, in about two minutes.": "用正在运行的模型测量读写速度、内存和 48 个简单问题，约需两分钟。",
+  "Writing": "写入",
+  "Reading": "读取",
+  "Knowledge": "知识",
+  "Measure": "测量",
+  "Measure again": "再测一次",
+  "Speed only": "只测速度",
+  "Load a model first.": "请先加载模型。",
+  "Share (CC0)": "分享 (CC0)",
+  "Share it with the open quant database: it helps others pick a model for their card. This is exactly what is sent; no path, no address, no account. Public domain (CC0).": "分享到开放的量化数据库：帮助他人为自己的显卡选择模型。发送的内容正是这些；没有路径、没有地址、没有账号。公共领域 (CC0)。",
+  "Shared. It appears on flelink.run/quants with the next daily update.": "已分享。下次每日更新后会出现在 flelink.run/quants。",
+  "Show the record": "显示记录",
+  "Hide the record": "隐藏记录",
+  "The measurement stopped.": "测量已停止。",
+  "warming up": "预热中",
+  "starting": "正在开始",
   "Choose…": "选择…",
   "Run {a language model} on your own machine": "在你自己的电脑上运行{语言模型}",
   "Use a folder on another drive": "使用其他磁盘上的文件夹",
@@ -898,6 +919,11 @@ export const T = {
 };
 
 export const P = [
+  [/^Found (.*); starting it\.$/, "已找到 $1，正在启动。"],
+  [/^(.*) is not in the usual places \(Downloads, Desktop, Documents, the model folders\)\. Add its folder on the Models page\.$/, "$1 不在常用位置（下载、桌面、文稿、模型文件夹）。请在“模型”页面添加它所在的文件夹。"],
+  [/^run (.*)$/, "第 $1 轮"],
+  [/^knowledge (.*)$/, "知识 $1"],
+  [/^Measuring (.*) on (.*) …$/, "正在测量 $2 上的 $1 …"],
   [/^(\d+) min ago$/, "$1 分钟前"], [/^(\d+) h ago$/, "$1 小时前"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM shared with the GPU\.$/, "测量环境为 $1 GB 内存和 $2 GB 显卡；这台电脑有 $3 GB 与 GPU 共享的内存。"],
   [/^Measured with (\d+) GB RAM and a (\d+) GB GPU; this computer has (\d+) GB RAM and a (\d+) GB GPU\.$/, "测量环境为 $1 GB 内存和 $2 GB 显卡；这台电脑有 $3 GB 内存和 $4 GB 显卡。"],

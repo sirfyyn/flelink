@@ -98,6 +98,51 @@ fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// A GGUF file dropped on the Studio page (Nr. 2276): the browser tells only its name and size, never its folder. Look
+/// for a file with exactly that name and size where models usually are, then in Downloads, Desktop and Documents, a few
+/// levels deep; the first match wins. None when it is nowhere there.
+pub fn locate_dropped(home: &Path, models_dir: &Path, name: &str, size: u64) -> Option<PathBuf> {
+    if name.contains(['/', '\\']) || !name.to_lowercase().ends_with(".gguf") {
+        return None;
+    }
+    let mut roots = flelink_core::locate::search_roots(models_dir);
+    roots.extend(extra_dirs(home));
+    if let Some(h) = dirs::home_dir() {
+        roots.extend(["Downloads", "Desktop", "Documents", "models", "Models"].map(|d| h.join(d)));
+    }
+    let mut seen = HashSet::new();
+    for root in roots {
+        if !root.is_dir() || !seen.insert(root.clone()) {
+            continue;
+        }
+        if let Some(p) = find_named(&root, name, size, 0) {
+            return Some(p);
+        }
+    }
+    None
+}
+
+fn find_named(dir: &Path, name: &str, size: u64, depth: usize) -> Option<PathBuf> {
+    let rd = std::fs::read_dir(dir).ok()?;
+    let mut sub = vec![];
+    for e in rd.flatten() {
+        let p = e.path();
+        let Ok(ft) = e.file_type() else { continue };
+        if ft.is_dir() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if depth < 4 && !n.starts_with('.') && n != "node_modules" {
+                sub.push(p);
+            }
+        } else if e.file_name().to_string_lossy() == name
+            && std::fs::metadata(&p).is_ok_and(|m| m.len() == size)
+        {
+            return Some(p);
+        }
+    }
+    sub.into_iter()
+        .find_map(|d| find_named(&d, name, size, depth + 1))
+}
+
 /// Ollama keeps weights as `blobs/sha256-…` and names them in `manifests/<registry>/<ns>/<model>/<tag>`.
 fn ollama() -> Vec<(String, PathBuf)> {
     let base = std::env::var_os("OLLAMA_MODELS")
@@ -235,5 +280,23 @@ mod tests {
             "already in the library"
         );
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(test)]
+mod locate_tests {
+    use super::*;
+
+    #[test]
+    fn a_dropped_file_is_found_by_name_and_size() {
+        let d = std::env::temp_dir().join(format!("fle-drop-{}", std::process::id()));
+        let deep = d.join("a/b");
+        std::fs::create_dir_all(&deep).unwrap();
+        std::fs::write(deep.join("m.gguf"), b"0123456789").unwrap();
+        std::fs::write(d.join("m.gguf.part"), b"x").unwrap();
+        assert_eq!(find_named(&d, "m.gguf", 10, 0), Some(deep.join("m.gguf")));
+        assert_eq!(find_named(&d, "m.gguf", 11, 0), None);
+        assert!(locate_dropped(&d, &d, "../m.gguf", 10).is_none());
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

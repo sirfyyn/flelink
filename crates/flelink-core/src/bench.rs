@@ -159,6 +159,7 @@ pub fn measure(base: &str, model: &str, p: &Params, say: &mut dyn FnMut(&str)) -
         "decode_max_tps": decode.iter().map(|x| f(&x["decode_tps"])).fold(0.0, f64::max),
         "accept": accept.map(|x| round(x, 3)),
         "runs": p.runs.max(1),
+        "decode_runs": decode.iter().map(|x| round(f(&x["decode_tps"]), 2)).collect::<Vec<_>>(),
     });
     if let Some(m) = out["decode_min_tps"].as_f64() {
         out["decode_min_tps"] = json!(round(m, 1));
@@ -168,6 +169,224 @@ pub fn measure(base: &str, model: &str, p: &Params, say: &mut dyn FnMut(&str)) -
         out["knowledge"] = probe(&c, base, model, say)?;
     }
     Ok(out)
+}
+
+/// Today as YYYY-MM-DD (UTC); only the day goes into a record.
+pub fn today() -> String {
+    let days = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() / 86_400)
+        .unwrap_or(0) as i64;
+    // civil from days (Howard Hinnant)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn get_ok(base: &str, path: &str) -> Option<reqwest::blocking::Response> {
+    reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .default_headers(crate::server::auth_headers_for(base))
+        .build()
+        .ok()?
+        .get(format!("{base}{path}"))
+        .send()
+        .ok()
+        .filter(|r| r.status().is_success())
+}
+
+/// Resident memory of a process in bytes (`ps`, macOS and Linux).
+pub fn rss(pid: u32) -> Option<u64> {
+    let o = std::process::Command::new("ps")
+        .args(["-o", "rss=", "-p", &pid.to_string()])
+        .output()
+        .ok()?;
+    String::from_utf8_lossy(&o.stdout)
+        .trim()
+        .parse::<u64>()
+        .ok()
+        .map(|k| k * 1024)
+}
+
+/// GPU memory a process holds on NVIDIA cards, in bytes.
+pub fn gpu_mem(pid: u32) -> Option<u64> {
+    let o = std::process::Command::new("nvidia-smi")
+        .args([
+            "--query-compute-apps=pid,used_memory",
+            "--format=csv,noheader,nounits",
+        ])
+        .output()
+        .ok()?;
+    let mib: u64 = String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .filter_map(|l| l.split_once(','))
+        .filter(|(p, _)| p.trim() == pid.to_string())
+        .filter_map(|(_, m)| m.trim().parse::<u64>().ok())
+        .sum();
+    (mib > 0).then_some(mib << 20)
+}
+
+fn gib(b: u64) -> f64 {
+    (b as f64 / 1_073_741_824.0 * 100.0).round() / 100.0
+}
+
+/// What to measure: the server, the model name it answers to, and what is known about the model and the process.
+pub struct Target {
+    pub base: String,
+    pub name: String,
+    /// the model file, when it is on this machine
+    pub path: Option<std::path::PathBuf>,
+    pub sha256: Option<String>,
+    /// recipe id and its `run.args`, when FLE Link started it from a recipe
+    pub recipe: Option<(String, Vec<String>)>,
+    pub pid: Option<u32>,
+}
+
+/// The model file a llama.cpp server names in `/props`, when it is on this machine.
+pub fn served_model_path(base: &str) -> Option<std::path::PathBuf> {
+    let props: Value = get_ok(base, "/props")?.json().ok()?;
+    props["model_path"]
+        .as_str()
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_file())
+}
+
+/// Measure `t` and build the whole record (with a `local` part that [`public`] drops). `say` gets "Measuring …" first,
+/// then each step.
+pub fn record(sys: &SysInfo, t: &Target, p: &Params, say: &mut dyn FnMut(&str)) -> Result<Value> {
+    let props: Value = get_ok(&t.base, "/props")
+        .and_then(|r| r.json().ok())
+        .unwrap_or(json!({}));
+    let metrics = get_ok(&t.base, "/metrics")
+        .and_then(|r| r.text().ok())
+        .unwrap_or_default();
+    let model = match t.path.as_deref().map(crate::gguf::read_model) {
+        Some(Ok(m)) => model_record(&m, t.sha256.as_deref()),
+        _ => json!({"name": t.name}),
+    };
+    say(&format!(
+        "Measuring {} on {} …",
+        model["name"].as_str().unwrap_or(&t.name),
+        t.base
+    ));
+    let results = measure(&t.base, &t.name, p, say)?;
+    let resident = t.pid.and_then(rss).or_else(|| {
+        metrics
+            .lines()
+            .find(|l| {
+                l.starts_with("process_resident_bytes") || l.contains(":process_resident_bytes")
+            })
+            .and_then(|l| l.split_whitespace().last()?.parse::<f64>().ok())
+            .map(|x| x as u64)
+    });
+    let gpu = t.pid.and_then(gpu_mem);
+    let gen = &props["default_generation_settings"];
+    Ok(json!({
+        "schema": SCHEMA,
+        "date": today(),
+        "flelink": env!("CARGO_PKG_VERSION"),
+        "hardware": hardware(sys),
+        "engine": {"build": props["build_info"].as_str().unwrap_or(""), "fle": metrics.contains("fle_")},
+        "model": model,
+        "settings": {"recipe": t.recipe.as_ref().map(|r| r.0.clone()), "args": t.recipe.as_ref().map(|r| r.1.clone()),
+            "n_ctx": gen["n_ctx"].as_u64().or(props["n_ctx"].as_u64()), "slots": props["total_slots"]},
+        "results": results,
+        "memory": {"process_gib": resident.map(gib), "gpu_gib": gpu.map(gib)},
+        "local": {"base": t.base, "path": t.path.as_ref().map(|p| p.display().to_string())},
+    }))
+}
+
+/// What others measured with a recipe (the open quant database): the records whose recipe id matches, or whose model
+/// file has one of the recipe's SHA-256. Writing speed as the median over all, and over those with a GPU of the same name as
+/// one of `my_gpus` when there are any. None when nobody measured it.
+pub fn community(
+    records: &[Value],
+    recipe_id: &str,
+    shas: &[String],
+    my_gpus: &[String],
+) -> Option<Value> {
+    let mine: Vec<String> = my_gpus.iter().map(|g| g.to_lowercase()).collect();
+    let hits: Vec<&Value> = records
+        .iter()
+        .filter(|r| {
+            r["settings"]["recipe"].as_str() == Some(recipe_id)
+                || r["model"]["sha256"]
+                    .as_str()
+                    .is_some_and(|s| shas.iter().any(|x| x == s))
+        })
+        .filter(|r| r["results"]["decode_tps"].as_f64().is_some_and(|x| x > 0.0))
+        .collect();
+    if hits.is_empty() {
+        return None;
+    }
+    let gpu_of = |r: &Value| -> Vec<String> {
+        r["hardware"]["gpus"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|g| g["name"].as_str().map(|n| n.to_lowercase()))
+            .collect()
+    };
+    let decode = |v: &[&Value]| {
+        median(
+            v.iter()
+                .filter_map(|r| r["results"]["decode_tps"].as_f64())
+                .collect(),
+        )
+    };
+    let same: Vec<&Value> = hits
+        .iter()
+        .copied()
+        .filter(|r| gpu_of(r).iter().any(|g| mine.contains(g)))
+        .collect();
+    Some(json!({
+        "n": hits.len(),
+        "decode_tps": decode(&hits).map(|x| round(x, 1)),
+        "same_gpu": if same.is_empty() { Value::Null } else { json!({"n": same.len(), "decode_tps": decode(&same).map(|x| round(x, 1)),
+            "gpu": same[0]["hardware"]["gpus"][0]["name"]}) },
+    }))
+}
+
+/// A against B from paired blocks (`flelink bench A --compare B`, run in the order A, B, B, A so a warming card or a busy
+/// machine hits both alike): the difference of B over A in percent with a 95 % interval (Welch, normal approximation for
+/// the degrees of freedom), from the decode speed of every measured run.
+pub fn compare(a: &[f64], b: &[f64]) -> Option<Value> {
+    if a.len() < 2 || b.len() < 2 {
+        return None;
+    }
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let var =
+        |v: &[f64], m: f64| v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() - 1) as f64;
+    let (ma, mb) = (mean(a), mean(b));
+    if ma <= 0.0 {
+        return None;
+    }
+    let se = (var(a, ma) / a.len() as f64 + var(b, mb) / b.len() as f64).sqrt();
+    // t for 95 % at small n (Welch df rarely below 4 here): 2.78 at 4, 2.23 at 10, 1.96 at large n
+    let df = a.len() + b.len() - 2;
+    let t = match df {
+        0..=4 => 2.78,
+        5..=7 => 2.45,
+        8..=10 => 2.23,
+        11..=20 => 2.09,
+        _ => 1.96,
+    };
+    let d = mb - ma;
+    Some(json!({
+        "a_tps": round(ma, 1), "b_tps": round(mb, 1),
+        "diff_pct": round(d / ma * 100.0, 1),
+        "ci95_pct": [round((d - t * se) / ma * 100.0, 1), round((d + t * se) / ma * 100.0, 1)],
+        "n": [a.len(), b.len()],
+        // the interval leaves out 0: B is really faster (or slower) on this machine
+        "clear": (d - t * se) > 0.0 || (d + t * se) < 0.0,
+    }))
 }
 
 /// Lower case, accents gone, punctuation as spaces: `Zürich!` and `zurich` are the same.
@@ -419,6 +638,51 @@ mod tests {
         assert!(plausible(&anon).is_err());
         let p = public(&json!({"local": {"path": "/x"}, "a": 1}));
         assert!(p.get("local").is_none() && p["license"] == "CC0-1.0");
+    }
+
+    #[test]
+    fn today_looks_like_a_date() {
+        let d = today();
+        assert_eq!(d.len(), 10);
+        assert!(d.starts_with("20"));
+    }
+
+    #[test]
+    fn community_numbers_match_by_recipe_or_file() {
+        let rec = |recipe: &str, sha: &str, gpu: &str, tps: f64| {
+            json!({"settings": {"recipe": recipe}, "model": {"sha256": sha},
+                "hardware": {"gpus": [{"name": gpu}]}, "results": {"decode_tps": tps}})
+        };
+        let all = vec![
+            rec("tess", "", "NVIDIA GeForce RTX 4090", 180.0),
+            rec("other", "abc", "NVIDIA GeForce RTX 3060", 60.0),
+            rec("tess", "", "NVIDIA GeForce RTX 3060", 70.0),
+            rec("x", "", "Apple M2", 20.0),
+        ];
+        let c = community(
+            &all,
+            "tess",
+            &["abc".into()],
+            &["NVIDIA GeForce RTX 3060".into()],
+        )
+        .unwrap();
+        assert_eq!(c["n"], 3);
+        assert_eq!(c["decode_tps"], 70.0);
+        assert_eq!(c["same_gpu"]["n"], 2);
+        assert_eq!(c["same_gpu"]["decode_tps"], 65.0);
+        assert!(community(&all, "nobody", &[], &[]).is_none());
+    }
+
+    #[test]
+    fn compare_finds_a_clear_gain_and_no_gain() {
+        let a = [100.0, 101.0, 99.0, 100.5, 99.5, 100.0];
+        let b = [110.0, 111.0, 109.0, 110.5, 109.5, 110.0];
+        let c = compare(&a, &b).unwrap();
+        assert_eq!(c["diff_pct"], 10.0);
+        assert_eq!(c["clear"], true);
+        let same = compare(&a, &[100.2, 99.8, 100.1, 99.9, 100.0, 100.4]).unwrap();
+        assert_eq!(same["clear"], false);
+        assert!(compare(&[1.0], &a).is_none());
     }
 
     #[test]

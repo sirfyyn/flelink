@@ -3,11 +3,13 @@
 #![allow(clippy::manual_is_multiple_of)] // `is_multiple_of` needs a newer Rust than we promise
 pub mod accounts;
 pub mod agent;
+pub mod bench;
 pub mod cachewatch;
 pub mod caldav;
 pub mod calendars;
 pub mod catalog;
 pub mod chats;
+pub mod community;
 pub mod demo;
 pub mod desktop;
 pub mod downloads;

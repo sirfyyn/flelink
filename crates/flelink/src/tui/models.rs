@@ -97,12 +97,12 @@ impl App {
             g.put(64, y, &pad(&fit, 21), fg(col));
             if let Some((m, here)) = &row.speed {
                 let t = if *here {
-                    format!("{:.1} tok/s · {}", m.tok_s, pick::card_size(m))
+                    super::i18n::dec(format!("{:.1} tok/s · {}", m.tok_s, pick::card_size(m)))
                 } else {
                     trf(
                         "{speed} on {card}",
                         &[
-                            ("speed", &format!("{:.1}", m.tok_s)),
+                            ("speed", &super::i18n::dec(format!("{:.1}", m.tok_s))),
                             ("card", &pick::card_size(m)),
                         ],
                     )

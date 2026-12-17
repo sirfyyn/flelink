@@ -1,6 +1,27 @@
 // The German words of the Studio (i18n.js). Keys are the English texts exactly as the page shows them; texts with a
 // number or a path in them are in DE_PATTERNS. Missing entries stay English, so a new English text never breaks a page.
 export const DE = {
+  "Measured by others on this GPU": "Auf dieser GPU von anderen gemessen",
+  "Measured by others": "Von anderen gemessen",
+  "Shared with flelink bench --share; flelink.run/quants": "Geteilt mit flelink bench --share; flelink.run/quants",
+  // Measure this machine (bench-card.js, 17 Dec 2026)
+  "Measure this machine": "Diesen Rechner messen",
+  "Reading and writing speed, memory and 48 plain questions with the model that runs, in about two minutes.": "Lese- und Schreibtempo, Speicher und 48 einfache Fragen mit dem Modell, das läuft, in etwa zwei Minuten.",
+  "Writing": "Schreiben",
+  "Reading": "Lesen",
+  "Knowledge": "Wissen",
+  "Measure": "Messen",
+  "Measure again": "Noch mal messen",
+  "Speed only": "Nur Tempo",
+  "Load a model first.": "Lade zuerst ein Modell.",
+  "Share (CC0)": "Teilen (CC0)",
+  "Share it with the open quant database: it helps others pick a model for their card. This is exactly what is sent; no path, no address, no account. Public domain (CC0).": "Teil es mit der offenen Quant-Datenbank: Es hilft anderen, ein Modell für ihre Karte zu finden. Genau das wird gesendet; kein Pfad, keine Adresse, kein Konto. Gemeinfrei (CC0).",
+  "Shared. It appears on flelink.run/quants with the next daily update.": "Geteilt. Es erscheint mit der nächsten täglichen Aktualisierung auf flelink.run/quants.",
+  "Show the record": "Datensatz zeigen",
+  "Hide the record": "Datensatz ausblenden",
+  "The measurement stopped.": "Die Messung brach ab.",
+  "warming up": "Aufwärmen",
+  "starting": "Start",
   "Choose…": "Wählen …",
   "Run {a language model} on your own machine": "Starte {ein Sprachmodell} auf deinem eigenen Rechner",
   "What should {your agent} work on?": "Woran soll {dein Agent} arbeiten?",
@@ -805,6 +826,11 @@ export const DE = {
 
 // texts with a number, a size or a path in them
 export const DE_PATTERNS = [
+  [/^Found (.*); starting it\.$/, "$1 gefunden; wird gestartet."],
+  [/^(.*) is not in the usual places \(Downloads, Desktop, Documents, the model folders\)\. Add its folder on the Models page\.$/, "$1 liegt nicht an den üblichen Orten (Downloads, Schreibtisch, Dokumente, Modellordner). Füg seinen Ordner auf der Seite Modelle hinzu."],
+  [/^run (.*)$/, "Lauf $1"],
+  [/^knowledge (.*)$/, "Wissen $1"],
+  [/^Measuring (.*) on (.*) …$/, "Messe $1 auf $2 …"],
   [/^(\d+) min ago$/, "vor $1 min"], [/^(\d+) h ago$/, "vor $1 h"],
   // the cockpit on the Engine page (cockpit.js)
   [/^last (\d+) s$/, "letzte $1 s"], [/^queued (\d+)$/, "wartend $1"], [/^slot (\d+)$/, "Slot $1"],
