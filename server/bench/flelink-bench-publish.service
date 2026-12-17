@@ -1,0 +1,15 @@
+[Unit]
+Description=FLE Link open quant database: daily publication
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/flelink-bench/bench_db.py publish --dir /var/lib/flelink-bench --out /var/www/flelink-data
+User=flelink-bench
+Group=flelink-bench
+ReadWritePaths=/var/lib/flelink-bench
+ReadWritePaths=/var/www/flelink-data
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes

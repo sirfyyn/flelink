@@ -1,3 +1,4 @@
+mod benchcmd;
 mod code;
 mod demo;
 mod mcp;
@@ -87,6 +88,35 @@ enum Cmd {
         #[arg(long, value_name = "SEC")]
         interval: Option<f64>,
     },
+    /// Measure a model here: reading and writing speed, drafts, memory and 48 plain questions; `--share` offers the result
+    /// to the open quant database on flelink.run (shows everything first, asks, CC0). Without a model: what serves here
+    #[command(display_order = 5)]
+    Bench {
+        /// a recipe id, a .gguf file, a .toml recipe or an https:// URL of one (loaded for the measurement); none: the
+        /// server already running
+        model: Option<String>,
+        /// the server to measure instead (default: the one `flelink status` finds)
+        #[arg(long, value_name = "URL")]
+        url: Option<String>,
+        /// measured runs (after one warm-up)
+        #[arg(long, default_value_t = 3)]
+        runs: usize,
+        /// speed only, without the 48 questions
+        #[arg(long)]
+        quick: bool,
+        /// print the record as JSON
+        #[arg(long)]
+        json: bool,
+        /// also write the record to this file
+        #[arg(long, value_name = "FILE")]
+        output: Option<std::path::PathBuf>,
+        /// offer the result to the open quant database (shows it, asks; nothing is sent without a yes)
+        #[arg(long)]
+        share: bool,
+        /// with --share: send without asking; with a model from a URL or file: start it without asking
+        #[arg(long)]
+        yes: bool,
+    },
     /// Print the shell completion for flelink and fle (bash, zsh, fish, powershell, elvish)
     #[command(
         display_order = 22,
@@ -118,7 +148,7 @@ enum Cmd {
         /// recipe id, a .toml file or an https:// URL
         recipe: String,
     },
-    /// Load a model (a recipe id or a part of one, a .toml recipe or an https:// URL to one) and serve it (OpenAI-compatible API) until Ctrl+C; without a model: list the recipes
+    /// Load a model (a recipe id or a part of one, a .gguf file you have, a .toml recipe or an https:// URL to one) and serve it (OpenAI-compatible API) until Ctrl+C; without a model: list the recipes
     #[command(display_order = 1)]
     Run {
         model: Option<String>,
@@ -294,7 +324,7 @@ enum Cmd {
     /// Ask one question and print the answer (loads the model for the duration)
     #[command(display_order = 2)]
     Ask {
-        /// a recipe id (`flelink recipes`) or a model id (`flelink models`), a .toml recipe or an https:// URL of one
+        /// a recipe id (`flelink recipes`), a model id (`flelink models`), a .gguf file, a .toml recipe or an https:// URL of one
         model: String,
         /// the question; without one it is read from stdin
         question: Vec<String>,
@@ -675,7 +705,7 @@ fn print_recipes(home: &std::path::Path) {
         eprintln!("skipped: {p}");
     }
     println!(
-        "\nRun one: flelink run ID · your own: put a .toml into {}",
+        "\nRun one: flelink run ID · a model file you have: flelink run FILE.gguf · your own recipe: put a .toml into {}",
         home.join("recipes").display()
     );
 }
@@ -851,6 +881,35 @@ fn run() -> Result<()> {
             json,
             interval,
         }) => exit(statuscmd::run(&home, url.as_deref(), once, json, interval)?),
+        Some(Cmd::Bench {
+            model,
+            url,
+            runs,
+            quick,
+            json,
+            output,
+            share,
+            yes,
+        }) => {
+            let started = match model {
+                Some(m) => {
+                    let r = recipe_to_start(&home, &m, yes)?;
+                    let srv = flow::ensure_and_start_recipe(&home, &r, &mut |e| print_event(&e))?;
+                    Some((r, srv))
+                }
+                None => None,
+            };
+            let o = benchcmd::Opts {
+                url,
+                runs,
+                quick,
+                json,
+                output,
+                share,
+                yes,
+            };
+            exit(benchcmd::run(&home, started, &o)?)
+        }
         Some(Cmd::Uninstall { keep_models, yes }) => {
             exit(uninstallcmd::run(&home, keep_models, yes)?)
         }

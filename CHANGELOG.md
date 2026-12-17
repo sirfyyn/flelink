@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **`flelink bench` and the open quant database** (decisions 1802 and 2270). `flelink bench MODEL` loads a model (a
+  recipe, a `.gguf` file, a `.toml` or a URL; without one: what already serves here), reads a prompt of about 1,300
+  tokens, writes 256 tokens three times after a warm-up, asks 48 plain questions (CC0), and prints reading and writing
+  speed, drafts accepted, memory and the knowledge score; `--quick` skips the questions, `--json`/`--output` give the
+  record. `--share` shows the complete record (machine, engine build, model file and quant types with a fingerprint of
+  the header, results; no paths, no host name, no account), asks, and sends it to flelink.run only on a yes. The server
+  keeps no IP address, publishes the records daily under CC0 at flelink.run/quants (page), flelink.run/data (CSV and
+  JSON) and the Hugging Face dataset sirfyyn/flelink-quant-db. The receiver is in `server/bench/`.
+- **`flelink run ./model.gguf`**: a GGUF file you already have runs like a recipe (also `ask`, `bench`, `recipe`): all
+  parts of a split model and a vision encoder (`mmproj*.gguf`) next to it are linked into the models folder (never
+  copied or moved), the engine that fits this machine is picked, and the fit check counts the real bytes.
+- **Studio: the download from FLE Link's greeting showed nothing and the model never started.** The page asked for the
+  download's progress only once it knew of a running download; now it fetches the list right after the click. Found by
+  the first real run from a fresh data folder on a Mac (807.7 MB model, Metal engine: ready 90 s after the click, the
+  kept question answered by itself). The download buttons hide while it runs.
+- **The terminal interface speaks the Studio's eight languages** (English, German, Spanish, French, Japanese, Korean,
+  Russian, Chinese): menus, help, the guide's greeting and answers, the chat's lines. The language comes from `FLE_LANG`,
+  else `LC_ALL`/`LC_MESSAGES`/`LANG`, on Windows from the user's locale. Widths count screen cells, so Chinese,
+  Japanese and Korean line up and wrap; texts are shared with the Studio where they are the same (`tui/i18n.rs`, table in
+  `tui/i18n/words.rs`, a test checks every language has every text with the same placeholders). Step messages from the
+  engine set-up and model notes stay English for now.
+- A workflow `fresh machine` installs the latest release from flelink.run on fresh Linux, Windows and macOS runners and
+  asks the smallest model one question, timed from the installer's first byte (every release, by hand).
+
 - `flelink completions bash | head` no longer ends with a panic when the pipe closes early.
 
 ## 0.1.28 (2026-12-16)

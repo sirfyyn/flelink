@@ -3,6 +3,7 @@
 //!
 //! Pink (198, ff2d95 on flelink.run) only for what is running right now and for the main choice; green only for "fits"
 //! and "done"; everything else white and greys.
+use super::i18n::tr;
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
@@ -33,27 +34,57 @@ pub fn bold(c: Color) -> Style {
     Style::new().fg(c).add_modifier(Modifier::BOLD)
 }
 
-/// Text width in cells (everything drawn here is one cell per character).
+/// Text width in cells: Chinese, Japanese and Korean letters take two (as the terminal draws them, `unicode-width`
+/// through ratatui).
 pub fn width(s: &str) -> u16 {
-    s.chars().count().min(u16::MAX as usize) as u16
+    cells(s).min(u16::MAX as usize) as u16
+}
+
+fn cells(s: &str) -> usize {
+    ratatui::text::Span::raw(s).width()
+}
+
+fn char_cells(c: char) -> usize {
+    let mut b = [0u8; 4];
+    cells(c.encode_utf8(&mut b))
 }
 
 /// `s` cut or padded to exactly `w` cells.
 pub fn pad(s: &str, w: usize) -> String {
-    let n = s.chars().count();
-    if n >= w {
-        let mut t: String = s.chars().take(w.saturating_sub(1)).collect();
-        if w > 0 {
-            t.push(if n > w {
-                '…'
-            } else {
-                s.chars().nth(w - 1).unwrap_or(' ')
-            });
-        }
-        t
-    } else {
-        format!("{s}{}", " ".repeat(w - n))
+    let n = cells(s);
+    if n <= w {
+        return format!("{s}{}", " ".repeat(w - n));
     }
+    let mut t = String::new();
+    let mut used = 0;
+    for c in s.chars() {
+        let k = char_cells(c);
+        if used + k > w.saturating_sub(1) {
+            break;
+        }
+        t.push(c);
+        used += k;
+    }
+    if w > 0 {
+        t.push('…');
+        used += 1;
+    }
+    t.push_str(&" ".repeat(w.saturating_sub(used)));
+    t
+}
+
+/// The end of `s` that fits in `w` cells (a line one types into shows its end).
+pub fn tail(s: &str, w: usize) -> String {
+    let mut used = 0;
+    let mut start = s.len();
+    for (i, c) in s.char_indices().rev() {
+        used += char_cells(c);
+        if used > w {
+            break;
+        }
+        start = i;
+    }
+    s[start..].to_string()
 }
 
 /// A grid of cells in `area`, drawn on with coordinates relative to its top left corner; everything outside is cut off.
@@ -204,7 +235,7 @@ pub fn footer(g: &mut G, keys: &[(&str, &str)], right: &str) {
 
 /// A box in the middle with the keys of the screen (`?`), drawn over it.
 pub fn help_box(g: &mut G, title: &str, rows: &[(&str, &str)]) {
-    let w = 64.min(g.w().saturating_sub(4));
+    let w = 80.min(g.w().saturating_sub(4));
     let h = (rows.len() as u16 + 4).min(g.h().saturating_sub(2));
     let x = (g.w().saturating_sub(w)) / 2;
     let y = (g.h().saturating_sub(h)) / 2;
@@ -219,38 +250,70 @@ pub fn help_box(g: &mut G, title: &str, rows: &[(&str, &str)]) {
         g.put(
             x + 2,
             yy,
-            &pad(k, 14),
+            &pad(k, 18),
             bg(WHITE).add_modifier(Modifier::BOLD),
         );
-        g.put(x + 16, yy, &pad(t, (w - 18) as usize), bg(DIM));
+        g.put(x + 21, yy, &pad(t, w.saturating_sub(23) as usize), bg(DIM));
     }
-    g.right(x + w - 2, y + h - 1, "any key closes", bg(FAINT));
+    g.right(x + w - 2, y + h - 1, tr("any key closes"), bg(FAINT));
 }
 
-/// Words wrapped to `w` cells; a word longer than a line is cut into pieces.
+/// Chinese and Japanese letters and signs: a line may break between any two (Korean puts spaces between words).
+fn breaks_anywhere(c: char) -> bool {
+    matches!(c as u32, 0x3000..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF)
+}
+
+/// Signs that do not begin a line in Chinese and Japanese.
+const NO_LINE_START: &str = "、。，．！？：；）」』】〉》ー";
+
+/// Words wrapped to `w` cells. A word longer than a line fills the rest of the line and goes on in the next: that is also
+/// how Chinese and Japanese, written without spaces, wrap.
 pub fn wrap(text: &str, w: usize) -> Vec<String> {
     let w = w.max(8);
     let mut out = vec![];
     for para in text.split('\n') {
         let mut line = String::new();
+        let mut lw = 0;
         for word in para.split(' ') {
-            let mut word = word.to_string();
-            while word.chars().count() > w {
-                if !line.is_empty() {
-                    out.push(std::mem::take(&mut line));
+            let ww = cells(word);
+            let gap = usize::from(!line.is_empty());
+            if lw + gap + ww <= w {
+                if gap == 1 {
+                    line.push(' ');
                 }
-                let head: String = word.chars().take(w).collect();
-                word = word.chars().skip(w).collect();
-                out.push(head);
+                line.push_str(word);
+                lw += gap + ww;
+                continue;
             }
-            let need = line.chars().count() + usize::from(!line.is_empty()) + word.chars().count();
-            if need > w && !line.is_empty() {
-                out.push(std::mem::take(&mut line));
+            // a word goes to the next line whole, unless it is longer than a line or written in wide letters (Chinese
+            // and Japanese break between any two)
+            if ww <= w && !word.chars().any(breaks_anywhere) {
+                out.push(std::mem::replace(&mut line, word.to_string()));
+                lw = ww;
+                continue;
             }
             if !line.is_empty() {
                 line.push(' ');
+                lw += 1;
             }
-            line.push_str(&word);
+            for c in word.chars() {
+                let k = char_cells(c);
+                if lw + k > w {
+                    // a comma or a full stop never starts a line: the letter before it goes along
+                    let carry = if NO_LINE_START.contains(c) {
+                        line.pop()
+                            .filter(|p| !p.is_whitespace())
+                            .map(String::from)
+                            .unwrap_or_default()
+                    } else {
+                        String::new()
+                    };
+                    out.push(std::mem::replace(&mut line, carry).trim_end().to_string());
+                    lw = cells(&line);
+                }
+                line.push(c);
+                lw += k;
+            }
         }
         out.push(line);
     }
@@ -321,5 +384,38 @@ mod tests {
         assert_eq!(pad("abcdef", 4), "abc…");
         assert_eq!(pad("ab", 4), "ab  ");
         assert_eq!(wrap("one two three", 8), vec!["one two", "three"]);
+    }
+
+    /// Chinese, Japanese and Korean letters take two cells: cutting, padding and wrapping count cells, not letters.
+    #[test]
+    fn wide_letters_count_two_cells() {
+        assert_eq!(width("モデル"), 6);
+        assert_eq!(pad("モデル", 8), "モデル  ");
+        assert_eq!(pad("このコンピューター", 7), "このコ…");
+        assert_eq!(width(&pad("このコンピューター", 8)), 8);
+        assert_eq!(tail("abcモデル", 5), "デル");
+        // a Japanese sentence has no spaces: it is cut where the line is full
+        let w = wrap(
+            "こんにちは、FLE Link です。このコンピューターを確認しました。",
+            20,
+        );
+        assert!(w.iter().all(|l| width(l) <= 20), "{w:?}");
+        assert_eq!(
+            w.concat().replace(' ', ""),
+            "こんにちは、FLELinkです。このコンピューターを確認しました。"
+        );
+        assert!(w.iter().all(|l| !l.starts_with(['、', '。'])), "{w:?}");
+        // ten cells a line: "、" would start the second one, so "は" goes along with it
+        assert_eq!(wrap("こんにちは、世界", 10), vec!["こんにち", "は、世界"]);
+        // Chinese fills each line instead of moving a whole sentence down; Korean keeps its words whole
+        let zh = wrap(
+            "大小为 0.8 GB，约需 2 min。现在就可以输入：关于设置的问题我来回答，其他问题我先记下",
+            24,
+        );
+        assert!(zh[..zh.len() - 1].iter().all(|l| width(l) >= 22), "{zh:?}");
+        assert_eq!(
+            wrap("바로 입력해도 돼요", 13),
+            vec!["바로 입력해도", "돼요"]
+        );
     }
 }
