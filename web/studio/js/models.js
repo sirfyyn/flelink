@@ -22,6 +22,14 @@ function communityLine(c) {
       : h("span", null, h("span", null, "Measured by others"), ": ", h("b", { class: "mono" }, `${c.decode_tps} tok/s`), ` (${c.n})`));
 }
 
+// What a recipe is good for (its `uses`), as the filter above the recipes names it. Words a recipe brings that are not
+// here are shown as they are.
+const USES = [["images", "Reads images"], ["knowledge", "Knows the most"], ["quick", "Answers quickly"],
+  ["open", "Does not refuse"], ["code", "Code"], ["agent", "Agents and tools"]];
+const USE_KEY = "fle.recipes.use";
+function savedUse() { try { return localStorage.getItem(USE_KEY) || ""; } catch { return ""; } }
+function saveUse(v) { try { if (v) localStorage.setItem(USE_KEY, v); else localStorage.removeItem(USE_KEY); } catch { /* private window */ } }
+
 export function mount(main) {
   const unsub = [];
   let recipeBusy = false; // before the first renderRecipes() below, which mount calls at once
@@ -33,7 +41,9 @@ export function mount(main) {
   const libBox = h("div");
   const hfBox = h("div", { class: "card" });
   const recipeGrid = h("div", { class: "cat-grid" });
-  const recipeBox = section("Recipes", "A model with the engine and start settings it was measured with. The one made for this computer comes first, then the others that fit.", recipeGrid);
+  const useBar = h("div", { class: "row wrap use-bar" });
+  let useFilter = savedUse();
+  const recipeBox = section("Recipes", "A model with the engine and start settings it was measured with. The one made for this computer comes first, then the others that fit.", h("div", { class: "stack" }, useBar, recipeGrid));
   const page = h("div", { class: "page-inner" },
     h("div", { class: "page-head" }, h("div", null, h("h2", null, "Models"),
       h("p", null, "Pick a model that fits this computer. Downloads resume after an interruption and every file is checked against its SHA-256 before use."))),
@@ -109,9 +119,19 @@ export function mount(main) {
     if (!data) return;
     // the one made for this computer first (pick.js, the same as the first run), then fitting ones, smallest first
     bestId = recommended(data.recipes || [])?.id || null;
-    const list = [...(data.recipes || [])].sort((a, b) => (b.id === bestId) - (a.id === bestId)
+    // the filter shows only the uses some recipe has; a saved one no recipe has any more is let go
+    const have = new Set((data.recipes || []).flatMap((r) => r.uses || []));
+    if (useFilter && !have.has(useFilter)) useFilter = "";
+    const known = USES.filter(([k]) => have.has(k));
+    const extra = [...have].filter((k) => !USES.some(([u]) => u === k)).map((k) => [k, k]);
+    const chip = (k, label) => h("button", { class: `chip${useFilter === k ? " on" : ""}`, "aria-pressed": String(useFilter === k),
+      onclick: () => { useFilter = useFilter === k ? "" : k; saveUse(useFilter); drawRecipes(); } }, label);
+    patch(useBar, have.size ? [h("span", { class: "small faint" }, "Good for"), chip("", "All"), ...[...known, ...extra].map(([k, l]) => chip(k, l))] : []);
+    const list = [...(data.recipes || [])].filter((r) => !useFilter || (r.uses || []).includes(useFilter)).sort((a, b) => (b.id === bestId) - (a.id === bestId)
       || (FIT_ORDER[a.fit?.verdict] ?? 1) - (FIT_ORDER[b.fit?.verdict] ?? 1) || (a.size || 0) - (b.size || 0));
     patch(recipeGrid, list.map(recipeCard),
+      useFilter && !list.some((r) => ["good", "tight"].includes(r.fit?.verdict) || r.downloaded)
+        ? h("p", { class: "small muted normal-only" }, "None of these fits this computer. The expert view shows them all.") : null,
       (data.problems || []).length ? h("div", { class: "callout warn" }, icon("alert", "sm"),
         h("div", { class: "small" }, "Skipped: ", data.problems.join(" · "))) : null);
   }
@@ -175,6 +195,7 @@ export function mount(main) {
         // "fits" is the rule on this page, so only the expert view says it; tight and too big stay for everybody
         label ? h("span", { class: `pill ${cls}${r.fit?.verdict === "good" ? " expert-only" : ""}` }, label) : null),
       speedLine(r, store.state?.system),
+      (r.uses || []).length ? h("div", { class: "row wrap uses" }, (r.uses || []).map((k) => h("span", { class: "tag" }, (USES.find(([u]) => u === k) || [k, k])[1]))) : null,
       communityLine(r.community),
       fitWhy(r.fit),
       // a mixture-of-experts recipe that fits only with its experts in RAM, or not at all, says so with the numbers

@@ -13,6 +13,7 @@ import { clear, confirmDialog, copyText, fmt, h, icon, mark, meter, openMenu, sp
 import { loopGuardOn, repeatsItself } from "./loop-guard.js";
 import { createLivePanel } from "./live-panel.js";
 import { tr } from "./i18n.js";
+import { notifyAway } from "./notify.js";
 import { recommended, smallest } from "./pick.js";
 import { bestText, downloadTime, g, greeting, intent, progressLine } from "./guide.js";
 
@@ -1169,6 +1170,10 @@ function mountDirect(main, chatId, { seg }) {
     const s = streaming;
     if (s.thinking) asst.think_s = (performance.now() - s.thinkStart) / 1000;
     const total = (performance.now() - s.t0) / 1000;
+    // a long answer written while the person looked elsewhere (a short one they saw coming)
+    if (total > 20 && !asst.stopped && !(asst.tool_calls || []).length) {
+      notifyAway(store, asst.error ? "The answer failed" : "The answer is ready", (asst.content || asst.error || "").slice(0, 120));
+    }
     if (asst.stats) {
       asst.stats.total_s = total;
       asst.stats.ttft_ms = s.tFirst ? s.tFirst - s.t0 : null;
@@ -1203,6 +1208,7 @@ function mountDirect(main, chatId, { seg }) {
       if (info.confirm) {
         call.status = "waiting";
         repaint(node);
+        notifyAway(store, "A tool waits for your OK", call.name);
         const answer = await waitForApproval(call.id, ctrl.signal);
         if (answer === "deny") {
           call.status = "denied";

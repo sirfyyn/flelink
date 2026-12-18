@@ -958,3 +958,7 @@ body:not(.view-expert) .live-panel:not(.open) { display: none; }
 .bench-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .bench-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--soft-2); }
 .bench-tile b { font-size: 22px; line-height: 1.1; }
+
+/* What a recipe is good for (models.js) */
+.use-bar { gap: 6px; align-items: center; }
+.cat .uses { gap: 4px; }

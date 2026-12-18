@@ -1250,6 +1250,7 @@ impl Studio {
                 // `download`: what a download brings, the extra files included (draft head, image part, n-gram table);
                 // `size` stays the model alone (the first-start rule compares that)
                 json!({"id": r.id, "title": r.title, "name": r.name, "note": r.note, "summary": r.summary,
+                    "uses": r.uses(),
                     "download": r.missing_bytes(&self.models_dir()), "measured": r.measured,
                     "license": r.license, "license_line": r.license_line(), "min_context": r.min_context(),
                     "drafter": drafter, "fit_check": fit_check,
@@ -2171,6 +2172,19 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
                 .map_err(|e| ApiError(409, e))
         }),
         ("POST", "/api/bench/share") => st.bench.share().map_err(|e| ApiError(502, e)),
+        // a system notification on this computer while the page is not in front (notify.js); only for a page on this
+        // computer, so a paired phone does not make the desktop ring
+        ("POST", "/api/notify") => r.json(MAX_JSON).map(|body| {
+            let local = r.peer.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
+            let on = st.config.lock().unwrap().get("notify") != Some(&Value::Bool(false));
+            if local && on {
+                flelink_core::notify::show(
+                    &body.get("title").map(py_str).unwrap_or_default(),
+                    &body.get("body").map(py_str).unwrap_or_default(),
+                );
+            }
+            json!({"shown": local && on})
+        }),
         // FLE's own status (schema 1, FLE v1.2.6 and newer): what it decided at start (profile, cache, store, warnings)
         // and its live counters. Another engine, or an FLE without the endpoint, answers {"available": false}.
         ("GET", "/api/engine/fle-status") => Ok(st.engine.fle_status()),

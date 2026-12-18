@@ -152,6 +152,7 @@ pub fn fetch(
         return Ok(());
     }
     fs::create_dir_all(dest.parent().context("no parent")?)?;
+    let _awake = crate::awake::hold("FLE Link is downloading a model");
     let part = part_path(dest);
     let mut have = part.metadata().map(|m| m.len()).unwrap_or(0);
     let mut hasher = Sha256::new();

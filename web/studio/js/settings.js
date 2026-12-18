@@ -244,7 +244,11 @@ export function mount(main) {
         seg([["auto", "Like the browser"], ...LANGUAGES], chosenLanguage(), (v) => setLanguage(v))),
       // kept in this browser (loop-guard.js)
       h("label", { class: "field" }, h("span", null, "Repeat check"),
-        seg([["on", "Stop a model that repeats itself"], ["off", "Never stop it"]], loopGuardOn() ? "on" : "off", (v) => setLoopGuard(v === "on"))));
+        seg([["on", "Stop a model that repeats itself"], ["off", "Never stop it"]], loopGuardOn() ? "on" : "off", (v) => setLoopGuard(v === "on"))),
+      h("label", { class: "row" }, toggle(s.notify !== false, (v) => save({ notify: v }, true)),
+        h("span", null, "Notify me when a model is ready, a download is done or a long answer is written while FLE Link is in the background")),
+      h("label", { class: "row" }, toggle(s.keep_awake !== false, (v) => save({ keep_awake: v }, true)),
+        h("span", null, "Keep the computer awake while a model downloads or writes an answer")));
   }
 
   function models(s) {

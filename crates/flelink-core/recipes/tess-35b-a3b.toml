@@ -9,6 +9,7 @@ license = "Apache-2.0"
 # (+1,4 % gepoolt, 95 % -0,6 bis +3,6), darum 3. KLD gegen das abliterierte BF16 0,0373 (E/W/K/Agent), Benchmarks gepaart
 # nicht signifikant verschieden von unsloth UD-Q4_K_XL, Bildtest 87,6 % (900 Fragen).
 note = "Tess is Qwen4-35B-A3B with the refusal direction removed from the weights, as our own mixed quant (expert gate/up Q4_K up to layer 22 and Q5_K after, expert down Q5_K, hyper-connections F16, everything else Q8_0, importance matrix) with our own MTP draft head (MTP v2, trained on Tess' own outputs). On one 32 GB RTX PRO 4500 through this recipe: 239.5 tok/s decode on agent tasks (temperature 1.0), +26 % over Qwen's own MTP head. Public benchmarks are not significantly different from unsloth's UD-Q4_K_XL of the same size; vision works (87.6 % on 900 MMMU/ChartQA questions). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. The separate n-gram (PLE) table is read from your disk, so put the models folder on a fast NVMe. Needs FLE v1.5.0 or newer. Licence: Apache-2.0, see the model page."
+uses = ["code", "agent", "open"]
 
 [model]
 repo = "sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF"
