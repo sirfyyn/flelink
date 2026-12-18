@@ -1,7 +1,7 @@
 //! `flelink models` (its second half: what is on this computer and how much room it takes) and `flelink rm` (delete a
 //! downloaded model). The same library the Studio's "Your library" shows (flelink_api::library), so both agree on what
 //! is there and what a delete removes: the model's own files in the models folder, never a file added by path.
-use anyhow::{bail, Result};
+use anyhow::Result;
 use flelink_api::library::Library;
 use flelink_api::settings::Config;
 use flelink_core::system;
@@ -18,6 +18,20 @@ fn lib_err(e: flelink_api::library::LibError) -> anyhow::Error {
         flelink_api::library::LibError::NotFound => anyhow::anyhow!("that model is gone already"),
         flelink_api::library::LibError::Invalid(m) => anyhow::anyhow!(m),
     }
+}
+
+/// The name, and where two share it, the file's place in the models folder too (that also works with `flelink rm`).
+fn label(m: &Value, dir: &Path, all: &[Value]) -> String {
+    let name = m["name"].as_str().unwrap_or("");
+    if all.iter().filter(|o| o["name"] == m["name"]).count() < 2 {
+        return name.to_string();
+    }
+    let path = m["path"].as_str().unwrap_or("");
+    let rel = Path::new(path)
+        .strip_prefix(dir)
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|_| path.to_string());
+    format!("{name} · {rel}")
 }
 
 fn size(m: &Value) -> u64 {
@@ -42,14 +56,14 @@ pub fn list_local(home: &Path) {
     if all.is_empty() {
         println!("  nothing yet. Download one: flelink run llama-3.2-1b");
     }
-    let w = all
+    let labels: Vec<String> = all.iter().map(|m| label(m, &dir, &all)).collect();
+    let w = labels
         .iter()
-        .map(|m| m["name"].as_str().unwrap_or("").chars().count())
+        .map(|l| l.chars().count())
         .max()
         .unwrap_or(10)
-        .clamp(10, 48);
-    for m in &all {
-        let name = m["name"].as_str().unwrap_or("");
+        .clamp(10, 72);
+    for (m, name) in all.iter().zip(&labels) {
         let kind = m["kind"].as_str().unwrap_or("model");
         let mut notes = vec![];
         if kind != "model" {
@@ -95,10 +109,23 @@ pub fn list_local(home: &Path) {
 /// Which library entries a word means: the exact id, path or file name; else the name, ignoring case; else every name
 /// that contains it.
 fn matches<'a>(all: &'a [Value], what: &str) -> Vec<&'a Value> {
+    // the place in the models folder as `flelink models` shows it for two of the same name
+    let tail = |m: &Value| {
+        let p = m["path"].as_str().unwrap_or("").replace('\\', "/");
+        !what.is_empty() && p.ends_with(&format!("/{}", what.replace('\\', "/")))
+    };
     let exact: Vec<&Value> = all
         .iter()
-        .filter(|m| m["id"] == what || m["path"] == what || m["file"] == what)
+        .filter(|m| m["id"] == what || m["path"] == what || tail(m))
         .collect();
+    if exact.len() == 1 {
+        return exact;
+    }
+    let exact = if exact.is_empty() {
+        all.iter().filter(|m| m["file"] == what).collect()
+    } else {
+        exact
+    };
     if !exact.is_empty() {
         return exact;
     }
@@ -128,30 +155,34 @@ pub fn rm(home: &Path, what: &str, yes: bool) -> Result<()> {
     let all = lib.scan(&dir);
     let hits = matches(&all, what);
     let m = match hits.as_slice() {
-        [] => bail!("no model named \"{what}\" here. See them with: flelink models"),
+        [] => {
+            return Err(flelink_core::FleError::new(
+                format!("No model named \"{what}\" here."),
+                "flelink models lists them",
+            )
+            .into())
+        }
         [one] => (*one).clone(),
         many => {
             let names: Vec<String> = many
                 .iter()
-                .map(|m| {
-                    format!(
-                        "  {}  ({})",
-                        m["name"].as_str().unwrap_or(""),
-                        m["file"].as_str().unwrap_or("")
-                    )
-                })
+                .map(|m| format!("  {}", label(m, &dir, &all)))
                 .collect();
-            bail!(
-                "\"{what}\" fits {} models; name one exactly:\n{}",
-                many.len(),
-                names.join("\n")
+            return Err(flelink_core::FleError::new(
+                format!(
+                    "\"{what}\" fits {} models:\n{}",
+                    many.len(),
+                    names.join("\n")
+                ),
+                "name one by the part after the dot: flelink rm FOLDER/FILE.gguf",
             )
+            .into());
         }
     };
     let name = m["name"].as_str().unwrap_or("").to_string();
-    let id = m["id"].as_str().unwrap_or("").to_string();
+    let path = m["path"].as_str().unwrap_or("").to_string();
     if m["source"] == "import" {
-        lib.remove(&dir, &id, false).map_err(lib_err)?;
+        lib.remove(&dir, &path, false).map_err(lib_err)?;
         println!(
             "Removed {name} from the list. The file stays where it is: {}",
             m["path"].as_str().unwrap_or("")
@@ -160,10 +191,14 @@ pub fn rm(home: &Path, what: &str, yes: bool) -> Result<()> {
     }
     if !yes {
         if !std::io::stdin().is_terminal() {
-            bail!(
-                "not deleted: add --yes to delete {name} ({})",
-                system::gib(size(&m))
-            );
+            return Err(flelink_core::FleError::new(
+                format!(
+                    "Not deleted: {name} ({}) needs a yes.",
+                    system::gib(size(&m))
+                ),
+                "flelink rm NAME --yes",
+            )
+            .into());
         }
         eprint!(
             "Delete {name} ({}) from {}? It can be downloaded again. [y/N] ",
@@ -182,7 +217,7 @@ pub fn rm(home: &Path, what: &str, yes: bool) -> Result<()> {
         }
     }
     let free_before = system::free_bytes(&dir);
-    lib.remove(&dir, &id, true).map_err(lib_err)?;
+    lib.remove(&dir, &path, true).map_err(lib_err)?;
     let freed = system::free_bytes(&dir).saturating_sub(free_before);
     println!(
         "Deleted {name}.{}",

@@ -962,3 +962,9 @@ body:not(.view-expert) .live-panel:not(.open) { display: none; }
 /* What a recipe is good for (models.js) */
 .use-bar { gap: 6px; align-items: center; }
 .cat .uses { gap: 4px; }
+
+/* Answers of different models next to each other (chat.js sideBySideEl) */
+.side-by-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.sbs-col { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.sbs-col.on { border-color: var(--line-2); box-shadow: 0 0 0 1px var(--line-2); }
+.sbs-col .who { font-weight: 600; }

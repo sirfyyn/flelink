@@ -128,6 +128,10 @@ pub fn run(
     start: &mut dyn FnMut(&Recipe) -> Result<Server>,
 ) -> Result<i32> {
     let sys = system::detect(home);
+    // the recipe's values for this GPU (`[[run.variant]]`) first: a variant applied at start would otherwise set its
+    // own value over a tried one, and the tuned recipe is for this computer anyway
+    let resolved = base.for_gpu(sys.gpu_usable_bytes);
+    let base = &resolved;
     let ks = knobs(base, &sys);
     let n_cand: usize = ks.iter().map(|k| k.choices.len()).sum();
     eprintln!(
@@ -139,6 +143,7 @@ pub fn run(
     let t0 = Instant::now();
     eprintln!("\n== the recipe as it is");
     let (mut best_dec, mut best_pre) = block(home, &sys, base, runs, start)?;
+    let first_dec = bench::median(best_dec.clone()).unwrap_or(0.0);
     let per_block = t0.elapsed().as_secs_f64();
     let total_min = (per_block * (n_cand * 4) as f64 / 60.0).ceil();
     eprintln!(
@@ -223,19 +228,31 @@ pub fn run(
             let entry = json!({"setting": k.name, "args": label, "writing": dc, "reading": pc,
                 "kept": v.is_some()});
             tried.push(entry.clone());
+            // the newest numbers of what is best now (a computer that warms up gets slower over a long tune)
             if v.is_some() {
                 best = cand;
                 best_dec = bd;
                 best_pre = bp;
                 kept.push(entry);
+            } else {
+                best_dec = ad;
+                best_pre = ap;
             }
         }
     }
+    let last_dec = bench::median(best_dec.clone()).unwrap_or(0.0);
     let base_line = format!(
-        "{:.1} tok/s writing, {:.0} tok/s reading",
-        bench::median(best_dec.clone()).unwrap_or(0.0),
+        "{:.1} tok/s writing, {:.0} tok/s reading in the last blocks",
+        last_dec,
         bench::median(best_pre.clone()).unwrap_or(0.0)
     );
+    // each comparison is fair (A-B-B-A), but the level moved: say so, it explains numbers that differ from `bench`
+    if first_dec > 0.0 && (last_dec - first_dec).abs() / first_dec > 0.15 && !as_json {
+        eprintln!(
+            "\nNote: the same settings wrote {first_dec:.1} tok/s at the start and {last_dec:.1} at the end. The computer \
+             got slower (warm, or other programs); the comparisons stay fair because each one measures both sides twice."
+        );
+    }
     let mut saved = None;
     if !best.is_empty() {
         let tuned = tuned_recipe(base, &best, &kept);
@@ -330,6 +347,28 @@ mod tests {
         set_flag(&mut a, "-t", "8");
         set_flag(&mut a, "-fa", "on");
         assert_eq!(a, ["-t", "8", "-c", "8192", "-fa", "on"]);
+    }
+
+    #[test]
+    fn the_tuned_recipe_is_its_own_and_reads_back() {
+        let base = flelink_core::recipe::builtin()
+            .into_iter()
+            .find(|r| r.id == "llama-3.2-1b")
+            .unwrap();
+        let kept = vec![
+            json!({"setting": "threads", "args": "-t 6", "writing": {"diff_pct": 3.2}, "reading": {"diff_pct": 0.4}}),
+        ];
+        let t = tuned_recipe(&base, &[("-t", "6".into())], &kept);
+        assert_eq!(t.id, "llama-3.2-1b-tuned");
+        assert!(t.run.args.windows(2).any(|w| w == ["-t", "6"]));
+        assert!(t
+            .note
+            .contains("-t 6 (threads: writing +3.2 %, reading +0.4 %)"));
+        let back = Recipe::parse(&t.to_toml(), "test").unwrap();
+        assert_eq!(back.id, t.id);
+        assert_eq!(back.run.args, t.run.args);
+        // tuning the tuned one again keeps one suffix
+        assert_eq!(tuned_recipe(&t, &[], &[]).id, "llama-3.2-1b-tuned");
     }
 
     #[test]

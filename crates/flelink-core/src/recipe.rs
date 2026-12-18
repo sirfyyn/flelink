@@ -1208,8 +1208,12 @@ fn builtin_catalog() -> Vec<Recipe> {
                 // the catalog's notes are one plain sentence already
                 summary: m.note.into(),
                 license: m.license.into(),
-                // the catalog's small models do not think first: they answer at once
-                uses: vec!["quick".into()],
+                // the small Llamas answer at once; the big FLE quants know a lot and call tools
+                uses: if m.id.starts_with("fle-") {
+                    vec!["code".into(), "agent".into(), "knowledge".into()]
+                } else {
+                    vec!["quick".into()]
+                },
                 model: ModelSpec {
                     repo: m.repo.into(),
                     revision: "main".into(),

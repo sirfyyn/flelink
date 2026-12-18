@@ -78,6 +78,8 @@ export function mount(main) {
     boxes.profiles,
     h("div", { class: "grid two" }, boxes.engines, boxes.attach),
     boxes.log)));
+  // the guide's "Measure this computer" (chat.js offerBench) lands on its card
+  if (location.hash === "#bench") requestAnimationFrame(() => bench.el.scrollIntoView({ behavior: "smooth", block: "start" }));
 
   const settings = () => store.state?.settings || {};
   const sel = { model: "", profile: "auto" };

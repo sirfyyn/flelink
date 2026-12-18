@@ -2051,11 +2051,20 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
         }),
         ("POST", _) if model_remove_id(p).is_some() => r.json(MAX_JSON).and_then(|body| {
             let delete = body.get("delete").is_some_and(crate::settings::py_truthy);
-            match st.library.lock().unwrap().remove(
-                &st.models_dir(),
-                model_remove_id(p).unwrap(),
-                delete,
-            ) {
+            // a link and the file it points to share the id (it comes from the resolved path); the page sends the
+            // entry's own path, which only a listed entry has (Library::get), so the one clicked is the one removed
+            let ident = body
+                .get("path")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(model_remove_id(p).unwrap())
+                .to_string();
+            match st
+                .library
+                .lock()
+                .unwrap()
+                .remove(&st.models_dir(), &ident, delete)
+            {
                 Ok(()) => Ok(json!({"ok": true})),
                 Err(LibError::NotFound) => Err(ApiError(404, "Not found".into())),
                 Err(LibError::Invalid(m)) => Err(ApiError(400, m)),

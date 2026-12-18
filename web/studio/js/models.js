@@ -398,7 +398,7 @@ export function mount(main) {
       : { title: `Delete ${m.name}?`, body: `This deletes ${fmt.bytes(m.size)} from the models folder.`, ok: "Delete files", danger: true });
     if (!ok) return;
     try {
-      await post(`/api/models/${m.id}/remove`, { delete: !imported });
+      await post(`/api/models/${m.id}/remove`, { delete: !imported, path: m.path });
       await refreshState();
     } catch (e) { toast(e.message, "bad"); }
   }
@@ -411,7 +411,7 @@ export function mount(main) {
       ok: "Update" });
     if (!ok) return;
     try {
-      await post(`/api/models/${m.id}/remove`, { delete: true });
+      await post(`/api/models/${m.id}/remove`, { delete: true, path: m.path });
       // a model in parts comes back with all its parts (they sit next to each other in the repo)
       const dir = n.file.includes("/") ? n.file.slice(0, n.file.lastIndexOf("/") + 1) : "";
       const files = (m.parts || []).length > 1 ? m.parts.map((p) => dir + p.name) : [n.file];

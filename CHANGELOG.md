@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- **`flelink tune MODEL`** (decision 2289): finds the fastest start settings for a model on this computer and touches
+  only settings that do not change the answers (threads where a part runs on the CPU, flash attention, prompt batch).
+  Each candidate runs against the best so far in four blocks (A-B-B-A); it is kept only when it writes at least 1 %
+  faster or reads at least 5 % faster without writing slower, both clearly (95 % interval). The winner is saved as a
+  recipe of its own, `<id>-tuned` in the data folder's `recipes`, so the built-in one stays; the Studio lists it under
+  Recipes as yours.
+- **The computer stays awake** while a model downloads or writes an answer (Studio, terminal, API): macOS `caffeinate`,
+  Linux `systemd-inhibit`, Windows `SetThreadExecutionState`; the display may still turn off. A switch in Settings,
+  or `FLE_KEEP_AWAKE=0`.
+- **Notifications while FLE Link is in the background**: the model is ready (or did not start, or stopped), a download
+  finished or failed, a long answer is written, a tool waits for an OK. FLE Link shows them through the system, so the
+  browser asks for no permission; a switch in Settings turns them off. Only for the page on this computer.
+- **Recipes by use**: recipes say what they are good for (`uses = [...]`: reads images, knows the most, answers quickly,
+  does not refuse, code, agents); the Models page filters by it and `flelink recipes --for images` lists those.
+- **`flelink models` shows what is on this computer** (size, room left, image parts and drafts, incomplete downloads)
+  and **`flelink rm NAME`** deletes a downloaded model after one yes (`--yes` for scripts); a file added by path only
+  leaves the list.
+- **Newer files on Hugging Face**: for models downloaded from Hugging Face, FLE Link compares once a day (with the
+  update check's switch) the file's SHA-256 with the repo's; a newer one shows as "Newer version on Hugging Face" with
+  an Update button in the library and in `flelink models`.
+- **Studio: ask another model the same question**: the button under an answer loads another model, which writes its
+  answer as another version; versions by different models show side by side, and one click goes on with either. One
+  model at a time, so it works on any computer.
+- After the first answer the guide brought, it offers once to measure this computer for the open quant database.
+- Fixed: deleting a model whose entry was a link (a recipe for a file found on the computer, `flelink run ./x.gguf`)
+  deleted the file it pointed to, which emptied the download's own entry. Now only the link goes; the Studio deletes
+  the entry that was clicked even when a link and its file share the id.
+
 ## 0.1.29 (2026-12-17)
 
 - **Studio: Measure this machine** (Engine page, decision 2276): the same measurement as `flelink bench` on the model
