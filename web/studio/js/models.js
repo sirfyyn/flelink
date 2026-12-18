@@ -373,12 +373,14 @@ export function mount(main) {
         m.mtp?.supported ? h("span", null, m.mtp.head && m.mtp.vocab ? "MTP ready" : "MTP head missing") : null,
         !m.complete ? h("span", { class: "pill warn" }, `${m.parts.filter((p) => p.state !== "present").length} part(s) missing`) : null,
         m.error ? h("span", { class: "pill bad", title: m.error }, "Unreadable") : null,
+        m.newer_upstream ? h("span", { class: "pill warn", title: `${m.newer_upstream.repo}: ${m.newer_upstream.file}` }, "Newer version on Hugging Face") : null,
       ];
       return h("div", { class: "lib-row" },
         h("div", { style: { minWidth: 0 } }, h("div", { class: "name" }, m.name, loaded ? h("span", { class: "pill good", style: { marginLeft: "8px" } }, "loaded") : null),
           h("div", { class: "meta" }, meta), h("div", { class: "small faint mono", style: { marginTop: "3px", overflowWrap: "anywhere" } }, m.path)),
         h("div", { class: "row" },
           m.kind === "model" && m.complete && !loaded ? h("button", { class: "btn sm primary", onclick: () => loadModel(m.id) }, icon("play", "sm"), "Load") : null,
+          m.newer_upstream && !loaded ? h("button", { class: "btn sm", onclick: () => updateModel(m) }, icon("download", "sm"), "Update") : null,
           h("button", { class: "btn ghost icon sm", title: m.source === "import" ? "Remove from the list" : "Delete the files",
             "aria-label": "Remove", onclick: () => removeModel(m) }, icon("trash", "sm"))));
     });
@@ -399,6 +401,25 @@ export function mount(main) {
       await post(`/api/models/${m.id}/remove`, { delete: !imported });
       await refreshState();
     } catch (e) { toast(e.message, "bad"); }
+  }
+
+  // a newer file under the same name on Hugging Face (freshness.rs): the old one goes, the new one comes, checked as always
+  async function updateModel(m) {
+    const n = m.newer_upstream;
+    const ok = await confirmDialog({ title: `Update ${m.name}?`,
+      body: `${n.repo} has a newer ${n.file}. FLE Link deletes the file here (${fmt.bytes(m.size)}) and downloads the new one.`,
+      ok: "Update" });
+    if (!ok) return;
+    try {
+      await post(`/api/models/${m.id}/remove`, { delete: true });
+      // a model in parts comes back with all its parts (they sit next to each other in the repo)
+      const dir = n.file.includes("/") ? n.file.slice(0, n.file.lastIndexOf("/") + 1) : "";
+      const files = (m.parts || []).length > 1 ? m.parts.map((p) => dir + p.name) : [n.file];
+      await post("/api/hf/download", { repo: n.repo, files });
+      emit("downloads");
+      await refreshState();
+      toast(`Downloading the new ${m.name}`);
+    } catch (e) { toast(e.message, "bad", 7000); }
   }
 
   async function loadModel(id) {

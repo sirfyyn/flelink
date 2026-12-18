@@ -29,6 +29,13 @@ pub fn list_local(home: &Path) {
     let dir = models_dir(home);
     let lib = Library::new(home);
     let mut all = lib.scan(&dir);
+    // a newer file on Hugging Face under the same name: checked at most once a day, like the Studio does
+    if std::env::var_os("FLE_NO_UPDATE").is_none_or(|v| v.is_empty()) {
+        let config = Value::Object(Config::load(&home.join("settings.json")).data);
+        let token = config["hf_token"].as_str().unwrap_or("").to_string();
+        flelink_api::freshness::refresh(home, &dir, &config, &token);
+    }
+    flelink_api::freshness::mark(&mut all, home);
     all.sort_by_key(|m| std::cmp::Reverse(size(m)));
     let free = system::free_bytes(&dir);
     println!("\nOn this computer ({}):", dir.display());
@@ -57,6 +64,9 @@ pub fn list_local(home: &Path) {
         }
         if m["source"] == "import" {
             notes.push("added by path, stays when removed".into());
+        }
+        if m.get("newer_upstream").is_some() {
+            notes.push("newer version on Hugging Face: update in the Studio, or flelink rm and download again".into());
         }
         println!(
             "  {:<w$} {:>9}  {}",

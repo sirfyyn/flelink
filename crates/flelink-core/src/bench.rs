@@ -160,6 +160,7 @@ pub fn measure(base: &str, model: &str, p: &Params, say: &mut dyn FnMut(&str)) -
         "accept": accept.map(|x| round(x, 3)),
         "runs": p.runs.max(1),
         "decode_runs": decode.iter().map(|x| round(f(&x["decode_tps"]), 2)).collect::<Vec<_>>(),
+        "prefill_runs": prefill.iter().map(|x| round(f(&x["prefill_tps"]), 1)).collect::<Vec<_>>(),
     });
     if let Some(m) = out["decode_min_tps"].as_f64() {
         out["decode_min_tps"] = json!(round(m, 1));

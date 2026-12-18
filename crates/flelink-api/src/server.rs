@@ -308,6 +308,13 @@ pub fn new_studio_lan(opts: Options, lan: bool) -> Ctx {
                     st.updates.check_fle2(&config, false);
                     // the open quant database for the Models page: at most once a day, same switch as the update check
                     crate::community::refresh(&st.opts.home, &config);
+                    // models downloaded from Hugging Face that have a newer file there (freshness.rs), once a day
+                    crate::freshness::refresh(
+                        &st.opts.home,
+                        &st.models_dir(),
+                        &config,
+                        &st.hf_token(),
+                    );
                     st.update_by_itself();
                     drop(st);
                     std::thread::sleep(std::time::Duration::from_secs(1800));
@@ -1079,7 +1086,8 @@ impl Studio {
     pub fn state(&self) -> Value {
         let info = self.sysinfo();
         let (os, arch) = crate::engines::os_arch();
-        let models = self.library.lock().unwrap().scan(&self.models_dir());
+        let mut models = self.library.lock().unwrap().scan(&self.models_dir());
+        crate::freshness::mark(&mut models, &self.opts.home);
         json!({
             "app": "fle-studio", "version": self.opts.version, "platform": info["platform"],
             "systemd": cfg!(target_os = "linux") && flelink_core::launch::which("systemctl").is_some(),
@@ -1757,6 +1765,19 @@ impl Studio {
                     "sha256": f["lfs"].get("oid").cloned().unwrap_or(Value::Null)})
             })
             .collect();
+        // what came from where, so a newer file under the same name is noticed later (freshness.rs)
+        let noted: Vec<(String, Option<String>, u64)> = files
+            .iter()
+            .zip(&wanted)
+            .map(|(f, p)| {
+                (
+                    p.clone(),
+                    f["sha256"].as_str().map(String::from),
+                    f["size"].as_u64().unwrap_or(0),
+                )
+            })
+            .collect();
+        crate::freshness::remember(&root.join(&repo), &repo, &revision, &noted);
         let first = wanted[0].rsplit('/').next().unwrap_or(&wanted[0]);
         let title = format!(
             "{} · {}",
@@ -1985,7 +2006,8 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
                 .map_err(|e| ApiError(400, e))
         }),
         ("GET", "/api/models") => {
-            let models = st.library.lock().unwrap().scan(&st.models_dir());
+            let mut models = st.library.lock().unwrap().scan(&st.models_dir());
+            crate::freshness::mark(&mut models, &st.opts.home);
             Ok(json!({"models": models, "extras": st.extras_view()}))
         }
         // the first-run view: models already on this machine, and folders to search (local_servers.rs)

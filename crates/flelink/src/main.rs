@@ -12,6 +12,7 @@ use std::io::Write;
 
 mod plancmd;
 mod statuscmd;
+mod tunecmd;
 mod uninstallcmd;
 
 #[derive(Parser)]
@@ -141,6 +142,22 @@ enum Cmd {
     /// The models FLE Link knows, and whether each fits this machine
     #[command(display_order = 5)]
     Models,
+    /// Find the fastest start settings for a model on this computer (threads, flash attention, prompt batch; nothing
+    /// that changes the answers), each tested A-B-B-A, and save the winner as a recipe of its own
+    #[command(display_order = 5)]
+    Tune {
+        /// a recipe id, a model id or a .gguf file
+        model: String,
+        /// measured runs per block (each block restarts the model)
+        #[arg(long, default_value_t = 3)]
+        runs: usize,
+        /// print the result as JSON
+        #[arg(long)]
+        json: bool,
+        /// start a recipe from a URL or a file without asking
+        #[arg(long)]
+        yes: bool,
+    },
     /// Delete a downloaded model (all its parts) from the models folder; one added by path only leaves the list
     #[command(display_order = 5)]
     Rm {
@@ -1070,6 +1087,24 @@ fn run() -> Result<()> {
             Ok(())
         }
         Some(Cmd::Rm { model, yes }) => modelscmd::rm(&home, &model, yes),
+        Some(Cmd::Tune {
+            model,
+            runs,
+            json,
+            yes,
+        }) => {
+            let r = recipe_to_start(&home, &model, yes)?;
+            // the first start downloads what is missing and says so; the blocks after it start quietly
+            let mut first = true;
+            exit(tunecmd::run(&home, &r, runs, json, &mut |r| {
+                let loud = std::mem::replace(&mut first, false);
+                flow::ensure_and_start_recipe(&home, r, &mut |e| {
+                    if loud {
+                        print_event(&e)
+                    }
+                })
+            })?)
+        }
         Some(Cmd::Inspect { model, json, ctx }) => {
             let m = flelink_core::gguf::read_model(&model)?;
             let sm = m.summary();
