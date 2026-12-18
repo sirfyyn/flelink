@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.30 (2026-12-18)
+
 - **`flelink tune MODEL`** (decision 2289): finds the fastest start settings for a model on this computer and touches
   only settings that do not change the answers (threads where a part runs on the CPU, flash attention, prompt batch).
   Each candidate runs against the best so far in four blocks (A-B-B-A); it is kept only when it writes at least 1 %
