@@ -1073,7 +1073,9 @@ function mountDirect(main, chatId, { seg }) {
   // the loading time of the other model.
   function otherModelMenu(anchor) {
     const cur = store.engine?.model?.id;
-    const models = (store.state?.models || []).filter((m) => m.kind === "model" && m.complete && m.id !== cur);
+    // one entry per file: a link and the file it points to share the id
+    const seen = new Set([cur]);
+    const models = (store.state?.models || []).filter((m) => m.kind === "model" && m.complete && !seen.has(m.id) && seen.add(m.id));
     const items = [{ head: "Answer with another model" }];
     for (const m of models) items.push({ label: m.name, hint: fmt.bytes(m.size), icon: "models", onclick: () => answerWith(m) });
     if (!models.length) items.push({ label: "No other model here yet: get one", icon: "download", onclick: () => navigate("/models") });
@@ -1083,6 +1085,15 @@ function mountDirect(main, chatId, { seg }) {
   async function answerWith(m) {
     if (turn) return;
     try {
+      // one model at a time: the one that runs stops first
+      if (engineUp() || store.engine?.state === "starting") {
+        store.engine = await post("/api/engine/stop");
+        emit("engine");
+        for (let i = 0; i < 60 && !["stopped", "crashed"].includes(store.engine?.state); i += 1) {
+          await new Promise((r) => setTimeout(r, 500));
+          store.engine = await get("/api/engine").catch(() => store.engine);
+        }
+      }
       const st = await withEngine(() => post("/api/engine/start", { model: m.id }));
       if (st?.installing) { toast(st.message); navigate("/engine"); return; }
       if (st && !st.checking) { store.engine = st; emit("engine"); }
@@ -1123,7 +1134,7 @@ function mountDirect(main, chatId, { seg }) {
         statsEl(s),
         h("div", { class: "row" },
           h("button", { class: "btn ghost icon sm", title: "Copy", "aria-label": "Copy", onclick: (e) => copyText(s.content, e.currentTarget) }, icon("copy", "sm")),
-          s !== m ? h("button", { class: "btn ghost sm", title: "Go on with this answer", onclick: () => { switchTo(chat, s); renderMessages(); if (chat.id) save(); } }, "Continue with this") : h("span", { class: "small faint" }, "the chat goes on with this one")));
+          s !== m ? h("button", { class: "btn ghost sm", title: tr("Go on with this answer"), onclick: () => { switchTo(chat, s); renderMessages(); if (chat.id) save(); } }, tr("Continue with this")) : h("span", { class: "small faint" }, tr("the chat goes on with this one"))));
     });
     return h("div", { class: `msg assistant${last ? " last" : ""}`, "data-id": m.id, "data-i": i },
       h("div", { class: "avatar" }, mark(20)),
@@ -1132,7 +1143,7 @@ function mountDirect(main, chatId, { seg }) {
         h("div", { class: "foot" }, h("div", { class: "actions" },
           last ? h("button", { class: "btn ghost icon sm", title: "Ask another model the same question", "aria-label": "Ask another model",
             disabled: !!turn, onclick: (e) => otherModelMenu(e.currentTarget) }, icon("layers", "sm")) : null,
-          h("button", { class: "btn ghost sm", onclick: () => { sideBySide = false; renderMessages(); } }, "One at a time")))));
+          h("button", { class: "btn ghost sm", onclick: () => { sideBySide = false; renderMessages(); } }, tr("One at a time"))))));
   }
 
   // Ask again: the new answer is another version next to the old one.

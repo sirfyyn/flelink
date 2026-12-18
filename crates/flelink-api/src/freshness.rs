@@ -130,8 +130,11 @@ fn local_repos(models: &Path) -> Vec<(PathBuf, Local)> {
     out
 }
 
-/// Which local files differ from the same path in the repo's file list.
-pub fn compare(local: &[(String, Option<String>, u64)], tree: &[Value]) -> Vec<String> {
+/// Which local files differ from the same path in the repo's file list, with the repo's SHA-256 of each.
+pub fn compare(
+    local: &[(String, Option<String>, u64)],
+    tree: &[Value],
+) -> Vec<(String, Option<String>)> {
     let mut out = vec![];
     for (path, sha, size) in local {
         let Some(t) = tree.iter().find(|t| t["path"].as_str() == Some(path)) else {
@@ -144,7 +147,7 @@ pub fn compare(local: &[(String, Option<String>, u64)], tree: &[Value]) -> Vec<S
             _ => up_size.is_some_and(|s| s != *size && *size > 0),
         };
         if newer {
-            out.push(path.clone());
+            out.push((path.clone(), up_sha.map(String::from)));
         }
     }
     out
@@ -169,9 +172,11 @@ pub fn refresh(home: &Path, models: &Path, config: &Value, token: &str) {
         let Ok(tree) = crate::hf::tree(&repo, &revision, token) else {
             continue;
         };
-        for path in compare(&files, &tree) {
-            newer.push(json!({"repo": repo, "revision": revision, "file": path,
-                "path": dir.join(&path).to_string_lossy()}));
+        for (path, sha) in compare(&files, &tree) {
+            newer.push(
+                json!({"repo": repo, "revision": revision, "file": path, "sha256": sha,
+                "path": dir.join(&path).to_string_lossy()}),
+            );
         }
     }
     if let Some(d) = f.parent() {
@@ -200,7 +205,25 @@ pub fn mark(models: &mut [Value], home: &Path) {
         return;
     }
     for m in models.iter_mut() {
-        if let Some(n) = list.iter().find(|n| n["path"] == m["path"]) {
+        // an entry whose file was updated since (its note has the repo's hash now) is current again
+        let current = |n: &Value| {
+            let (Some(path), Some(up)) = (m["path"].as_str(), n["sha256"].as_str()) else {
+                return false;
+            };
+            // the note sits in the repo's folder, which a file in a subfolder of the repo is deeper in
+            let file = n["file"].as_str().unwrap_or("");
+            let repo_dir = path
+                .replace('\\', "/")
+                .strip_suffix(file)
+                .map(PathBuf::from);
+            let note = repo_dir.and_then(|d| read_json(&d.join(SOURCE)));
+            note.is_some_and(|s| {
+                s["files"][file]["sha256"]
+                    .as_str()
+                    .is_some_and(|h| h.eq_ignore_ascii_case(up))
+            })
+        };
+        if let Some(n) = list.iter().find(|n| n["path"] == m["path"] && !current(n)) {
             if let Some(o) = m.as_object_mut() {
                 let mut x = Map::new();
                 x.insert("repo".into(), n["repo"].clone());
@@ -228,7 +251,8 @@ mod tests {
             ("c.gguf".to_string(), None, 4),                    // no hash noted, other size
             ("gone.gguf".to_string(), None, 4), // not in the repo any more: says nothing
         ];
-        assert_eq!(compare(&local, &tree), ["b.gguf", "c.gguf"]);
+        let got: Vec<String> = compare(&local, &tree).into_iter().map(|x| x.0).collect();
+        assert_eq!(got, ["b.gguf", "c.gguf"]);
     }
 
     #[test]

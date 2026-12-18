@@ -449,10 +449,12 @@ fn stage_zero_plumbing_matches_the_python_studio() {
             std::fs::read_to_string(hr.join("settings.json")),
             std::fs::read_to_string(hp.join("settings.json")),
         );
-        let (fa, fb) = (
+        let (mut fa, fb) = (
             serde_json::from_str::<Value>(&fa.unwrap()).unwrap(),
             serde_json::from_str::<Value>(&fb.unwrap()).unwrap(),
         );
+        // settings only FLE Link has (harness::RUST_ONLY_SETTINGS)
+        drop_rust_only(&mut fa, &fb);
         assert_eq!(fa, fb, "[{variant}] settings.json on disk differs");
         assert_eq!(
             fa.as_object().unwrap().keys().collect::<Vec<_>>(),

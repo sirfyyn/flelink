@@ -700,7 +700,7 @@ fn print_recipes(home: &std::path::Path, for_use: Option<&str>) {
             "agents" | "tools" => "agent".to_string(),
             _ => u,
         };
-        all.retain(|r| r.uses().iter().any(|x| *x == u));
+        all.retain(|r| r.uses().contains(&u));
         if all.is_empty() {
             println!("No recipe is marked for \"{u}\". Uses: images, code, agent, knowledge, quick, open.");
             return;
