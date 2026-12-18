@@ -23,6 +23,10 @@ getrandom = "0.2"
 [target."cfg(unix)".dependencies]
 libc = "0.2"
 
+# keep the computer awake during a download or an answer (awake.rs)
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_Power"] }
+
 # SHA-256 of model files (downloads, files found elsewhere): on ARM the hardware instructions through the asm backend,
 # 2.2 GB/s instead of 0.2 GB/s on an M2 (it does not build with MSVC, so not on Windows; x86 finds SHA-NI by itself)
 [target.'cfg(all(target_arch = "aarch64", not(target_os = "windows")))'.dependencies]

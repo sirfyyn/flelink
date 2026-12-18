@@ -2,6 +2,7 @@ mod benchcmd;
 mod code;
 mod demo;
 mod mcp;
+mod modelscmd;
 mod tui;
 
 use anyhow::Result;
@@ -11,6 +12,7 @@ use std::io::Write;
 
 mod plancmd;
 mod statuscmd;
+mod tunecmd;
 mod uninstallcmd;
 
 #[derive(Parser)]
@@ -140,12 +142,41 @@ enum Cmd {
     /// The models FLE Link knows, and whether each fits this machine
     #[command(display_order = 5)]
     Models,
+    /// Find the fastest start settings for a model on this computer (threads, flash attention, prompt batch; nothing
+    /// that changes the answers), each tested A-B-B-A, and save the winner as a recipe of its own
+    #[command(display_order = 5)]
+    Tune {
+        /// a recipe id, a model id or a .gguf file
+        model: String,
+        /// measured runs per block (each block restarts the model)
+        #[arg(long, default_value_t = 3)]
+        runs: usize,
+        /// print the result as JSON
+        #[arg(long)]
+        json: bool,
+        /// start a recipe from a URL or a file without asking
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Delete a downloaded model (all its parts) from the models folder; one added by path only leaves the list
+    #[command(display_order = 5)]
+    Rm {
+        /// its name as `flelink models` shows it, its file name, or a part of the name
+        model: String,
+        /// delete without asking
+        #[arg(long, short)]
+        yes: bool,
+    },
     /// Plugins in <data>/plugins: the engines and recipes each one brings
     #[command(display_order = 13)]
     Plugins,
     /// Recipes: a model with its engine and start settings (built in, in <data>/recipes, or from a plugin)
     #[command(display_order = 6)]
-    Recipes,
+    Recipes {
+        /// only the ones good for this: images, code, agent, knowledge, quick, open
+        #[arg(long = "for", value_name = "USE")]
+        for_use: Option<String>,
+    },
     /// Print a recipe as TOML, to share it or to save a changed copy in <data>/recipes
     #[command(display_order = 16)]
     Recipe {
@@ -659,9 +690,22 @@ fn run_config(config: Option<String>, json: bool, action: ConfigAction) -> Resul
 }
 
 /// Exit with `code` unless it is 0.
-fn print_recipes(home: &std::path::Path) {
+fn print_recipes(home: &std::path::Path, for_use: Option<&str>) {
     let s = system::detect(home);
-    let (all, problems) = flelink_core::recipe::load_all(home);
+    let (mut all, problems) = flelink_core::recipe::load_all(home);
+    if let Some(u) = for_use.map(|u| u.trim().to_lowercase()) {
+        let u = match u.as_str() {
+            "image" | "vision" | "pictures" => "images".to_string(),
+            "coding" | "programming" => "code".to_string(),
+            "agents" | "tools" => "agent".to_string(),
+            _ => u,
+        };
+        all.retain(|r| r.uses().contains(&u));
+        if all.is_empty() {
+            println!("No recipe is marked for \"{u}\". Uses: images, code, agent, knowledge, quick, open.");
+            return;
+        }
+    }
     let w = all.iter().map(|r| r.id.len()).max().unwrap_or(22).max(22);
     for r in &all {
         let fit = if r.model.size > 0 {
@@ -688,8 +732,14 @@ fn print_recipes(home: &std::path::Path) {
         } else {
             format!("  · {}", r.license)
         };
+        let uses = r.uses();
+        let uses = if uses.is_empty() {
+            String::new()
+        } else {
+            format!("  [{}]", uses.join(", "))
+        };
         println!(
-            "{:<w$} {:>9}  {:<8} {}{}{}{}{}",
+            "{:<w$} {:>9}  {:<8} {}{}{}{}{}{}",
             r.id,
             if r.model.size > 0 {
                 system::gib(r.model.size)
@@ -699,6 +749,7 @@ fn print_recipes(home: &std::path::Path) {
             fit,
             r.title,
             if in_ram { "  [experts in RAM]" } else { "" },
+            uses,
             license,
             if have { "  [downloaded]" } else { "" },
             from,
@@ -969,8 +1020,8 @@ fn run() -> Result<()> {
                 Err(e) => anyhow::bail!("{e}"),
             }
         }
-        Some(Cmd::Recipes) => {
-            print_recipes(&home);
+        Some(Cmd::Recipes { for_use }) => {
+            print_recipes(&home, for_use.as_deref());
             Ok(())
         }
         Some(Cmd::Plugins) => {
@@ -1032,7 +1083,27 @@ fn run() -> Result<()> {
                     m.note
                 );
             }
+            modelscmd::list_local(&home);
             Ok(())
+        }
+        Some(Cmd::Rm { model, yes }) => modelscmd::rm(&home, &model, yes),
+        Some(Cmd::Tune {
+            model,
+            runs,
+            json,
+            yes,
+        }) => {
+            let r = recipe_to_start(&home, &model, yes)?;
+            // the first start downloads what is missing and says so; the blocks after it start quietly
+            let mut first = true;
+            exit(tunecmd::run(&home, &r, runs, json, &mut |r| {
+                let loud = std::mem::replace(&mut first, false);
+                flow::ensure_and_start_recipe(&home, r, &mut |e| {
+                    if loud {
+                        print_event(&e)
+                    }
+                })
+            })?)
         }
         Some(Cmd::Inspect { model, json, ctx }) => {
             let m = flelink_core::gguf::read_model(&model)?;
@@ -1256,7 +1327,7 @@ fn run() -> Result<()> {
             Ok(())
         }
         Some(Cmd::Run { model: None, .. }) => {
-            print_recipes(&home);
+            print_recipes(&home, None);
             Ok(())
         }
         Some(Cmd::Run {

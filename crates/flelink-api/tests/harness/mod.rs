@@ -305,6 +305,25 @@ pub const KEEP: [&str; 7] = [
     "x-fle-session",
 ];
 
+/// Top-level settings the Python Studio never had; left out of the comparison when its answer lacks them.
+pub const RUST_ONLY_SETTINGS: [&str; 2] = ["notify", "keep_awake"];
+
+/// Leave the FLE-Link-only settings out of `x` where `y` (Python's) does not have them, at the top level of a settings
+/// object or of a state's `settings` section.
+pub fn drop_rust_only(x: &mut Value, y: &Value) {
+    let (Some(xo), Some(yo)) = (x.as_object_mut(), y.as_object()) else {
+        return;
+    };
+    for k in RUST_ONLY_SETTINGS {
+        if !yo.contains_key(k) {
+            xo.shift_remove(k);
+        }
+    }
+    if let (Some(xs), Some(ys)) = (xo.get_mut("settings"), yo.get("settings")) {
+        drop_rust_only(xs, ys);
+    }
+}
+
 pub fn compare(label: &str, a: &Resp, b: &Resp, ta: &str, tb: &str) {
     assert_eq!(
         a.status, b.status,
@@ -326,7 +345,9 @@ pub fn compare(label: &str, a: &Resp, b: &Resp, ta: &str, tb: &str) {
             )
             .unwrap()
         };
-        let (x, y): (Value, Value) = (canon(norm(&a.body)), canon(norm(&b.body)));
+        let (mut x, y): (Value, Value) = (canon(norm(&a.body)), canon(norm(&b.body)));
+        // settings only FLE Link has (Nr. 2289: notifications, keep awake); everything both have stays compared
+        drop_rust_only(&mut x, &y);
         assert_eq!(x, y, "[{label}] JSON body differs");
     } else {
         // the name first (D11): an empty token would otherwise be put between every two letters

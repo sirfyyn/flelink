@@ -99,7 +99,8 @@ fn state_and_the_embedded_page_match_the_python_studio() {
         y.as_object().unwrap().keys().collect::<Vec<_>>(),
         "state keys and their order"
     );
-    let (x, y) = (scrub(x), scrub(y));
+    let (mut x, y) = (scrub(x), scrub(y));
+    drop_rust_only(&mut x, &y);
     for k in x.as_object().unwrap().keys() {
         assert_eq!(x[k], y[k], "state section {k}");
     }

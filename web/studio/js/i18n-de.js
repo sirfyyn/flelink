@@ -1,6 +1,34 @@
 // The German words of the Studio (i18n.js). Keys are the English texts exactly as the page shows them; texts with a
 // number or a path in them are in DE_PATTERNS. Missing entries stay English, so a new English text never breaks a page.
 export const DE = {
+  // QoL round 5 (notifications, keep awake, recipes by use, newer versions, another model; 18 Dec 2026)
+  "The model is ready": "Das Modell ist bereit",
+  "The model did not start": "Das Modell ist nicht gestartet",
+  "The model stopped unexpectedly": "Das Modell hat unerwartet aufgehört",
+  "Download finished": "Download fertig",
+  "Download failed": "Download fehlgeschlagen",
+  "A tool waits for your OK": "Ein Werkzeug wartet auf dein OK",
+  "The answer is ready": "Die Antwort ist fertig",
+  "The answer failed": "Die Antwort ist fehlgeschlagen",
+  "Notify me when a model is ready, a download is done or a long answer is written while FLE Link is in the background": "Benachrichtigen, wenn ein Modell bereit ist, ein Download fertig ist oder eine lange Antwort geschrieben ist, während FLE Link im Hintergrund liegt",
+  "Keep the computer awake while a model downloads or writes an answer": "Den Rechner wach halten, während ein Modell lädt oder eine Antwort schreibt",
+  "Good for": "Gut für",
+  "All": "Alle",
+  "Reads images": "Liest Bilder",
+  "Knows the most": "Weiß am meisten",
+  "Answers quickly": "Antwortet schnell",
+  "Does not refuse": "Verweigert nicht",
+  "Agents and tools": "Agenten und Werkzeuge",
+  "None of these fits this computer. The expert view shows them all.": "Keins davon passt auf diesen Rechner. Die Expertenansicht zeigt alle.",
+  "Newer version on Hugging Face": "Neuere Fassung auf Hugging Face",
+  "Ask another model the same question": "Ein anderes Modell dasselbe fragen",
+  "Show the answers side by side": "Die Antworten nebeneinander zeigen",
+  "Answer with another model": "Mit einem anderen Modell antworten",
+  "No other model here yet: get one": "Noch kein anderes Modell hier: eins holen",
+  "Go on with this answer": "Mit dieser Antwort weitermachen",
+  "Continue with this": "Damit weiter",
+  "the chat goes on with this one": "der Chat geht mit dieser weiter",
+  "One at a time": "Eine nach der anderen",
   "Measured by others on this GPU": "Auf dieser GPU von anderen gemessen",
   "Measured by others": "Von anderen gemessen",
   "Shared with flelink bench --share; flelink.run/quants": "Geteilt mit flelink bench --share; flelink.run/quants",
@@ -997,6 +1025,12 @@ export const DE_PATTERNS = [
   [/^Missing: (.*)\. Install an engine on the Engine page or enter the folder above\.$/, "Fehlt: $1. Installiere eine Engine auf der Engine-Seite oder trag oben den Ordner ein."],
   [/^The recipe was made with (.*)\. Point this at your copy\.$/, "Das Rezept wurde mit $1 gemacht. Richte das hier auf deine Kopie."],
 
+  [/^Update (.*)\?$/, "$1 aktualisieren?"],
+  [/^(.*) has a newer (.*)\. FLE Link deletes the file here \((.*)\) and downloads the new one\.$/, "$1 hat eine neuere $2. FLE Link löscht die Datei hier ($3) und lädt die neue."],
+  [/^Downloading the new (.*)$/, "Lade die neue $1"],
+  [/^Loading (.*); then it answers the same question$/, "Lade $1; danach beantwortet es dieselbe Frage"],
+  [/^(.*) did not start: (.*)$/, "$1 ist nicht gestartet: $2"],
+  [/^(.*) did not start$/, "$1 ist nicht gestartet"],
 ];
 
 export const T = DE;

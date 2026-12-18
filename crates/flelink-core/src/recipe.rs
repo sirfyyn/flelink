@@ -28,6 +28,11 @@ pub struct Recipe {
     /// before the download and at every start. Empty: the lists point to the model page.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub license: String,
+    /// What it is good for, so a list can be filtered by it (`uses = ["code", "agent"]`): `code`, `agent`, `knowledge`
+    /// (a very large model that knows more), `quick` (thinks little, answers soon), `open` (does not refuse). `images`
+    /// comes from `[mmproj]` by itself (`Recipe::uses()`). Unknown words are kept and shown as they are.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uses: Vec<String>,
     pub model: ModelSpec,
     /// A small model the engine drafts tokens with (speculative decoding); downloaded with the model, its path is
     /// `{draft}` in `run.args` (`args = ["-md", "{draft}", ...]`).
@@ -426,6 +431,15 @@ impl ChatSpec {
 }
 
 impl Recipe {
+    /// What it is good for: the `uses` of the file, plus `images` when it has an image part.
+    pub fn uses(&self) -> Vec<String> {
+        let mut u = self.uses.clone();
+        if self.mmproj.is_some() && !u.iter().any(|x| x == "images") {
+            u.insert(0, "images".into());
+        }
+        u
+    }
+
     /// Read and check a recipe from TOML text.
     pub fn parse(text: &str, source: &str) -> Result<Recipe> {
         let mut r: Recipe =
@@ -1194,6 +1208,12 @@ fn builtin_catalog() -> Vec<Recipe> {
                 // the catalog's notes are one plain sentence already
                 summary: m.note.into(),
                 license: m.license.into(),
+                // the small Llamas answer at once; the big FLE quants know a lot and call tools
+                uses: if m.id.starts_with("fle-") {
+                    vec!["code".into(), "agent".into(), "knowledge".into()]
+                } else {
+                    vec!["quick".into()]
+                },
                 model: ModelSpec {
                     repo: m.repo.into(),
                     revision: "main".into(),

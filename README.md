@@ -57,12 +57,14 @@ flelink run ./file.gguf  # the same with a GGUF file you already have (parts and
 flelink ask MODEL "…"    # one question, then everything is cleaned up
 flelink studio           # browser interface on http://127.0.0.1:8642
 flelink system           # what this machine can do, and which engine fits
-flelink models           # known models and whether each fits
-flelink recipes          # every recipe (built in, yours, from plugins) and whether it fits
+flelink models           # known models and whether each fits, then what is on this computer and how big
+flelink rm NAME          # delete a downloaded model (asks once)
+flelink recipes          # every recipe (built in, yours, from plugins) and whether it fits; --for images|code|agent|…
 flelink doctor MODEL     # check model, engine, memory, disk
 flelink connect          # the settings for Claude Code, Codex, OpenCode, pi
 flelink status           # what the running model is doing: speed, context, memory
 flelink bench MODEL      # measure it here; --share offers the result to the open quant database (flelink.run/quants)
+flelink tune MODEL       # find the fastest start settings here (nothing that changes answers), saved as MODEL-tuned
 flelink service on       # start FLE Link at login, with the last model
 flelink update           # install the newest FLE Link (checked against the signed release list)
 flelink uninstall        # remove FLE Link again (--keep-models keeps the models)

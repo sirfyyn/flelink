@@ -38,6 +38,8 @@ pub fn defaults() -> Map<String, Value> {
         "attach_auto": false,
         "last_model": "",
         "theme": "system",
+        "notify": true,
+        "keep_awake": true,
         "updates": {"check": true, "prereleases": false, "dismissed": "", "dismissed_engines": ""}
     }) else {
         unreachable!()
@@ -191,10 +193,17 @@ impl Config {
                 }
             }
         }
-        Config {
+        let c = Config {
             path: path.to_path_buf(),
             data,
-        }
+        };
+        c.apply();
+        c
+    }
+
+    /// Settings that act outside the settings file: whether downloads and answers keep the computer awake.
+    fn apply(&self) {
+        flelink_core::awake::set_wanted(self.data.get("keep_awake") != Some(&Value::Bool(false)));
     }
 
     pub fn get(&self, dotted: &str) -> Option<&Value> {
@@ -213,6 +222,7 @@ impl Config {
 
     pub fn update(&mut self, patch: &Map<String, Value>) -> Result<Value, String> {
         self.data = merge(&self.data, patch, true)?;
+        self.apply();
         self.save().map_err(|e| e.to_string())?;
         Ok(self.public())
     }

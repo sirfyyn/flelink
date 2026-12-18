@@ -436,6 +436,30 @@ impl Library {
         if !delete_files {
             return Ok(());
         }
+        // a link FLE Link made in the models folder (a recipe for a file it found, `flelink run ./x.gguf`): the link
+        // goes, the file it points to stays, so another entry of the same file is not emptied with it
+        let own = Path::new(&mp);
+        let is_link =
+            |p: &Path| std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink());
+        if is_link(own) {
+            let root = py_resolve(models_dir);
+            let parent_in_root = own
+                .parent()
+                .map(py_resolve)
+                .is_some_and(|d| d.ancestors().any(|a| a == root));
+            if !parent_in_root {
+                return Err(LibError::Invalid(
+                    "Only files inside the models folder are deleted; files you added by path stay"
+                        .into(),
+                ));
+            }
+            for p in split_parts(own) {
+                if is_link(&p) {
+                    let _ = std::fs::remove_file(p);
+                }
+            }
+            return Ok(());
+        }
         let root = py_resolve(models_dir);
         let first = py_resolve(Path::new(&mp));
         if !first.ancestors().skip(1).any(|a| a == root) {
@@ -459,6 +483,30 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 18 Dec 2026: deleting a recipe's link to a downloaded file deleted the file, so the download's own entry was empty.
+    #[cfg(unix)]
+    #[test]
+    fn deleting_a_link_keeps_the_file_it_points_to() {
+        let root = std::env::temp_dir().join(format!("lib-link-{}", std::process::id()));
+        let models = root.join("models");
+        std::fs::create_dir_all(models.join("org__Repo")).unwrap();
+        std::fs::create_dir_all(models.join("local__x")).unwrap();
+        let real = models.join("org__Repo").join("Some-Model-Q4_K_M.gguf");
+        std::fs::write(&real, b"GGUF").unwrap();
+        let link = models.join("local__x").join("Some-Model-Q4_K_M.gguf");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let mut lib = Library::new(&root);
+        lib.remove(&models, &link.to_string_lossy(), true)
+            .ok()
+            .unwrap();
+        assert!(real.exists(), "the file the link pointed to stays");
+        assert!(
+            std::fs::symlink_metadata(&link).is_err(),
+            "the link is gone"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     /// Tess' four files (13 Dec 2026): one model, three side files, and the model named after its recipe.
     #[test]

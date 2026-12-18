@@ -3,6 +3,7 @@ title = "DeepSeek-V4.1-Flash ISTA IQ2_XXS (FLE, exact, experts in a RAM store)"
 name = "DeepSeek V4.1 Flash, exact"
 summary = "DeepSeek V4.1 Flash, exact: the experts come from a store in RAM."
 note = "On one 32 GB GPU with 120 GB RAM (RTX PRO 4500), exact (no cache bonus, fixed GPU cache): 37.6 tok/s decode by hand, 37.2 through FLE Link (FLE v1.2.5, 5 Nov 2026). FLE keeps 90 GB of experts in a RAM store that the usage profile fills at start (about 18 s; ready after that), the rest is read from NVMe. Needs FLE v1.2.5 or newer and about 255 GB on a fast NVMe."
+uses = ["code", "agent", "knowledge"]
 
 [model]
 repo = "ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF"

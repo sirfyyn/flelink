@@ -4,6 +4,7 @@
 
 pub mod adapter;
 pub mod assets;
+pub mod awake;
 pub mod bench;
 pub mod catalog;
 pub mod chat;
@@ -17,6 +18,7 @@ pub mod fitcheck;
 pub mod gguf;
 pub mod launch;
 pub mod locate;
+pub mod notify;
 pub mod orphans;
 pub mod plan;
 pub mod plugin;

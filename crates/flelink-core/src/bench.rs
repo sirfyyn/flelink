@@ -160,6 +160,7 @@ pub fn measure(base: &str, model: &str, p: &Params, say: &mut dyn FnMut(&str)) -
         "accept": accept.map(|x| round(x, 3)),
         "runs": p.runs.max(1),
         "decode_runs": decode.iter().map(|x| round(f(&x["decode_tps"]), 2)).collect::<Vec<_>>(),
+        "prefill_runs": prefill.iter().map(|x| round(f(&x["prefill_tps"]), 1)).collect::<Vec<_>>(),
     });
     if let Some(m) = out["decode_min_tps"].as_f64() {
         out["decode_min_tps"] = json!(round(m, 1));
@@ -261,6 +262,8 @@ pub fn served_model_path(base: &str) -> Option<std::path::PathBuf> {
 /// Measure `t` and build the whole record (with a `local` part that [`public`] drops). `say` gets "Measuring …" first,
 /// then each step.
 pub fn record(sys: &SysInfo, t: &Target, p: &Params, say: &mut dyn FnMut(&str)) -> Result<Value> {
+    // a measurement (and `flelink tune`, which makes many) must not be cut by the computer going to sleep
+    let _awake = crate::awake::hold("FLE Link is measuring a model");
     let props: Value = get_ok(&t.base, "/props")
         .and_then(|r| r.json().ok())
         .unwrap_or(json!({}));

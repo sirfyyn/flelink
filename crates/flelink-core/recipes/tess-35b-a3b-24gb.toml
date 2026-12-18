@@ -12,6 +12,7 @@ license = "Apache-2.0"
 # 0,0576 gegen unsloth UD-IQ4_XS 0,0643 (10 % naeher), mit unsloths 4-Bit-Tabelle 0,0628 (gleichauf, Text K schlechter).
 # Benchmarks gepaart nicht signifikant verschieden.
 note = "Tess for 24 GB and 16 GB cards: Qwen4-35B-A3B with the refusal direction removed from the weights, as our own mixed quant (routed experts IQ4_XS, hyper-connections F16, everything else Q8_0, importance matrix) with our own MTP draft head (MTP v2). With 24 GB everything runs on the card: 244.0 tok/s decode on agent tasks (24 GB memory limit simulated on a 32 GB card), +25 % over Qwen's own MTP head. With 16 GB the routed experts stay in system memory with a 9.5 GB expert cache on the card: 76.1 tok/s on an RTX PRO 2000 (+15 %). The vision projector runs on the CPU (vision works, 87.0 % on 900 MMMU/ChartQA questions). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. The separate n-gram (PLE) table is read from your disk, so put the models folder on a fast NVMe. Needs FLE v1.5.0 or newer. Licence: Apache-2.0, see the model page."
+uses = ["code", "agent", "open"]
 
 [model]
 repo = "sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF"

@@ -13,6 +13,7 @@ import { clear, confirmDialog, copyText, fmt, h, icon, mark, meter, openMenu, sp
 import { loopGuardOn, repeatsItself } from "./loop-guard.js";
 import { createLivePanel } from "./live-panel.js";
 import { tr } from "./i18n.js";
+import { notifyAway } from "./notify.js";
 import { recommended, smallest } from "./pick.js";
 import { bestText, downloadTime, g, greeting, intent, progressLine } from "./guide.js";
 
@@ -105,6 +106,7 @@ function mountDirect(main, chatId, { seg }) {
   let chat = newChat();
   let streaming = null; // the message that is being written right now
   let turn = null; // the whole answer: streaming, running tools, streaming again. {ctrl}
+  let sideBySide = false; // versions of an answer by different models next to each other (sideBySideEl)
   let pinned = true;
   // the guide (guide.js) across redraws of the welcome: the recipes, the one that fits, whether the greeting was typed.
   // Up here because the welcome draws before the functions below run their first line.
@@ -611,7 +613,20 @@ function mountDirect(main, chatId, { seg }) {
     renderMessages();
     scrollBottom(true);
     save();
-    runTurn(asst);
+    runTurn(asst).then(() => offerBench(asst));
+  }
+
+  // after the first answer the guide brought: once, the offer to measure this computer for the open quant database
+  function offerBench(asst) {
+    let offered = false;
+    try { offered = localStorage.getItem("fle.guide.bench") === "1"; } catch { /* private window: offer it */ }
+    if (offered || asst.error || asst.stopped || turn || !engineUp()) return;
+    try { localStorage.setItem("fle.guide.bench", "1"); } catch { /* fine */ }
+    const v = view();
+    addChild(chat, v.path[v.path.length - 1], { role: "assistant", guide: true, model: "FLE Link", content: g().bench, t: nowSec(), actions: [{ kind: "bench" }] });
+    renderMessages();
+    scrollBottom();
+    save();
   }
 
   // The first run: three ways to a model (Max 04.11.2026). A model that fits, one already on this machine (found in the
@@ -719,6 +734,10 @@ function mountDirect(main, chatId, { seg }) {
     }
     const isLive = streaming && streaming.msg === m;
     if (isLive) { streaming.els = {}; streaming.shape = shapeOf(streaming); }
+    // the versions of this answer by different models, next to each other (Ask another model)
+    const sibs = siblingsOf(m, v.idx);
+    const byModels = sibs.length > 1 && new Set(sibs.map((s) => s.model || "")).size > 1;
+    if (byModels && sideBySide && !isLive && !turn) return sideBySideEl(m, sibs, i, last);
     // the answer goes on after a tool call; FLE Link's own lines and the model's answer are two speakers, each with a head
     const parent = v.idx.byId.get(m.parent);
     const cont = parent?.role === "assistant" && !!parent.guide === !!m.guide;
@@ -742,6 +761,10 @@ function mountDirect(main, chatId, { seg }) {
       if (acts.length) body.append(h("div", { class: "row wrap guide-actions" }, h("button", { class: "btn primary guide-dl", onclick: () => guideDownload(guide.best) },
         icon("download", "sm"), t.load(guide.best.name || guide.best.title, fmt.bytes(guide.best.download || guide.best.size)))));
       body.append(guideLiveEl());
+      if ((m.actions || []).some((a) => a.kind === "bench")) {
+        body.append(h("div", { class: "row wrap guide-actions" }, h("button", { class: "btn", onclick: () => navigate("/engine#bench") },
+          icon("live", "sm"), t.benchBtn)));
+      }
     }
     if (m.error) body.append(errorCallout(m.error));
     // tr(): the page walk skips .msg, so the header time and this note stayed English (12 Dec 2026)
@@ -754,6 +777,10 @@ function mountDirect(main, chatId, { seg }) {
         h("button", { class: "btn ghost icon sm", title: "Copy", "aria-label": "Copy", onclick: (e) => copyText(m.content, e.currentTarget) }, icon("copy", "sm")),
         last && !m.guide ? h("button", { class: "btn ghost icon sm", title: "Answer again (keeps this answer as another version)", "aria-label": "Regenerate",
           disabled: !!turn, onclick: () => regenerate() }, icon("refresh", "sm")) : null,
+        last && !m.guide && !store.engine?.service ? h("button", { class: "btn ghost icon sm", title: "Ask another model the same question", "aria-label": "Ask another model",
+          disabled: !!turn, onclick: (e) => otherModelMenu(e.currentTarget) }, icon("layers", "sm")) : null,
+        byModels ? h("button", { class: "btn ghost icon sm", title: "Show the answers side by side", "aria-label": "Side by side",
+          onclick: () => { sideBySide = true; renderMessages(); } }, icon("grid", "sm")) : null,
         h("button", { class: "btn ghost icon sm", title: "Delete this message and what follows", "aria-label": "Delete", disabled: !!turn, onclick: () => removeMsg(m) }, icon("trash", "sm")))));
     }
     return h("div", { class: `msg assistant${m.guide ? " guide" : ""}${last ? " last" : ""}${cont ? " cont" : ""}`, "data-id": m.id, "data-i": i },
@@ -1041,6 +1068,84 @@ function mountDirect(main, chatId, { seg }) {
     await runTurn(asst);
   }
 
+  // Ask another model the same question: FLE Link loads it, its answer becomes another version of this one, and the
+  // versions by different models show side by side. One model at a time, so it works on any computer; the switch costs
+  // the loading time of the other model.
+  function otherModelMenu(anchor) {
+    const cur = store.engine?.model?.id;
+    // one entry per file: a link and the file it points to share the id
+    const seen = new Set([cur]);
+    const models = (store.state?.models || []).filter((m) => m.kind === "model" && m.complete && !seen.has(m.id) && seen.add(m.id));
+    const items = [{ head: "Answer with another model" }];
+    for (const m of models) items.push({ label: m.name, hint: fmt.bytes(m.size), icon: "models", onclick: () => answerWith(m) });
+    if (!models.length) items.push({ label: "No other model here yet: get one", icon: "download", onclick: () => navigate("/models") });
+    openMenu(anchor, items);
+  }
+
+  async function answerWith(m) {
+    if (turn) return;
+    try {
+      // one model at a time: the one that runs stops first
+      if (engineUp() || store.engine?.state === "starting") {
+        store.engine = await post("/api/engine/stop");
+        emit("engine");
+        for (let i = 0; i < 60 && !["stopped", "crashed"].includes(store.engine?.state); i += 1) {
+          await new Promise((r) => setTimeout(r, 500));
+          store.engine = await get("/api/engine").catch(() => store.engine);
+        }
+      }
+      const st = await withEngine(() => post("/api/engine/start", { model: m.id }));
+      if (st?.installing) { toast(st.message); navigate("/engine"); return; }
+      if (st && !st.checking) { store.engine = st; emit("engine"); }
+      toast(`Loading ${m.name}; then it answers the same question`);
+      if (!await untilReady(!!st?.checking)) {
+        toast(`${m.name} did not start${store.engine?.error ? `: ${store.engine.error}` : ""}`, "bad", 8000);
+        return;
+      }
+      sideBySide = true;
+      await regenerate();
+    } catch (e) { toast(e.message, "bad", 8000); }
+  }
+
+  // until the model is loaded; false when it stopped. A recipe whose files are checked first stays "stopped" meanwhile.
+  async function untilReady(checking) {
+    const end = Date.now() + 30 * 60 * 1000;
+    let started = !checking;
+    while (Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const e = await get("/api/engine").catch(() => null);
+      if (!e) continue;
+      store.engine = e;
+      emit("engine");
+      if (["ready", "attached"].includes(e.state)) return true;
+      if (e.state === "starting") started = true;
+      if (started && ["stopped", "crashed"].includes(e.state)) return false;
+    }
+    return false;
+  }
+
+  function sideBySideEl(m, sibs, i, last) {
+    const cols = sibs.map((s) => {
+      const md = h("div", { class: "md" });
+      md.innerHTML = s.content ? renderMarkdown(s.content) : '<p class="faint">(no text)</p>';
+      return h("div", { class: `sbs-col${s === m ? " on" : ""}` },
+        h("div", { class: "who" }, s.model || "Assistant"),
+        s.error ? errorCallout(s.error) : md,
+        statsEl(s),
+        h("div", { class: "row" },
+          h("button", { class: "btn ghost icon sm", title: "Copy", "aria-label": "Copy", onclick: (e) => copyText(s.content, e.currentTarget) }, icon("copy", "sm")),
+          s !== m ? h("button", { class: "btn ghost sm", title: tr("Go on with this answer"), onclick: () => { switchTo(chat, s); renderMessages(); if (chat.id) save(); } }, tr("Continue with this")) : h("span", { class: "small faint" }, tr("the chat goes on with this one"))));
+    });
+    return h("div", { class: `msg assistant${last ? " last" : ""}`, "data-id": m.id, "data-i": i },
+      h("div", { class: "avatar" }, mark(20)),
+      h("div", { class: "body", style: { display: "grid", gap: "8px", minWidth: 0 } },
+        h("div", { class: "side-by-side" }, cols),
+        h("div", { class: "foot" }, h("div", { class: "actions" },
+          last ? h("button", { class: "btn ghost icon sm", title: "Ask another model the same question", "aria-label": "Ask another model",
+            disabled: !!turn, onclick: (e) => otherModelMenu(e.currentTarget) }, icon("layers", "sm")) : null,
+          h("button", { class: "btn ghost sm", onclick: () => { sideBySide = false; renderMessages(); } }, tr("One at a time"))))));
+  }
+
   // Ask again: the new answer is another version next to the old one.
   async function regenerate() {
     if (turn) return;
@@ -1169,6 +1274,10 @@ function mountDirect(main, chatId, { seg }) {
     const s = streaming;
     if (s.thinking) asst.think_s = (performance.now() - s.thinkStart) / 1000;
     const total = (performance.now() - s.t0) / 1000;
+    // a long answer written while the person looked elsewhere (a short one they saw coming)
+    if (total > 20 && !asst.stopped && !(asst.tool_calls || []).length) {
+      notifyAway(store, asst.error ? "The answer failed" : "The answer is ready", (asst.content || asst.error || "").slice(0, 120));
+    }
     if (asst.stats) {
       asst.stats.total_s = total;
       asst.stats.ttft_ms = s.tFirst ? s.tFirst - s.t0 : null;
@@ -1203,6 +1312,7 @@ function mountDirect(main, chatId, { seg }) {
       if (info.confirm) {
         call.status = "waiting";
         repaint(node);
+        notifyAway(store, "A tool waits for your OK", call.name);
         const answer = await waitForApproval(call.id, ctrl.signal);
         if (answer === "deny") {
           call.status = "denied";

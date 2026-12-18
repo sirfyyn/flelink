@@ -325,6 +325,9 @@ pub(super) async fn proxy(
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<bytes::Bytes, std::io::Error>>(16);
     let (meta_tx, meta_rx) = tokio::sync::oneshot::channel::<Upstream>();
     std::thread::spawn(move || {
+        // an answer being written keeps the computer awake (a model list or a health check does not)
+        let _awake = (api.is_some() && method == "POST")
+            .then(|| flelink_core::awake::hold("FLE Link is writing an answer"));
         let url = format!("{}{}", base.trim_end_matches('/'), path_q);
         let agent = crate::http::agent()
             .redirects(0)
