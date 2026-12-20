@@ -3,6 +3,10 @@
 #
 #   curl -fsSL https://flelink.run/install.sh | sh
 #
+# On Linux x64 with an NVIDIA driver of release 580 or newer it installs the FLE 2.0 package (engine, FLE Link 2.0 and the
+# recipes in one folder, below ~/.local/share/fle) and links `flelink`, `fle` and `fle-status` into ~/.local/bin; an FLE Link
+# 0.1.x found there is kept as `flelink-0.1` (it still runs Tess v1). Everywhere else, and with --fle1, it installs FLE
+# Link 0.1.x as before:
 # What it does: downloads ONE file (the `flelink` program for this machine), checks its SHA-256, checks that it starts,
 # puts it in ~/.local/bin, makes sure your shell finds it and tells you how to start. On a machine with a screen it offers
 # the desktop app too (macOS: ~/Applications/FLE Link.app, Linux: an AppImage with a menu entry), also checked against its
@@ -18,16 +22,23 @@ FLE Link installer for macOS and Linux
 
 Options:
   --yes, -y           ask nothing (no desktop app unless --app)
-  --app / --no-app    install the desktop app or not, without asking
+  --app / --no-app    install the desktop app or not, without asking (FLE Link 0.1.x only)
+  --fle2              install the FLE 2.0 package (Linux x64, NVIDIA driver 580 or newer); the default there
+  --fle1              install FLE Link 0.1.x, also where FLE 2.0 would run
   --bin-dir DIR       where the program goes (default ~/.local/bin)
   --no-modify-path    do not add the program's folder to your shell profile
   -h, --help          this text
 
 Environment: FLE_BIN_DIR, FLE_REPO (default sirfyyn/flelink), FLE_URL_BASE (default: the latest release),
-FLE_NO_MODIFY_PATH=1
+FLE_NO_MODIFY_PATH=1, FLE_LINE (1 or 2), FLE2_TAG (default v2.0.0), FLE2_REPO, FLE_DATA_DIR (default ~/.local/share/fle)
 HELP
 }
 
+# the FLE 2.0 release this installer puts in place: raised with every FLE release
+FLE2_TAG="${FLE2_TAG:-v2.0.0}"
+FLE2_REPO="${FLE2_REPO:-sirfyyn/FastLocalExperts}"
+FLE2_DRIVER_MIN=580
+LINE="${FLE_LINE:-auto}"
 REPO="${FLE_REPO:-sirfyyn/flelink}"
 BASE="${FLE_URL_BASE:-}"
 BIN_DIR="${FLE_BIN_DIR:-$HOME/.local/bin}"
@@ -46,6 +57,8 @@ while [ $# -gt 0 ]; do
     --yes|-y) YES=1 ;;
     --app) APP=yes ;;
     --no-app) APP=no ;;
+    --fle2) LINE=2 ;;
+    --fle1) LINE=1 ;;
     --no-modify-path) MODIFY_PATH=0 ;;
     --bin-dir) shift; BIN_DIR="${1:?--bin-dir needs a folder}" ;;
     --bin-dir=*) BIN_DIR="${1#--bin-dir=}" ;;
@@ -77,6 +90,76 @@ if have sha256sum; then sha() { sha256sum "$1" | cut -d' ' -f1; }
 elif have shasum;  then sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 else die "sha256sum or shasum is needed to check the download"; fi
 
+# --- which line: the FLE 2.0 package where it runs, FLE Link 0.1.x everywhere else -------------------------------------------
+driver_major() {
+  have nvidia-smi || return 0
+  nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 | cut -d. -f1 | tr -dc '0-9'
+}
+if [ "$LINE" = auto ]; then
+  LINE=1
+  if [ "$os:$target" = "Linux:x86_64-unknown-linux-gnu" ]; then
+    drv="$(driver_major)"
+    if [ -n "$drv" ] && [ "$drv" -ge "$FLE2_DRIVER_MIN" ]; then LINE=2
+    elif [ -n "$drv" ]; then
+      note "FLE 2.0 needs an NVIDIA driver of release $FLE2_DRIVER_MIN or newer (this one: $drv); installing FLE Link 0.1.x"
+    fi
+  fi
+fi
+[ "$LINE" = 1 ] || [ "$LINE" = 2 ] || die "FLE_LINE is 1 or 2, not $LINE"
+if [ "$LINE" = 2 ] && [ "$os:$target" != "Linux:x86_64-unknown-linux-gnu" ]; then
+  die "the FLE 2.0 package is for Linux x64 and Windows x64 with an NVIDIA GPU; here ($os $arch) use FLE Link 0.1.x (--fle1)"
+fi
+
+install_fle2() {
+  base="https://github.com/$FLE2_REPO/releases/download/$FLE2_TAG"
+  data="${FLE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/fle}"
+  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT INT TERM
+  curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || die "could not reach the FLE $FLE2_TAG release ($base/SHA256SUMS)"
+  file="$(grep -o 'fle-[0-9a-f]*-bin-ubuntu-cuda-[0-9.]*-x64\.tar\.gz' "$tmp/SHA256SUMS" | head -1)"
+  [ -n "$file" ] || die "the FLE $FLE2_TAG release lists no Linux package"
+  say "Downloading $file (FLE ${FLE2_TAG#v}: engine, FLE Link and recipes)"
+  curl -fSL --progress-bar -o "$tmp/$file" "$base/$file" || die "download failed: $base/$file"
+  want="$(grep " $file\$" "$tmp/SHA256SUMS" | cut -d' ' -f1)"
+  got="$(sha "$tmp/$file")"
+  [ -n "$want" ] && [ "$want" = "$got" ] || die "checksum mismatch (wanted $want, got $got); nothing was installed"
+  say "Checksum ok"
+  dir="${file%.tar.gz}"
+  mkdir -p "$tmp/x" "$data"
+  tar -xzf "$tmp/$file" -C "$tmp/x"
+  [ -f "$tmp/x/$dir/flelink" ] && [ -f "$tmp/x/$dir/llama-server" ] || die "the package has no '$dir/flelink' and 'llama-server'"
+  # does it start here? A program that cannot start is not installed (what is there stays as it is)
+  if ! check="$("$tmp/x/$dir/flelink" --version 2>&1)"; then
+    die "FLE Link 2.0 does not start on this machine:
+  $(printf '%s' "$check" | head -3)
+Nothing was installed. Please report this at https://github.com/$REPO/issues with the lines above."
+  fi
+  # the unpacked folder stays whole (FLE Link finds the engine beside it); the same version again replaces its folder
+  [ -d "$data/$dir" ] && mv "$data/$dir" "$tmp/old"
+  mv "$tmp/x/$dir" "$data/$dir"
+  ln -sfn "$dir" "$data/current"
+  say "Installed $data/$dir"
+  mkdir -p "$BIN_DIR"
+  # an FLE Link 0.1.x program in the same place stays usable under another name: it keeps running Tess v1
+  if [ -f "$BIN_DIR/flelink" ] && [ ! -L "$BIN_DIR/flelink" ]; then
+    mv -f "$BIN_DIR/flelink" "$BIN_DIR/flelink-0.1"
+    say "Kept FLE Link 0.1.x as $BIN_DIR/flelink-0.1 (for Tess v1)"
+  fi
+  ln -sf "$data/current/flelink" "$BIN_DIR/flelink"
+  say "Installed $BIN_DIR/flelink ($check)"
+  # `fle` (the same program) and the monitor, unless another program of that name is already there
+  for p in fle fle-status; do
+    [ -e "$data/current/$p" ] || continue
+    if [ ! -e "$BIN_DIR/$p" ] || [ -L "$BIN_DIR/$p" ] || "$BIN_DIR/$p" --version 2>/dev/null | grep -q '^flelink '; then
+      ln -sf "$data/current/$p" "$BIN_DIR/$p"; say "Installed $BIN_DIR/$p"
+    fi
+  done
+}
+
+if [ "$LINE" = 2 ]; then
+  install_fle2
+  APP=no
+else
+# --- FLE Link 0.1.x ------------------------------------------------------------------------------------------------------
 if [ -z "$BASE" ]; then
   # the newest release from the redirect of /releases/latest (no API: its 60 requests an hour per address run out on
   # shared networks), the API only when that gives nothing
@@ -176,6 +259,7 @@ DESKTOP
     fi
   fi
 fi
+fi   # FLE Link 0.1.x
 
 # --- the shell finds the program ------------------------------------------------------------------------------------------
 # One line in the profile of the shell you use, so every new terminal finds `flelink`. This script runs in a process of
@@ -204,10 +288,17 @@ if [ "$on_path" = 0 ] && [ "$MODIFY_PATH" = 1 ]; then
 fi
 
 printf '\nDone. Start with:\n'
+if [ "$LINE" = 2 ]; then
+  printf '  flelink run tess-35b-a3b         Tess v2 on a 32 GB card (24 GB: tess-35b-a3b-24gb, 16 GB: tess-35b-a3b-16gb)\n'
+  printf '  flelink                          the terminal interface\n'
+  printf '  fle-status                       what the engine does, while it runs\n'
+  [ -e "$BIN_DIR/flelink-0.1" ] && printf '  flelink-0.1                      FLE Link 0.1.x, for Tess v1\n'
+else
 printf '  flelink          the terminal interface (first run sets everything up)\n'
 printf '  flelink studio   the browser interface\n'
 printf '  flelink system   what this machine can do\n'
 if [ "$APP" = yes ]; then printf '  the app          FLE Link in Applications / your app menu\n'; fi
+fi
 if [ "$on_path" = 0 ]; then
   if [ -n "$profile" ]; then
     printf '\nNew terminals find flelink. In this terminal, run this once first:\n  export PATH="%s:$PATH"\n' "$BIN_DIR"

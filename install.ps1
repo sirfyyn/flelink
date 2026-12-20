@@ -4,6 +4,10 @@
 # PATH (this window included). Then offers the desktop app (the Studio in its own window): its setup, checked against the
 # release's SHA256SUMS. No administrator rights, no Python, no git.
 # With variables: $env:FLE_APP = 'yes' or 'no' answers the app question; FLE_BIN_DIR, FLE_REPO, FLE_URL_BASE.
+# With an NVIDIA driver of release 580 or newer it installs the FLE 2.0 package instead (engine, FLE Link 2.0 and the recipes
+# in one folder below %LOCALAPPDATA%\FLE, reached through the junction FLE\current, which goes on the user PATH); an FLE
+# Link 0.1.x found in FLELink\bin is kept as flelink-0.1.exe (it still runs Tess v1). $env:FLE_LINE = '1' or '2' chooses
+# the line, $env:FLE2_TAG the FLE release (default below), $env:FLE_DATA_DIR the folder.
 param([string]$BinDir = $(if ($env:FLE_BIN_DIR) { $env:FLE_BIN_DIR } else { Join-Path $env:LOCALAPPDATA 'FLELink\bin' }),
       [string]$Repo = $(if ($env:FLE_REPO) { $env:FLE_REPO } else { 'sirfyyn/flelink' }), [string]$Base = $env:FLE_URL_BASE)
 
@@ -55,6 +59,90 @@ try {
     Say "Windows on ARM: the x64 build runs through Windows' own emulation"
   } elseif ($arch -ne 'AMD64') { throw "there is no FLE Link build for $arch Windows (Windows x64 and Windows 11 on ARM)" }
 
+  # --- which line: the FLE 2.0 package with a recent NVIDIA driver, FLE Link 0.1.x everywhere else ----------------------
+  # the FLE 2.0 release this installer puts in place: raised with every FLE release
+  $fle2Tag = if ($env:FLE2_TAG) { $env:FLE2_TAG } else { 'v2.0.0' }
+  $fle2Repo = if ($env:FLE2_REPO) { $env:FLE2_REPO } else { 'sirfyyn/FastLocalExperts' }
+  $driverMin = 580
+  $line = if ($env:FLE_LINE) { $env:FLE_LINE } else { 'auto' }
+  if ($line -eq 'auto') {
+    $line = '1'
+    if ($arch -eq 'AMD64' -and (Get-Command nvidia-smi -ErrorAction SilentlyContinue)) {
+      $drv = 0
+      try { $drv = [int](((& nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null | Select-Object -First 1) -split '\.')[0]) } catch { }
+      if ($drv -ge $driverMin) { $line = '2' }
+      elseif ($drv -gt 0) { Note "FLE 2.0 needs an NVIDIA driver of release $driverMin or newer (this one: $drv); installing FLE Link 0.1.x" }
+    }
+  }
+  if ($line -ne '1' -and $line -ne '2') { throw "FLE_LINE is 1 or 2, not $line" }
+  if ($line -eq '2' -and $arch -ne 'AMD64') { throw "the FLE 2.0 package is for Windows x64 with an NVIDIA GPU; here use FLE Link 0.1.x (`$env:FLE_LINE = '1')" }
+
+  if ($line -eq '2') {
+    $data = if ($env:FLE_DATA_DIR) { $env:FLE_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'FLE' }
+    $b2 = "https://github.com/$fle2Repo/releases/download/$fle2Tag"
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("fle-" + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+      $sums = (Get-Text "$b2/SHA256SUMS") -split "`n"
+      $row = $sums | Where-Object { $_ -match 'fle-[0-9a-f]+-bin-win-cuda-[0-9.]+-x64\.zip\s*$' } | Select-Object -First 1
+      if (-not $row) { throw "the FLE $fle2Tag release lists no Windows package" }
+      $want, $zip = $row.Trim() -split '\s+'
+      Say "Downloading $zip (FLE $($fle2Tag.TrimStart('v')): engine, FLE Link and recipes)"
+      Invoke-WebRequest "$b2/$zip" -OutFile "$tmp\$zip" -UseBasicParsing
+      $got = (Get-FileHash "$tmp\$zip" -Algorithm SHA256).Hash.ToLower()
+      if ($want.ToLower() -ne $got) { throw "checksum mismatch (wanted $want, got $got); nothing was installed" }
+      Say "Checksum ok"
+      $dir = [IO.Path]::GetFileNameWithoutExtension($zip)
+      Expand-Archive "$tmp\$zip" -DestinationPath "$tmp\$dir" -Force
+      if (-not ((Test-Path "$tmp\$dir\flelink.exe") -and (Test-Path "$tmp\$dir\llama-server.exe"))) { throw "the package has no flelink.exe and llama-server.exe" }
+      # does it start here? A program that cannot start is not installed (what is there stays as it is)
+      $check = ''
+      try { $check = (& "$tmp\$dir\flelink.exe" --version 2>&1 | Out-String).Trim() } catch { $check = $_.Exception.Message }
+      if ($LASTEXITCODE -ne 0 -or $check -notmatch '^flelink ') {
+        $why = if ($LASTEXITCODE -eq -1073741515) { 'a system library is missing (for example VCRUNTIME140.dll; the Microsoft Visual C++ Redistributable at https://aka.ms/vs/17/release/vc_redist.x64.exe brings it)' } else { "exit code ${LASTEXITCODE}: $check" }
+        throw "FLE Link 2.0 does not start on this machine: $why. Nothing was installed. Please report this at https://github.com/$Repo/issues"
+      }
+      New-Item -ItemType Directory -Force -Path $data | Out-Null
+      $dst = Join-Path $data $dir
+      # the same version again: the old folder is moved aside first (it fails while that FLE Link or engine still runs)
+      if (Test-Path $dst) {
+        try { Rename-Item $dst ("$dir.old-" + [DateTime]::Now.ToString('yyyyMMddHHmmss')) -Force }
+        catch { throw "FLE $fle2Tag is installed and in use; close FLE Link and the engine, then run the installer again" }
+      }
+      Move-Item "$tmp\$dir" $dst
+      # FLE\current points at the installed folder: a junction needs no administrator rights, and FLE Link finds the
+      # engine next to itself through it
+      $cur = Join-Path $data 'current'
+      if (Test-Path $cur) { (Get-Item $cur -Force).Delete() }
+      New-Item -ItemType Junction -Path $cur -Target $dst | Out-Null
+      Get-ChildItem $data -Directory -Filter '*.old-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+      Say "Installed $dst"
+      # FLE Link 0.1.x in FLELink\bin would come first on the PATH: it stays usable as flelink-0.1.exe (Tess v1)
+      foreach ($n in 'flelink', 'fle') {
+        $old = Join-Path $BinDir "$n.exe"
+        if (Test-Path $old) {
+          $v = ''; try { $v = (& $old --version 2>&1 | Out-String).Trim() } catch { }
+          if ($v -match '^flelink 0\.') {
+            $keep = Join-Path $BinDir "$n-0.1.exe"
+            if (Test-Path $keep) { Remove-Item $keep -Force -ErrorAction SilentlyContinue }
+            Rename-Item $old "$n-0.1.exe" -Force
+            if ($n -eq 'flelink') { Say "Kept FLE Link 0.1.x as $BinDir\flelink-0.1.exe (for Tess v1)" }
+          }
+        }
+      }
+      if (Add-UserPath $cur) { Say "Added $cur to your PATH" }
+      if (($env:Path -split ';') -notcontains $cur) { $env:Path = "$cur;$env:Path" }
+      Say "Installed flelink ($check)"
+      Write-Host "`nDone. Start with:"
+      Write-Host "  flelink run tess-35b-a3b         Tess v2 on a 32 GB card (24 GB: tess-35b-a3b-24gb, 16 GB: tess-35b-a3b-16gb)"
+      Write-Host "  flelink                          the terminal interface"
+      if (Test-Path (Join-Path $BinDir 'flelink-0.1.exe')) { Write-Host "  flelink-0.1                      FLE Link 0.1.x, for Tess v1" }
+      Write-Host "`nflelink works in this window now; terminals that were already open find it after a restart."
+    } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
+    return
+  }
+
+  # --- FLE Link 0.1.x ----------------------------------------------------------------------------------------------------
   if (-not $Base) {
     # the newest release from the redirect of /releases/latest (no API: its hourly limit runs out on shared networks)
     $tag = $null
