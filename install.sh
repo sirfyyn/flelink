@@ -113,7 +113,7 @@ fi
 install_fle2() {
   base="https://github.com/$FLE2_REPO/releases/download/$FLE2_TAG"
   data="${FLE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/fle}"
-  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT INT TERM
+  tmp1="${tmp:-}"; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp" ${tmp1:+"$tmp1"}' EXIT INT TERM
   curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || die "could not reach the FLE $FLE2_TAG release ($base/SHA256SUMS)"
   file="$(grep -o 'fle-[0-9a-f]*-bin-ubuntu-cuda-[0-9.]*-x64\.tar\.gz' "$tmp/SHA256SUMS" | head -1)"
   [ -n "$file" ] || die "the FLE $FLE2_TAG release lists no Linux package"
@@ -139,10 +139,11 @@ Nothing was installed. Please report this at https://github.com/$REPO/issues wit
   ln -sfn "$dir" "$data/current"
   say "Installed $data/$dir"
   mkdir -p "$BIN_DIR"
-  # an FLE Link 0.1.x program in the same place stays usable under another name: it keeps running Tess v1
+  # FLE Link 0.1.x (installed just before) stays usable under another name: FLE 2.0 has no recipes yet for the models of
+  # the 1.x engines (Rin, DeepSeek V4.1 Flash with DSpark, Katy) and for Tess v1
   if [ -f "$BIN_DIR/flelink" ] && [ ! -L "$BIN_DIR/flelink" ]; then
     mv -f "$BIN_DIR/flelink" "$BIN_DIR/flelink-0.1"
-    say "Kept FLE Link 0.1.x as $BIN_DIR/flelink-0.1 (for Tess v1)"
+    say "FLE Link 0.1.x is now $BIN_DIR/flelink-0.1 (Rin, DeepSeek V4.1 Flash, Katy, Tess v1)"
   fi
   ln -sf "$data/current/flelink" "$BIN_DIR/flelink"
   say "Installed $BIN_DIR/flelink ($check)"
@@ -155,10 +156,12 @@ Nothing was installed. Please report this at https://github.com/$REPO/issues wit
   done
 }
 
+# FLE Link 0.1.x first, on every machine: with FLE 2.0 it stays as flelink-0.1 for the models FLE 2.0 has no recipes for
 if [ "$LINE" = 2 ]; then
-  install_fle2
   APP=no
-else
+  say "First FLE Link 0.1.x (kept as flelink-0.1 for the models of the 1.x engines), then FLE 2.0"
+fi
+if true; then
 # --- FLE Link 0.1.x ------------------------------------------------------------------------------------------------------
 if [ -z "$BASE" ]; then
   # the newest release from the redirect of /releases/latest (no API: its 60 requests an hour per address run out on
@@ -198,6 +201,11 @@ if [ ! -e "$BIN_DIR/fle" ] || [ -L "$BIN_DIR/fle" ]; then
   ln -sf flelink "$BIN_DIR/fle"; say "Installed $BIN_DIR/fle (short name)"
 elif "$BIN_DIR/fle" --version 2>/dev/null | grep -q '^flelink '; then
   ln -sf flelink "$BIN_DIR/fle"   # an older FLE Link copy (`flelink update` writes one): the link again, never stale
+fi
+# flelink-0.1: the name the site gives for the models of the 1.x engines (Rin, DeepSeek V4.1 Flash, Katy); here a link to
+# the same program (with FLE 2.0 it becomes FLE Link 0.1.x beside FLE Link 2.0)
+if [ "$LINE" = 1 ] && { [ ! -e "$BIN_DIR/flelink-0.1" ] || [ -L "$BIN_DIR/flelink-0.1" ]; }; then
+  ln -sf flelink "$BIN_DIR/flelink-0.1"
 fi
 
 # --- the desktop app: the same Studio in a window -------------------------------------------------------------------------
@@ -260,6 +268,7 @@ DESKTOP
   fi
 fi
 fi   # FLE Link 0.1.x
+[ "$LINE" = 2 ] && install_fle2
 
 # --- the shell finds the program ------------------------------------------------------------------------------------------
 # One line in the profile of the shell you use, so every new terminal finds `flelink`. This script runs in a process of
@@ -292,7 +301,7 @@ if [ "$LINE" = 2 ]; then
   printf '  flelink run tess-35b-a3b         Tess v2 on a 32 GB card (24 GB: tess-35b-a3b-24gb, 16 GB: tess-35b-a3b-16gb)\n'
   printf '  flelink                          the terminal interface\n'
   printf '  fle-status                       what the engine does, while it runs\n'
-  [ -e "$BIN_DIR/flelink-0.1" ] && printf '  flelink-0.1                      FLE Link 0.1.x, for Tess v1\n'
+  [ -e "$BIN_DIR/flelink-0.1" ] && printf '  flelink-0.1                      FLE Link 0.1.x: Rin, DeepSeek V4.1 Flash, Katy, Tess v1\n'
 else
 printf '  flelink          the terminal interface (first run sets everything up)\n'
 printf '  flelink studio   the browser interface\n'

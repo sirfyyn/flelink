@@ -24,6 +24,7 @@ jobs:
           set -eu
           sh install.sh --yes
           ~/.local/bin/flelink --version | grep -E '^flelink 0\.'
+          ~/.local/bin/flelink-0.1 --version | grep -E '^flelink 0\.'
       - name: FLE 2.0 package on top
         run: |
           set -eu
@@ -39,6 +40,15 @@ jobs:
           sh install.sh --yes --fle2
           ls ~/.local/share/fle
           ~/.local/bin/flelink --version | grep -E '^flelink 2\.'
+          ~/.local/bin/flelink-0.1 --version | grep -E '^flelink 0\.'
+      - name: an empty machine straight to FLE 2.0 also gets FLE Link 0.1.x as flelink-0.1
+        run: |
+          set -eu
+          export HOME="$RUNNER_TEMP/leer"; mkdir -p "$HOME"
+          sh install.sh --yes --fle2
+          "$HOME/.local/bin/flelink" --version | grep -E '^flelink 2\.'
+          "$HOME/.local/bin/flelink-0.1" --version | grep -E '^flelink 0\.'
+          "$HOME/.local/bin/fle" --version | grep -E '^flelink 2\.'
 
   windows:
     runs-on: windows-latest
@@ -53,6 +63,8 @@ jobs:
           & .\install.ps1
           $v = (& "$env:LOCALAPPDATA\FLELink\bin\flelink.exe" --version | Out-String).Trim()
           if ($v -notmatch '^flelink 0\.') { throw "expected FLE Link 0.1.x, got: $v" }
+          $o = (& "$env:LOCALAPPDATA\FLELink\bin\flelink-0.1.exe" --version | Out-String).Trim()
+          if ($o -notmatch '^flelink 0\.') { throw "no flelink-0.1.exe beside FLE Link 0.1.x: $o" }
       - name: FLE 2.0 package on top, Windows PowerShell 5.1
         shell: powershell
         run: |
@@ -77,4 +89,8 @@ jobs:
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + $env:Path
           $v = (flelink --version | Out-String).Trim()
           if ($v -notmatch '^flelink 2\.') { throw "flelink on the PATH is not 2.x: $v" }
+          $o = (flelink-0.1 --version | Out-String).Trim()
+          if ($o -notmatch '^flelink 0\.') { throw "flelink-0.1 on the PATH is not 0.1.x: $o" }
+          $f = (fle --version | Out-String).Trim()
+          if ($f -notmatch '^flelink 2\.') { throw "fle on the PATH is not 2.x: $f" }
           Get-ChildItem "$env:LOCALAPPDATA\FLE"
