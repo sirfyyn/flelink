@@ -79,7 +79,7 @@
 
 <!-- THE REAL FIRST RUN (asciicast v2, recorded on 3 Nov 2026 with FLE Link 0.1.3 by a script that starts with an empty HOME on a
      MacBook Air M2 with 8 GB), played in the time it took. The <pre> holds the end state for readers without JavaScript;
-     site/casts_einsetzen.py writes it from the file. Recorded with FLE Link 0.1.3; to be recorded again with 2.0 (E13). `flelink` in the
+     site/casts_einsetzen.py writes it from the file. Recorded with FLE Link 0.1.3; on a Mac the install line still sets up FLE Link 0.1.x, so it stays. `flelink` in the
      recording is still a valid name for `fle` (E1). -->
 <div class="run-wrap">
   <p class="fine">From Enter to the answer: <b id="run-clock">1:08</b></p>
@@ -150,7 +150,7 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
       <div class="part"><code>fle-status</code><h3>The monitor</h3><p>What the engine does right now: speed, accepted drafts, prompt cache and memory. Close it and the server keeps running.</p></div>
       <div class="part monitor">
         <div><h3>See what your GPU does.</h3><p>The same picture in the terminal and on the Engine page of the app. It reads the numbers the engine already reports, so watching costs nothing.</p></div>
-        <figure><img src="media/fle-status.jpg" alt="fle-status in the terminal: the decode speed with a chart, draft acceptance per position, prompt cache, one tile per GPU, RAM and KV cache, and the recent runs." width="971" height="578" loading="lazy"><figcaption class="fine">The numbers in this picture are replayed from a Tess run on a test server.</figcaption></figure>
+        <figure><img src="media/fle-status.jpg?v=2" alt="fle-status in the terminal: the decode speed with a chart, draft acceptance per position, prompt cache, one tile per GPU, RAM and KV cache, and the recent runs." width="1302" height="854" loading="lazy"><figcaption class="fine">A real FLE 2.0 server: Tess v2 on one 32 GB card, 20 Dec 2026.</figcaption></figure>
       </div>
     </div>
   </div>
@@ -229,14 +229,14 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
 </section>
 
 <!-- 5 · YOUR TOOLS: what FLE Link looks like, two moving pictures, and the rest as tiles. The frozen parts (agent, MCP, host
-     mode) are no longer shown here (E8); the Forge is gone. Both pictures come from FLE Link 0.1.x; to be recorded again with 2.0 (E13). -->
+     mode) are no longer shown here (E8); the Forge is gone. Both recorded with FLE 2.0 and Tess v2 on 20 Dec 2026 (E13); the Studio is attached to an engine started with `fle run` (in 2.0.0 the Studio's own engine hangs at -lv 4, fixed in 2.0.1). -->
 <section class="area" id="ways">
   <div class="wrap">
     <p class="kick">Your tools</p>
     <h2>The app, or the tools<br>you already have.</h2>
     <div class="shots">
-      <figure class="shot"><video src="media/tui.mp4?v=2" poster="media/tui-poster.png" autoplay muted loop playsinline preload="metadata" aria-label="The terminal interface: the model list, then Tess 35B-A3B loads on one 32 GB GPU and writes a three.js pagoda, with the live speed, the draft head and the context on the right, then the finished scene"></video><figcaption><code>fle</code> in the terminal</figcaption></figure>
-      <figure class="shot"><video src="media/studio.mp4" poster="media/studio-chat.png" autoplay muted loop playsinline preload="metadata" aria-label="The browser interface loads Tess 35B-A3B on one GPU and writes a three.js pagoda with the live numbers in the Expert panel, then the finished scene"></video><figcaption><code>fle studio</code> in the browser (a desktop app comes with FLE Link 0.1.x)</figcaption></figure>
+      <figure class="shot"><video src="media/tui.mp4?v=3" poster="media/tui-poster.png?v=3" autoplay muted loop playsinline preload="metadata" aria-label="The terminal interface of FLE 2.0: Tess v2 loads on one 32 GB GPU and writes a three.js pagoda with the live speed and the draft head, up to the finished answer"></video><figcaption><code>fle</code> in the terminal</figcaption></figure>
+      <figure class="shot"><video src="media/studio.mp4?v=3" poster="media/studio-chat.png?v=3" autoplay muted loop playsinline preload="metadata" aria-label="The browser interface of FLE 2.0: Tess v2 writes a three.js pagoda with the live numbers in the Expert panel, then the finished scene"></video><figcaption><code>fle studio</code> in the browser (a desktop app comes with FLE Link 0.1.x)</figcaption></figure>
     </div>
     <ul class="more">
       <li><a href="https://github.com/sirfyyn/flelink#connect-your-coding-agent"><b>OpenAI and Anthropic API</b> for Claude Code, Codex, OpenCode, pi: <code>fle connect</code></a></li>
@@ -262,37 +262,45 @@ A Mixture-of-Experts (MoE) model is a multi-component model that consists of a n
   </div>
 </section>
 
-<!-- 7 · BROKEN ON PURPOSE: four real recordings from the fault tests (Linux, 3 Nov 2026), made with FLE Link 0.1.x; to be recorded again with
-     2.0 (E13); they show `flelink`, which stays a valid name for `fle` (E1). -->
+<!-- 7 · BROKEN ON PURPOSE: real recordings from the fault tests, made again with FLE 2.0 (`fle`, Llama 3.2 1B) on Titan on 20 Dec 2026
+     (E13): Ctrl+C in the model download and the same command again, kill -9 on the engine, port 8080 taken, a cut-off file. -->
 <section class="area" id="broken">
   <div class="wrap">
     <p class="kick">Reliability</p>
     <h2>We broke it on purpose.<br>Then recorded it.</h2>
     <div class="breaks" data-cast-tabs>
       <div class="break-tabs" role="tablist" aria-label="What was broken">
-        <button type="button" role="tab" id="bt-1" aria-controls="bp-1" aria-selected="true">Download killed at 45 %</button>
+        <button type="button" role="tab" id="bt-1" aria-controls="bp-1" aria-selected="true">Download killed at 38 %</button>
         <button type="button" role="tab" id="bt-2" aria-controls="bp-2" aria-selected="false">Engine killed</button>
         <button type="button" role="tab" id="bt-3" aria-controls="bp-3" aria-selected="false">Port taken</button>
         <button type="button" role="tab" id="bt-4" aria-controls="bp-4" aria-selected="false">Model file cut off</button>
       </div>
       <div class="break-panel" role="tabpanel" id="bp-1" aria-labelledby="bt-1">
-        <p class="break-say">Ctrl+C in the middle of the download. The same command again continues at 45 %.</p>
-        <figure class="cast" data-cast="casts/kaputt-a1-download-abbruch.cast casts/kaputt-a2-download-weiter.cast" data-labels="1 of 2 · stopped with Ctrl+C at 45 %|2 of 2 · the same command again" data-rows="14">
-          <pre class="cast-screen" data-end="casts/kaputt-a2-download-weiter.cast">$ flelink run llama-3.2-1b
+        <p class="break-say">Ctrl+C in the middle of the download. The same command again continues at 38 %.</p>
+        <figure class="cast" data-cast="casts/kaputt-a1-download-abbruch.cast casts/kaputt-a2-download-weiter.cast" data-labels="1 of 2 · stopped with Ctrl+C at 38 %|2 of 2 · the same command again" data-rows="14">
+          <pre class="cast-screen" data-end="casts/kaputt-a2-download-weiter.cast">==&gt; Engine: FLE engine (NVIDIA CUDA) - The FLE build: GPU expert cache, MTP drafting, pinned expert loading.
 
-==&gt; Engine: FLE engine (NVIDIA CUDA) - The FLE build: GPU expert cache, MTP drafting, pinned expert loading.
+==&gt; Engine line: moe (v1.2.x)
 
-==&gt; Downloading Llama 3.2 1B Instruct (Q4_K_M) (0.8 GiB)
-    model Llama-3.2-1B-Instruct-Q4_K_M.gguf  ━━━━━━━━━━━━━━━━━━━━━━━━ 100.0 %  (808 MB / 808 MB)   1 MB/s, 0 s left
+==&gt; Licence: Llama 3.2 Community License (model page: https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF)
+
+==&gt; To download: 0.8 GiB in 1 file, about 2 min at 100 Mbit/s (1 min at 1 Gbit/s). If it stops, the next start picks it up again.
+
+==&gt; Resuming the download of Llama 3.2 1B Instruct (Q4_K_M): 0.3 GiB already here
+    file Llama-3.2-1B-Instruct-Q4_K_M.gguf  ━━━━━━━━━━━━━━━━━━━━━━━━ 100.0 %  (808 MB / 808 MB)   8 MB/s, 0 s left
+==&gt; Checked: the file matches its SHA-256
+
 ==&gt; Choosing settings for this machine
 
+==&gt; Fits whole on the GPU: 2.8 GiB with the KV cache for 32768 tokens, 31.9 GiB usable.
+
 ==&gt; Starting the engine (context 32768 tokens)
-    0.00.668.995 I cmn          init: llama threadpool init, n_threads = 16
+    starting the engine ...
 
 Ready: llama-3.2-1b on FLE engine (NVIDIA CUDA)
   API: http://127.0.0.1:8080/v1   (OpenAI- and Anthropic-compatible, no key needed; `flelink connect` sets up your tools)
   Command (shown, never needed):
-    FLE_MOE_CACHE_BUDGET_FIT=1 FLE_MOE_PROFILE_SAVE_SEC=600 FLE_MOE_ADMIT_FREQ=2000 FLE_MOE_EVICT_OLDEST=32 FLE_MOE_CACHE_BIAS=0.001 FLE_MOE_OBS_MAXTOK=8 FLE_MC_OVERLAP=2 FLE_HC_FUSED=1 FLE_CKPT_TAIL=512 FLE_MTP_VOCAB_N=32768 FLE_MTP_PENALTIES=1 FLE_PREFILL_LEAN=1 FLE_SLOT_EARLY_SAVE=1 FLE_CACHE_GUARD_SLOT=0 FLE_UBATCH_LEND=1 FLE_UBATCH_PREFETCH=1 FLE_UBATCH_PREFETCH_SLOTS=3 /home/sirfyyn/flelink-video/home/engines/fle-cuda-v1.2.3/fle-d90513f3-bin-ubuntu-cuda-12.8-x64/llama-server -m /home/sirfyyn/flelink-video/home/models/bartowski__Llama-3.2-1B-Instruct-GGUF/Llama-3.2-1B-Instruct-Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 32768 --jinja --metrics -a llama-3.2-1b -ngl 99 -fit on
+    FLE_MOE_CACHE_BUDGET_FIT=1 FLE_MOE_PROFILE_SAVE_SEC=600 FLE_MOE_ADMIT_FREQ=2000 FLE_MOE_EVICT_OLDEST=32 FLE_MOE_OBS_MAXTOK=8 FLE_MC_OVERLAP=2 FLE_HC_FUSED=1 FLE_CKPT_TAIL=512 FLE_MTP_VOCAB_N=32768 FLE_MTP_PENALTIES=1 FLE_PREFILL_LEAN=1 FLE_SLOT_EARLY_SAVE=1 FLE_CACHE_GUARD_SLOT=0 FLE_UBATCH_LEND=1 FLE_UBATCH_PREFETCH=1 FLE_UBATCH_PREFETCH_SLOTS=3 /mnt/perf/flelink-video3/kaputt-heim/.local/share/flelink/engines/fle-cuda-v1.2.6/fle-5525c581-bin-ubuntu-cuda-13.4-x64/llama-server -m /mnt/perf/flelink-video3/kaputt-heim/.local/share/flelink/models/bartowski__Llama-3.2-1B-Instruct-GGUF/Llama-3.2-1B-Instruct-Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 32768 --jinja --metrics -a llama-3.2-1b -ngl 99 -fit on
 
 Serving. Press Ctrl+C to stop.
 Stopping the engine</pre>
@@ -301,11 +309,18 @@ Stopping the engine</pre>
       <div class="break-panel" role="tabpanel" id="bp-2" aria-labelledby="bt-2">
         <p class="break-say"><code>kill -9</code> on the engine. FLE Link says what happened and where the log is.</p>
         <figure class="cast" data-cast="casts/kaputt-b1-engine-tot.cast" data-rows="14">
-          <pre class="cast-screen" data-end="casts/kaputt-b1-engine-tot.cast">$ flelink run llama-3.2-1b
+          <pre class="cast-screen" data-end="casts/kaputt-b1-engine-tot.cast">$ fle run llama-3.2-1b
+
 
 ==&gt; Engine: FLE engine (NVIDIA CUDA) - The FLE build: GPU expert cache, MTP drafting, pinned expert loading.
 
+==&gt; Engine line: moe (v1.2.x)
+
+==&gt; Licence: Llama 3.2 Community License (model page: https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF)
+
 ==&gt; Choosing settings for this machine
+
+==&gt; Fits whole on the GPU: 2.8 GiB with the KV cache for 32768 tokens, 31.9 GiB usable.
 
 ==&gt; Starting the engine (context 32768 tokens)
     starting the engine ...
@@ -313,46 +328,57 @@ Stopping the engine</pre>
 Ready: llama-3.2-1b on FLE engine (NVIDIA CUDA)
   API: http://127.0.0.1:8080/v1   (OpenAI- and Anthropic-compatible, no key needed; `flelink connect` sets up your tools)
   Command (shown, never needed):
-    FLE_MOE_CACHE_BUDGET_FIT=1 FLE_MOE_PROFILE_SAVE_SEC=600 FLE_MOE_ADMIT_FREQ=2000 FLE_MOE_EVICT_OLDEST=32 FLE_MOE_CACHE_BIAS=0.001 FLE_MOE_OBS_MAXTOK=8 FLE_MC_OVERLAP=2 FLE_HC_FUSED=1 FLE_CKPT_TAIL=512 FLE_MTP_VOCAB_N=32768 FLE_MTP_PENALTIES=1 FLE_PREFILL_LEAN=1 FLE_SLOT_EARLY_SAVE=1 FLE_CACHE_GUARD_SLOT=0 FLE_UBATCH_LEND=1 FLE_UBATCH_PREFETCH=1 FLE_UBATCH_PREFETCH_SLOTS=3 /home/sirfyyn/flelink-video/home/engines/fle-cuda-v1.2.3/fle-d90513f3-bin-ubuntu-cuda-12.8-x64/llama-server -m /home/sirfyyn/flelink-video/home/models/bartowski__Llama-3.2-1B-Instruct-GGUF/Llama-3.2-1B-Instruct-Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 32768 --jinja --metrics -a llama-3.2-1b -ngl 99 -fit on
+    FLE_MOE_CACHE_BUDGET_FIT=1 FLE_MOE_PROFILE_SAVE_SEC=600 FLE_MOE_ADMIT_FREQ=2000 FLE_MOE_EVICT_OLDEST=32 FLE_MOE_OBS_MAXTOK=8 FLE_MC_OVERLAP=2 FLE_HC_FUSED=1 FLE_CKPT_TAIL=512 FLE_MTP_VOCAB_N=32768 FLE_MTP_PENALTIES=1 FLE_PREFILL_LEAN=1 FLE_SLOT_EARLY_SAVE=1 FLE_CACHE_GUARD_SLOT=0 FLE_UBATCH_LEND=1 FLE_UBATCH_PREFETCH=1 FLE_UBATCH_PREFETCH_SLOTS=3 /mnt/perf/flelink-video3/kaputt-heim/.local/share/flelink/engines/fle-cuda-v1.2.6/fle-5525c581-bin-ubuntu-cuda-13.4-x64/llama-server -m /mnt/perf/flelink-video3/kaputt-heim/.local/share/flelink/models/bartowski__Llama-3.2-1B-Instruct-GGUF/Llama-3.2-1B-Instruct-Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 32768 --jinja --metrics -a llama-3.2-1b -ngl 99 -fit on
 
 Serving. Press Ctrl+C to stop.
-flelink: the engine stopped by itself (signal: 9 (SIGKILL)); its log: /home/sirfyyn/flelink-video/home/logs/engine.log</pre>
+fle: the engine stopped by itself (signal: 9 (SIGKILL)); its log: /mnt/perf/flelink-video3/kaputt-heim/.local/share/flelink/logs/engine.log
+help: `fle doctor` checks this computer; `fle report --zip` writes a report (keys removed) to attach at https://github.com/sirfyyn/flelink/issues/new</pre>
         </figure>
       </div>
       <div class="break-panel" role="tabpanel" id="bp-3" aria-labelledby="bt-3">
-        <p class="break-say">Port 8080 is taken. FLE Link uses the next free one and prints it: 41185.</p>
+        <p class="break-say">Port 8080 is taken. FLE Link uses a free one and prints it: 45063.</p>
         <figure class="cast" data-cast="casts/kaputt-c1-port-belegt.cast" data-rows="14">
-          <pre class="cast-screen" data-end="casts/kaputt-c1-port-belegt.cast">$ flelink run llama-3.2-1b
+          <pre class="cast-screen" data-end="casts/kaputt-c1-port-belegt.cast">$ fle run llama-3.2-1b
+
 
 ==&gt; Engine: FLE engine (NVIDIA CUDA) - The FLE build: GPU expert cache, MTP drafting, pinned expert loading.
 
+==&gt; Engine line: moe (v1.2.x)
+
+==&gt; Licence: Llama 3.2 Community License (model page: https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF)
+
 ==&gt; Choosing settings for this machine
 
+==&gt; Fits whole on the GPU: 2.8 GiB with the KV cache for 32768 tokens, 31.9 GiB usable.
+
+==&gt; Port 8080 is taken, so the engine uses port 45063
+
 ==&gt; Starting the engine (context 32768 tokens)
-    0.00.695.888 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 32768, kv_unified = 'true'
+    starting the engine ...
 
 Ready: llama-3.2-1b on FLE engine (NVIDIA CUDA)
-  API: http://127.0.0.1:41185/v1   (OpenAI- and Anthropic-compatible, no key needed; `flelink connect` sets up your tools)
+  API: http://127.0.0.1:45063/v1   (OpenAI- and Anthropic-compatible, no key needed; `flelink connect` sets up your tools)
   Command (shown, never needed):
-    FLE_MOE_CACHE_BUDGET_FIT=1 FLE_MOE_PROFILE_SAVE_SEC=600 FLE_MOE_ADMIT_FREQ=2000 FLE_MOE_EVICT_OLDEST=32 FLE_MOE_CACHE_BIAS=0.001 FLE_MOE_OBS_MAXTOK=8 FLE_MC_OVERLAP=2 FLE_HC_FUSED=1 FLE_CKPT_TAIL=512 FLE_MTP_VOCAB_N=32768 FLE_MTP_PENALTIES=1 FLE_PREFILL_LEAN=1 FLE_SLOT_EARLY_SAVE=1 FLE_CACHE_GUARD_SLOT=0 FLE_UBATCH_LEND=1 FLE_UBATCH_PREFETCH=1 FLE_UBATCH_PREFETCH_SLOTS=3 /home/sirfyyn/flelink-video/home/engines/fle-cuda-v1.2.3/fle-d90513f3-bin-ubuntu-cuda-12.8-x64/llama-server -m /home/sirfyyn/flelink-video/home/models/bartowski__Llama-3.2-1B-Instruct-GGUF/Llama-3.2-1B-Instruct-Q4_K_M.gguf --host 127.0.0.1 --port 41185 -c 32768 --jinja --metrics -a llama-3.2-1b -ngl 99 -fit on
+    FLE_MOE_CACHE_BUDGET_FIT=1 FLE_MOE_PROFILE_SAVE_SEC=600 FLE_MOE_ADMIT_FREQ=2000 FLE_MOE_EVICT_OLDEST=32 FLE_MOE_OBS_MAXTOK=8 FLE_MC_OVERLAP=2 FLE_HC_FUSED=1 FLE_CKPT_TAIL=512 FLE_MTP_VOCAB_N=32768 FLE_MTP_PENALTIES=1 FLE_PREFILL_LEAN=1 FLE_SLOT_EARLY_SAVE=1 FLE_CACHE_GUARD_SLOT=0 FLE_UBATCH_LEND=1 FLE_UBATCH_PREFETCH=1 FLE_UBATCH_PREFETCH_SLOTS=3 /mnt/perf/flelink-video3/kaputt-heim/.local/share/flelink/engines/fle-cuda-v1.2.6/fle-5525c581-bin-ubuntu-cuda-13.4-x64/llama-server -m /mnt/perf/flelink-video3/kaputt-heim/.local/share/flelink/models/bartowski__Llama-3.2-1B-Instruct-GGUF/Llama-3.2-1B-Instruct-Q4_K_M.gguf --host 127.0.0.1 --port 45063 -c 32768 --jinja --metrics -a llama-3.2-1b -ngl 99 -fit on
 
 Serving. Press Ctrl+C to stop.
 Stopping the engine</pre>
         </figure>
       </div>
       <div class="break-panel" role="tabpanel" id="bp-4" aria-labelledby="bt-4">
-        <p class="break-say">A model file that ends after 286 of 770 MiB. <code>flelink verify</code> names what is wrong.</p>
+        <p class="break-say">A model file that ends after 462 of 770 MiB. <code>fle verify</code> names what is wrong.</p>
         <figure class="cast" data-cast="casts/kaputt-c2-datei-kaputt.cast" data-rows="14">
-          <pre class="cast-screen" data-end="casts/kaputt-c2-datei-kaputt.cast">$ flelink verify llama-3.2-1b-cut.gguf
+          <pre class="cast-screen" data-end="casts/kaputt-c2-datei-kaputt.cast">$ fle verify llama-3.2-1b-cut.gguf
+
 verify: failed
-[ok] first part: /tmp/flelink-video-abgeschnitten.gguf
+[ok] first part: llama-3.2-1b-cut.gguf
        -&gt; Check the path.
 [fail] all parts: 0 of 1 parts missing, 1 incomplete
        -&gt; Wait for the download to finish, then run verify again.
-[fail] flelink-video-abgeschnitten.gguf layout: 147 tensors, file is incomplete
+[fail] llama-3.2-1b-cut.gguf layout: 147 tensors, file is incomplete
 [ok] tensor types: 3 types, all known
-[warn] flelink-video-abgeschnitten.gguf: still downloading or truncated (286.1 MiB of about 770.3 MiB)
-[fail] Incomplete model parts: flelink-video-abgeschnitten.gguf</pre>
+[warn] llama-3.2-1b-cut.gguf: still downloading or truncated (462.2 MiB of about 770.3 MiB)
+[fail] Incomplete model parts: llama-3.2-1b-cut.gguf</pre>
         </figure>
       </div>
     </div>
