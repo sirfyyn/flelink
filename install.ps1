@@ -77,7 +77,9 @@ try {
   if ($line -ne '1' -and $line -ne '2') { throw "FLE_LINE is 1 or 2, not $line" }
   if ($line -eq '2' -and $arch -ne 'AMD64') { throw "the FLE 2.0 package is for Windows x64 with an NVIDIA GPU; here use FLE Link 0.1.x (`$env:FLE_LINE = '1')" }
 
-  if ($line -eq '2') {
+  # FLE 2.0, run after FLE Link 0.1.x is in place (below): 0.1.x then stays as flelink-0.1.exe for the models FLE 2.0 has no
+  # recipes for yet (Rin, DeepSeek V4.1 Flash with DSpark, Katy) and for Tess v1
+  $installFle2 = {
     $data = if ($env:FLE_DATA_DIR) { $env:FLE_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'FLE' }
     $b2 = "https://github.com/$fle2Repo/releases/download/$fle2Tag"
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("fle-" + [guid]::NewGuid())
@@ -117,7 +119,7 @@ try {
       New-Item -ItemType Junction -Path $cur -Target $dst | Out-Null
       Get-ChildItem $data -Directory -Filter '*.old-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
       Say "Installed $dst"
-      # FLE Link 0.1.x in FLELink\bin would come first on the PATH: it stays usable as flelink-0.1.exe (Tess v1)
+      # FLE Link 0.1.x in FLELink\bin would come first on the PATH: it stays usable as flelink-0.1.exe
       foreach ($n in 'flelink', 'fle') {
         $old = Join-Path $BinDir "$n.exe"
         if (Test-Path $old) {
@@ -126,7 +128,7 @@ try {
             $keep = Join-Path $BinDir "$n-0.1.exe"
             if (Test-Path $keep) { Remove-Item $keep -Force -ErrorAction SilentlyContinue }
             Rename-Item $old "$n-0.1.exe" -Force
-            if ($n -eq 'flelink') { Say "Kept FLE Link 0.1.x as $BinDir\flelink-0.1.exe (for Tess v1)" }
+            if ($n -eq 'flelink') { Say "FLE Link 0.1.x is now $BinDir\flelink-0.1.exe (Rin, DeepSeek V4.1 Flash, Katy, Tess v1)" }
           }
         }
       }
@@ -136,11 +138,11 @@ try {
       Write-Host "`nDone. Start with:"
       Write-Host "  flelink run tess-35b-a3b         Tess v2 on a 32 GB card (24 GB: tess-35b-a3b-24gb, 16 GB: tess-35b-a3b-16gb)"
       Write-Host "  flelink                          the terminal interface"
-      if (Test-Path (Join-Path $BinDir 'flelink-0.1.exe')) { Write-Host "  flelink-0.1                      FLE Link 0.1.x, for Tess v1" }
+      if (Test-Path (Join-Path $BinDir 'flelink-0.1.exe')) { Write-Host "  flelink-0.1                      FLE Link 0.1.x: Rin, DeepSeek V4.1 Flash, Katy, Tess v1" }
       Write-Host "`nflelink works in this window now; terminals that were already open find it after a restart."
     } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
-    return
   }
+  if ($line -eq '2') { Say "First FLE Link 0.1.x (kept as flelink-0.1 for the models of the 1.x engines), then FLE 2.0" }
 
   # --- FLE Link 0.1.x ----------------------------------------------------------------------------------------------------
   if (-not $Base) {
@@ -190,6 +192,7 @@ try {
     if (Add-UserPath $BinDir) { Say "Added $BinDir to your PATH" }
     # this window too: `irm | iex` runs in it, so `flelink` works right away
     if (($env:Path -split ';') -notcontains $BinDir) { $env:Path = "$env:Path;$BinDir" }
+    if ($line -eq '2') { & $installFle2; return }
 
     # the desktop app: the same Studio in a window
     $app = $env:FLE_APP
