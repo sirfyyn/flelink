@@ -202,6 +202,11 @@ if [ ! -e "$BIN_DIR/fle" ] || [ -L "$BIN_DIR/fle" ]; then
 elif "$BIN_DIR/fle" --version 2>/dev/null | grep -q '^flelink '; then
   ln -sf flelink "$BIN_DIR/fle"   # an older FLE Link copy (`flelink update` writes one): the link again, never stale
 fi
+# flelink-0.1: the name the site gives for the models of the 1.x engines (Rin, DeepSeek V4.1 Flash, Katy); here a link to
+# the same program (with FLE 2.0 it becomes FLE Link 0.1.x beside FLE Link 2.0)
+if [ "$LINE" = 1 ] && { [ ! -e "$BIN_DIR/flelink-0.1" ] || [ -L "$BIN_DIR/flelink-0.1" ]; }; then
+  ln -sf flelink "$BIN_DIR/flelink-0.1"
+fi
 
 # --- the desktop app: the same Studio in a window -------------------------------------------------------------------------
 app=""

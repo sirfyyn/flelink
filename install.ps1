@@ -189,6 +189,9 @@ try {
     $ours = -not (Test-Path $fle)
     if (-not $ours) { try { $ours = ((& $fle --version 2>&1 | Out-String) -match '^flelink ') } catch { $ours = $false } }
     if ($ours) { Install-File "$tmp\flelink.exe" $fle; Say "Installed $fle (short name)" }
+    # flelink-0.1: the name the site gives for the models of the 1.x engines (Rin, DeepSeek V4.1 Flash, Katy); here the same
+    # program (with FLE 2.0 below, it is FLE Link 0.1.x beside FLE Link 2.0)
+    if ($line -eq '1') { Install-File "$tmp\flelink.exe" "$BinDir\flelink-0.1.exe" }
     if (Add-UserPath $BinDir) { Say "Added $BinDir to your PATH" }
     # this window too: `irm | iex` runs in it, so `flelink` works right away
     if (($env:Path -split ';') -notcontains $BinDir) { $env:Path = "$env:Path;$BinDir" }
