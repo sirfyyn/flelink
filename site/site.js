@@ -40,7 +40,7 @@
     const nameEl = document.getElementById("fit-name"), tokEl = document.getElementById("fit-tok"), cmdEl = document.getElementById("fit-cmd");
     const anySize = document.getElementById("any-size");
     const anyOut = document.getElementById("any-out");
-    const PARAMS = { "llama-3.2-1b": 1, "katy-27b-dflash": 27, "kate-27b-dspine": 27, "tess-35b-a3b": 35, "tess-35b-a3b-24gb": 35, "qwen4-35b-a3b-ista": 35, "swift-qwen4-35b-a3b": 35, "fle-iq3-m": 125, "deepseek-v41-ista-dspark": 763, "rin-deepseek-v41-dspark": 763 };
+    const PARAMS = { "llama-3.2-1b": 1, "katy-27b-dflash": 27, "kate-27b-dspine": 27, "tess-35b-a3b": 35, "tess-35b-a3b-24gb": 35, "tess-35b-a3b-16gb": 35, "qwen4-35b-a3b-ista": 35, "swift-qwen4-35b-a3b": 35, "fle-iq3-m": 125, "deepseek-v41-ista-dspark": 763, "rin-deepseek-v41-dspark": 763 };
     const WORD = { fits: "fits", tight: "tight: runs, slower", "too big": "too big", "no engine": "needs an NVIDIA card" };
     const CLS = { fits: "v-fits", tight: "v-tight", "too big": "v-big", "no engine": "v-none" };
     const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -88,7 +88,7 @@
           : v.fit === "fits" || v.fit === "tight" ? "not measured on this size" : "";
         return `<tr class="${v.fit === "fits" || v.fit === "tight" ? "" : "off"}"><th scope="row">${esc(model.title)}<small>${esc(model.what)}</small></th>` +
           `<td>${badge(v.fit)}${v.why ? `<small>${esc(v.why)}</small>` : ""}</td>` +
-          `<td class="${s ? "" : "none"}">${speed}</td><td><code>flelink run ${model.id}</code></td></tr>`;
+          `<td class="${s ? "" : "none"}">${speed}</td><td><code>${F.command(model)}</code></td></tr>`;
       }).join("");
 
       // The same model the program suggests first (crates/flelink/src/tui/pick.rs `recommended`, pick.js): among the recipes
@@ -109,7 +109,7 @@
         big.textContent = (PARAMS[best.model.id] || "?") + "B";
         nameEl.textContent = best.model.title;
         tokEl.innerHTML = best.s ? `<b>${best.s.about ? "~" : ""}${num(best.s.tok)}</b> tok/s, measured on this hardware` : "Nobody has measured this size yet.";
-        cmdEl.textContent = "flelink run " + best.model.id;
+        cmdEl.textContent = F.command(best.model);
         what.textContent = `What FLE Link suggests first on ${name}${best.fit === "tight" ? " (tight: runs, slower)" : ""}. Bigger ones that fit are in the list below.` + (best.s ? " " + best.s.note + "." : "");
         // what it costs before it runs: the download, how long at a common home line, and what stays on the disk
         const d = F.download(best.model);

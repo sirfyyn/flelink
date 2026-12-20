@@ -39,11 +39,11 @@ test("Apple Silicon is a Mac; other GPUs and hidden names give no guess", () => 
   }
 });
 
-test("the download of Tess counts the model, its draft head and the n-gram table", () => {
+test("the download of Tess v2 counts the model, its draft head, the vision part and the n-gram table", () => {
   const tess = MODELS.find((m) => m.id === "tess-35b-a3b");
   const d = download(tess);
-  assert.equal(d.main, 24640475296 + 2006806272);
-  assert.equal(d.extra, 41863742496);
+  assert.equal(d.main, 24640475328 + 2006806272 + 902822112);
+  assert.equal(d.extra, 40960920384 + 404594);
   assert.equal(minutes(d.main + d.extra, 100), 92);
   assert.equal(minutes(1, 100), 1);
 });

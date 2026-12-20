@@ -27,8 +27,8 @@
 <main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a> / <a href="./">Models</a></p>
 <h1>Run DeepSeek V4.1 Flash on one 32 GB GPU</h1>
 <p>DeepSeek V4.1 Flash is a mixture-of-experts model with 763 billion parameters. As a 2-bit GGUF it is 232 GiB, seven times the memory of a 32 GB card. FLE Link runs it anyway: the FLE engine keeps the experts in RAM, puts the busiest ones on the GPU and lets a small draft model (DSpark) propose tokens that the big model checks.</p>
-<div class="cmd"><code>flelink run deepseek-v41-ista-dspark</code></div>
-<div class="cmd"><code>flelink run rin-deepseek-v41-dspark</code></div>
+<div class="cmd"><code>flelink-0.1 run deepseek-v41-ista-dspark</code></div>
+<div class="cmd"><code>flelink-0.1 run rin-deepseek-v41-dspark</code></div>
 <h2>What you need</h2>
 <p>One NVIDIA card with 32 GB, 128 GB of RAM and about 260 GB on a fast NVMe. Of the 128 GB the model takes 120 GB, pinned so it cannot be swapped out; 8 GB stay with the system. FLE Link installs the FLE engine (v1.2.5 or newer) by itself.</p>
 <h2>Measured speed</h2>
