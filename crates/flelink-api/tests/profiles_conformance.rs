@@ -91,7 +91,9 @@ fn profiles_match_the_python_studio() {
             unstamp(&mut v);
             canon(v)
         };
-        assert_eq!(norm(&a), norm(&b), "[{label}] body");
+        let (mut na, nb) = (norm(&a), norm(&b));
+        drop_rust_only(&mut na, &nb);
+        assert_eq!(na, nb, "[{label}] body");
         n.set(n.get() + 1);
         (a, b)
     };

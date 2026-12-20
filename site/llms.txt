@@ -1,16 +1,17 @@
 # FLE 2.0
 
-> FLE runs big local AI models in one command. Version 2.0 ships the FLE engine (a llama.cpp fork), the FLE Link app
-> (terminal interface, browser interface, desktop app) and a status monitor as one package. It reads your machine,
-> downloads a model that fits, picks the settings and serves an OpenAI- and Anthropic-compatible API. Open source (MIT),
-> no account, no tracking (one anonymous count per install, off with DO_NOT_TRACK=1). macOS, Linux, Windows.
-> The FLE engine needs an NVIDIA card; on a Mac (Metal) and without a GPU, FLE runs llama.cpp.
+> FLE runs big local AI models in one command. On Linux and Windows with an NVIDIA card, version 2.0 ships the FLE
+> engine (a llama.cpp fork), the FLE Link app (terminal and browser interface) and a status monitor as one package; on a
+> Mac and without an NVIDIA card the same install line puts FLE Link 0.1.x in place, which runs llama.cpp. It reads your
+> machine, downloads a model that fits, picks the settings and serves an OpenAI- and Anthropic-compatible API. Open source
+> (MIT), no account, no tracking (an anonymous count of installs and first answers, off with DO_NOT_TRACK=1).
 
-Measured on one 32 GB GPU with 128 GB RAM: Tess (Qwen 4 35B-A3B) at 239.5 tokens per second with FLE v1.5.0,
-Kate 27B at 174.0 with FLE v1.4.1, and DeepSeek V4.1 Flash (763 billion parameters, 2-bit GGUF) at about 50 tokens
-per second with FLE v1.2.5 (120 GB of the RAM for the model, 8 GB left to the system). DeepSeek V4.1 Flash and Rin run
-on the 1.2 line of the engine, which FLE 2.0 brings along. The measurements and how they were taken are on
-https://flelink.run/models/ and https://sirfyyn.de/en/fle/.
+Measured on one 32 GB GPU with 128 GB RAM: Tess v2 (Qwen 4 35B-A3B) at 297.5 tokens per second with FLE 2.0, 1.6 times
+llama.cpp with unsloth's quant of the same size (313.2 on 24 GB, 118.1 on a 16 GB card), Kate 27B at 177.7 with FLE 2.0,
+and DeepSeek V4.1 Flash (763 billion parameters, 2-bit GGUF) at about 50 tokens per second with FLE v1.2.5 (120 GB of
+the RAM for the model, 8 GB left to the system). DeepSeek V4.1 Flash, Rin and Katy run on the 1.2 line of the engine
+through FLE Link 0.1.x, which the installer keeps beside FLE 2.0 as `flelink-0.1`. The measurements and how they were
+taken are on https://flelink.run/models/ and https://sirfyyn.de/en/fle/.
 
 Install:
 
@@ -20,6 +21,7 @@ Install:
 Run a recipe:
 
     fle run tess-35b-a3b
+    flelink-0.1 run rin-deepseek-v41-dspark     (models of the 1.x engines)
 
 `flelink` still works as a second name for `fle`.
 

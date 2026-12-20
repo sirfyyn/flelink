@@ -13,7 +13,9 @@ import { clear, confirmDialog, copyText, fmt, h, icon, mark, meter, openMenu, sp
 import { loopGuardOn, repeatsItself } from "./loop-guard.js";
 import { createLivePanel } from "./live-panel.js";
 import { tr } from "./i18n.js";
+import { notifyAway } from "./notify.js";
 import { recommended, smallest } from "./pick.js";
+import { bestText, downloadTime, g, greeting, intent, progressLine } from "./guide.js";
 
 const SUGGESTIONS = [
   ["Explain mixture-of-experts", "and why only a few experts run for each token"],
@@ -104,7 +106,12 @@ function mountDirect(main, chatId, { seg }) {
   let chat = newChat();
   let streaming = null; // the message that is being written right now
   let turn = null; // the whole answer: streaming, running tools, streaming again. {ctrl}
+  let sideBySide = false; // versions of an answer by different models next to each other (sideBySideEl)
   let pinned = true;
+  // the guide (guide.js) across redraws of the welcome: the recipes, the one that fits, whether the greeting was typed.
+  // Up here because the welcome draws before the functions below run their first line.
+  const guide = { recipes: null, best: null, small: null, typed: false, liveEls: new Set() };
+  const AUTOSTART = "flelink.guide.autostart"; // the recipe a guide download starts when it is done
   let caps = { vision: false, tools: null, n_ctx: null, max_upload_mb: 25, pdf: true };
   let toolInfo = { enabled: false, tools: [], servers: [], max_rounds: 8, connecting: false };
   let toolPolls = 0;
@@ -166,13 +173,21 @@ function mountDirect(main, chatId, { seg }) {
     dropTarget.addEventListener(name, (e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); dropTarget.classList.add("dropping"); } });
   }
   dropTarget.addEventListener("dragleave", (e) => { if (!dropTarget.contains(e.relatedTarget)) dropTarget.classList.remove("dropping"); });
-  dropTarget.addEventListener("drop", (e) => { dropTarget.classList.remove("dropping"); attach.onDrop(e); });
+  dropTarget.addEventListener("drop", (e) => {
+    dropTarget.classList.remove("dropping");
+    // a model file is not an attachment: FLE Link finds it on this machine and starts it (Nr. 2276)
+    const gguf = [...(e.dataTransfer?.files || [])].find((f) => /\.gguf$/i.test(f.name) && !/mmproj/i.test(f.name));
+    if (gguf) { e.preventDefault(); dropModel(gguf); return; }
+    attach.onDrop(e);
+  });
   sendBtn.addEventListener("click", () => (turn ? stop() : submit()));
   thinkChip.addEventListener("click", toggleThinking);
   sampChip.addEventListener("click", () => samplingMenu(sampChip));
   toolsChip.addEventListener("click", () => toolsMenu(toolsChip));
 
-  unsub.push(on("engine", () => { renderHeader(); renderComposer(); if (!chat.messages.length) renderMessages(); fetchCaps(); }));
+  unsub.push(on("engine", () => { renderHeader(); renderComposer(); if (!chat.messages.length) renderMessages(); fetchCaps(); answerPending(); updateGuideLive(); }));
+  unsub.push(on("live", () => updateGuideLive()));
+  unsub.push(on("downloads", () => updateGuideLive()));
   unsub.push(on("state", () => { renderComposer(); if (!chat.messages.length) renderMessages(); }));
 
   if (chatId) load(chatId); else { renderMessages(); ta.focus(); }
@@ -429,28 +444,189 @@ function mountDirect(main, chatId, { seg }) {
     const lastId = st.settings?.last_model;
     const first = models.find((m) => lastId && (m.id === lastId || m.path === lastId))
       || models.filter((m) => m.recipe).sort((a, b) => (b.size || 0) - (a.size || 0))[0] || models[0];
-    box.append(
-      h("div", { class: "hero-mark", style: { width: "44px", height: "44px" } }, mark(44)),
-      // the model this machine has, not a showcase model that may not fit it
-      // one sentence for the translations (i18n.js, data-i18n): {…} is the highlighted part, so each language keeps its word order
-      hasModel ? h("h2", null, "Run ", h("span", { class: "grad" }, first.name), " on your own machine")
-        : h("h2", { "data-i18n": "Run {a language model} on your own machine" }, "Run ", h("span", { class: "grad" }, "a language model"), " on your own machine"),
-      h("p", { class: "lead" }, "FLE Link downloads a model, picks the engine and the settings that fit your hardware, and shows what the engine is doing while you chat."));
-    if (e.state === "crashed") {
-      box.append(h("div", { class: "callout bad" }, icon("alert"), h("div", null,
-        h("b", null, "The engine stopped. "), e.error || "", e.hint ? h("div", { class: "small", style: { marginTop: "4px" } }, e.hint) : null,
-        h("div", { style: { marginTop: "8px" } }, h("a", { href: "/engine", "data-link": true }, "Open the engine log")))));
-    }
-    const last = first;
-    if (hasModel) {
-      box.append(h("div", { class: "steps" },
-        step(1, "done", "Get a model", `${models.length} in your library`, null),
-        step(2, "now", "Load it", last.name, h("button", { class: "btn primary", onclick: () => loadModel(last.id) }, icon("play"), "Load")),
-        step(3, "", "Chat", "Ask anything. Nothing leaves this computer.", null)));
-    } else {
-      box.append(startChoices());
+    // FLE Link speaks for itself (guide.js, decision 2239): a message that builds up like an answer, the model that fits
+    // as a button in it, the other ways (a model on disk, a running server) folded below. Typing works right away.
+    const t = g();
+    const text = h("div", { class: "md guide-text" });
+    const actions = h("div", { class: "row wrap guide-actions" });
+    const live = guideLiveEl();
+    box.classList.add("guide-welcome");
+    box.append(h("div", { class: "msg assistant guide last" },
+      h("div", { class: "avatar" }, mark(20)),
+      h("div", { class: "body", style: { display: "grid", gap: "10px", minWidth: 0 } },
+        h("div", { class: "who" }, "FLE Link"), text, actions, live,
+        hasModel ? null : h("details", { class: "guide-other small" }, h("summary", null, t.other), startChoices()))));
+    const show = () => {
+      const have = hasModel ? first : null;
+      let md = greeting(st.system, guide.best, have);
+      if (e.state === "crashed") md = `${t.stopped(e.error)}\n\n${md}`;
+      typeOut(text, md, () => clear(actions, guideButtons(have)));
+    };
+    // the recipes once per page; a redraw meanwhile (engine, state) draws the newest welcome, not this one
+    if (guide.recipes) show();
+    else if (!guide.fetching) {
+      guide.fetching = true;
+      get("/api/recipes").then((r) => {
+        const fresh = (r.recipes || r || []).filter((x) => !x.downloaded);
+        guide.recipes = fresh;
+        guide.best = recommended(fresh);
+        guide.small = smallest(fresh, guide.best);
+      }).catch(() => { guide.recipes = []; })
+        .finally(() => { guide.fetching = false; if (!chat.messages.length) renderMessages(); });
     }
     return box;
+  }
+
+  // ------------------------------------------------------------------------------------------- the guide (guide.js)
+  // the greeting builds up like an answer the first time on a page; later redraws (state, downloads) show it at once
+  function typeOut(el, md, done) {
+    const quiet = guide.typed || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (quiet) { el.innerHTML = renderMarkdown(md); done(); return; }
+    guide.typed = true;
+    const words = md.split(/(\s+)/);
+    let n = 0;
+    el.classList.add("streaming");
+    const step = () => {
+      if (!el.isConnected) return;
+      n = Math.min(words.length, n + 4);
+      el.innerHTML = renderMarkdown(words.slice(0, n).join(""));
+      if (n < words.length) setTimeout(step, 28);
+      else { el.classList.remove("streaming"); done(); }
+    };
+    setTimeout(step, 0); // the welcome is drawn first, then attached to the page
+  }
+
+  function guideButtons(have) {
+    const t = g();
+    if (have) return [h("button", { class: "btn primary", onclick: () => loadModel(have.id) }, icon("play", "sm"), t.loadHave(have.name))];
+    const out = [];
+    if (guide.best) out.push(h("button", { class: "btn primary guide-dl", onclick: () => guideDownload(guide.best) }, icon("download", "sm"),
+      t.load(guide.best.name || guide.best.title, fmt.bytes(guide.best.download || guide.best.size))));
+    if (guide.small) out.push(h("button", { class: "btn guide-dl", onclick: () => guideDownload(guide.small) }, icon("download", "sm"),
+      t.small(guide.small.name || guide.small.title, fmt.bytes(guide.small.download || guide.small.size))));
+    return out;
+  }
+
+  // a download from the guide stays on this page and starts the model when it is done
+  async function guideDownload(r) {
+    try {
+      const res = await post(`/api/recipes/${encodeURIComponent(r.id)}/download`, {});
+      try { localStorage.setItem(AUTOSTART, r.id); } catch { /* storage blocked: then it is started by hand */ }
+      // the poll in app.js asks for downloads only while it knows a running one: without this the chat showed nothing
+      // and the model never started (first real run on a fresh Mac, 17 Dec 2026)
+      try { store.downloads = (await get("/api/downloads")).downloads || store.downloads; } catch { /* the next poll */ }
+      emit("downloads");
+      if (res.state === "done") guideAutostart(true);
+      updateGuideLive();
+    } catch (e) { toast(e.message, "bad"); }
+  }
+
+  let autostarting = false;
+  async function guideAutostart(force = false) {
+    let id = null;
+    try { id = localStorage.getItem(AUTOSTART); } catch { /* none */ }
+    if (!id || autostarting || engineUp() || store.engine?.state === "starting") return;
+    const job = store.downloads.find((d) => d.meta?.recipe === id);
+    if (!force && (!job || job.state !== "done")) return;
+    autostarting = true;
+    try { localStorage.removeItem(AUTOSTART); } catch { /* none */ }
+    try { await withEngine(() => post(`/api/recipes/${encodeURIComponent(id)}/start`, {})); await refreshState(); }
+    catch (e) { toast(e.message, "bad"); }
+    finally { autostarting = false; }
+  }
+
+  // the live line (download, then loading into memory) under the guide's last message; updated every second
+  function guideLiveEl() {
+    const el = h("div", { class: "guide-live" });
+    guide.liveEls.add(el);
+    fillGuideLive(el);
+    return el;
+  }
+
+  function fillGuideLive(el) {
+    const p = progressLine(store.downloads, store.engine, guide.best?.name);
+    el.hidden = !p;
+    if (!p) return;
+    clear(el, h("div", { class: "md small", html: renderMarkdown(p.text) }),
+      h("div", { class: `bar${p.progress ? "" : " indet"}` }, h("i", { style: { width: `${(p.progress * 100).toFixed(1)}%` } })));
+  }
+
+  function updateGuideLive() {
+    // a running download or load hides the download buttons, so nobody starts it twice
+    const busy = !!progressLine(store.downloads, store.engine, "");
+    for (const b of document.querySelectorAll(".guide-dl")) b.hidden = busy;
+    for (const el of guide.liveEls) {
+      if (!el.isConnected) { guide.liveEls.delete(el); continue; }
+      fillGuideLive(el);
+    }
+    guideAutostart();
+  }
+
+  // a line typed while no model runs: FLE Link answers what it can, and keeps a real question for the model
+  async function guideTurn(text) {
+    const t = g();
+    ta.value = "";
+    autosize();
+    if (!guide.recipes) {
+      try { const r = await get("/api/recipes"); guide.recipes = (r.recipes || r || []).filter((x) => !x.downloaded); guide.best = recommended(guide.recipes); guide.small = smallest(guide.recipes, guide.best); }
+      catch { guide.recipes = []; }
+    }
+    const best = guide.best;
+    const name = store.engine?.model?.name || best?.name || best?.title || "";
+    const busy = progressLine(store.downloads, store.engine, name);
+    const kind = intent(text);
+    // a real question waits for the model (pending); a question about the set-up belongs to the guide (the model never sees it)
+    const user = addChild(chat, leafNode(), { role: "user", content: text, t: nowSec(), ...(kind === "keep" ? { pending: true } : { guide: true }) });
+    let reply;
+    let acts = null;
+    if (kind === "load") {
+      if (busy) reply = t.loading(name);
+      else if (best) { await guideDownload(best); reply = t.loading(best.name || best.title); }
+      else reply = t.nothing;
+    } else if (kind === "which") reply = bestText(store.state?.system, best);
+    else if (kind === "howLong") {
+      reply = busy ? busy.text : best ? t.howLong(downloadTime(best.download || best.size || 0)) : t.nothing;
+      if (!busy && best) acts = [{ kind: "load", id: best.id }];
+    }
+    else if (kind === "help") reply = t.help;
+    else if (busy || store.engine?.state === "starting" || !best) reply = t.keep(name || "");
+    else { reply = t.keepAsk(name); acts = [{ kind: "load", id: best.id }]; }
+    addChild(chat, user, { role: "assistant", guide: true, model: "FLE Link", content: reply, t: nowSec(), ...(acts ? { actions: acts } : {}) });
+    pinned = true;
+    renderMessages();
+    scrollBottom(true);
+    save();
+  }
+
+  // the model runs now: a question the guide kept goes to it, after one line from the guide
+  function answerPending() {
+    if (!engineUp() || turn || !chat.messages.length) return;
+    const v = view();
+    let k = v.path.length - 1;
+    while (k >= 0 && v.path[k].guide) k -= 1;
+    const u = v.path[k];
+    if (!u || u.role !== "user" || !u.pending) return;
+    delete u.pending;
+    const ready = addChild(chat, v.path[v.path.length - 1], { role: "assistant", guide: true, model: "FLE Link", content: g().ready(engineModelName() || ""), t: nowSec() });
+    const asst = addChild(chat, ready, newAssistant());
+    pinned = true;
+    renderMessages();
+    scrollBottom(true);
+    save();
+    runTurn(asst).then(() => offerBench(asst));
+  }
+
+  // after the first answer the guide brought: once, the offer to measure this computer for the open quant database
+  function offerBench(asst) {
+    let offered = false;
+    try { offered = localStorage.getItem("fle.guide.bench") === "1"; } catch { /* private window: offer it */ }
+    if (offered || asst.error || asst.stopped || turn || !engineUp()) return;
+    try { localStorage.setItem("fle.guide.bench", "1"); } catch { /* fine */ }
+    const v = view();
+    addChild(chat, v.path[v.path.length - 1], { role: "assistant", guide: true, model: "FLE Link", content: g().bench, t: nowSec(), actions: [{ kind: "bench" }] });
+    renderMessages();
+    scrollBottom();
+    save();
   }
 
   // The first run: three ways to a model (Max 04.11.2026). A model that fits, one already on this machine (found in the
@@ -466,7 +642,7 @@ function mountDirect(main, chatId, { seg }) {
       const why = (x) => (x === best && x.fit?.kind === "recipe" ? "Recommended for this computer" : "Small, to try first");
       clear(recBox, list.map((x) => h("div", { class: "row between", style: { gap: "10px" } },
         h("div", { style: { minWidth: 0 } }, h("div", { class: "small", title: x.title }, h("b", null, x.name || x.title)),
-          h("div", { class: "small faint" }, fmt.bytes(x.size), " · ", h("span", null, why(x))),
+          h("div", { class: "small faint" }, fmt.bytes(x.download || x.size), " · ", h("span", null, why(x))),
           speedLine(x, st.system)),
         h("button", { class: `btn sm${x === best ? " primary" : ""}`, onclick: async () => {
           try { await post(`/api/recipes/${encodeURIComponent(x.id)}/download`, {}); toast(`Downloading ${x.title}`); navigate("/models"); }
@@ -558,7 +734,13 @@ function mountDirect(main, chatId, { seg }) {
     }
     const isLive = streaming && streaming.msg === m;
     if (isLive) { streaming.els = {}; streaming.shape = shapeOf(streaming); }
-    const cont = v.idx.byId.get(m.parent)?.role === "assistant"; // the answer goes on after a tool call
+    // the versions of this answer by different models, next to each other (Ask another model)
+    const sibs = siblingsOf(m, v.idx);
+    const byModels = sibs.length > 1 && new Set(sibs.map((s) => s.model || "")).size > 1;
+    if (byModels && sideBySide && !isLive && !turn) return sideBySideEl(m, sibs, i, last);
+    // the answer goes on after a tool call; FLE Link's own lines and the model's answer are two speakers, each with a head
+    const parent = v.idx.byId.get(m.parent);
+    const cont = parent?.role === "assistant" && !!parent.guide === !!m.guide;
     const body = h("div", { class: "body", style: { display: "grid", gap: "8px", minWidth: 0 } });
     if (!cont) body.append(h("div", { class: "who" }, m.model || "Assistant", m.t ? h("span", { class: "faint", style: { fontWeight: 400 } }, tr(fmt.ago(m.t))) : null));
     if (m.reasoning || (isLive && streaming.thinking)) body.append(thinkEl(m, isLive));
@@ -573,7 +755,18 @@ function mountDirect(main, chatId, { seg }) {
       body.append(md);
     }
     for (const call of m.tool_calls || []) body.append(toolCardEl(call, infoFor(call.name)));
-    if (m.error) body.append(h("div", { class: "callout bad" }, icon("alert"), h("div", null, m.error)));
+    if (m.guide && last) {
+      const t = g();
+      const acts = (m.actions || []).filter((a) => a.kind === "load" && guide.best && a.id === guide.best.id && !progressLine(store.downloads, store.engine, ""));
+      if (acts.length) body.append(h("div", { class: "row wrap guide-actions" }, h("button", { class: "btn primary guide-dl", onclick: () => guideDownload(guide.best) },
+        icon("download", "sm"), t.load(guide.best.name || guide.best.title, fmt.bytes(guide.best.download || guide.best.size)))));
+      body.append(guideLiveEl());
+      if ((m.actions || []).some((a) => a.kind === "bench")) {
+        body.append(h("div", { class: "row wrap guide-actions" }, h("button", { class: "btn", onclick: () => navigate("/engine#bench") },
+          icon("live", "sm"), t.benchBtn)));
+      }
+    }
+    if (m.error) body.append(errorCallout(m.error));
     // tr(): the page walk skips .msg, so the header time and this note stayed English (12 Dec 2026)
     if (m.note) body.append(h("div", { class: "small faint" }, tr(m.note)));
     if (m.stopped) body.append(h("div", { class: "small faint" }, "Stopped."));
@@ -582,11 +775,15 @@ function mountDirect(main, chatId, { seg }) {
     if (!isLive) {
       body.append(h("div", { class: "foot" }, switcher, h("div", { class: "actions" },
         h("button", { class: "btn ghost icon sm", title: "Copy", "aria-label": "Copy", onclick: (e) => copyText(m.content, e.currentTarget) }, icon("copy", "sm")),
-        last ? h("button", { class: "btn ghost icon sm", title: "Answer again (keeps this answer as another version)", "aria-label": "Regenerate",
+        last && !m.guide ? h("button", { class: "btn ghost icon sm", title: "Answer again (keeps this answer as another version)", "aria-label": "Regenerate",
           disabled: !!turn, onclick: () => regenerate() }, icon("refresh", "sm")) : null,
+        last && !m.guide && !store.engine?.service ? h("button", { class: "btn ghost icon sm", title: "Ask another model the same question", "aria-label": "Ask another model",
+          disabled: !!turn, onclick: (e) => otherModelMenu(e.currentTarget) }, icon("layers", "sm")) : null,
+        byModels ? h("button", { class: "btn ghost icon sm", title: "Show the answers side by side", "aria-label": "Side by side",
+          onclick: () => { sideBySide = true; renderMessages(); } }, icon("grid", "sm")) : null,
         h("button", { class: "btn ghost icon sm", title: "Delete this message and what follows", "aria-label": "Delete", disabled: !!turn, onclick: () => removeMsg(m) }, icon("trash", "sm")))));
     }
-    return h("div", { class: `msg assistant${last ? " last" : ""}${cont ? " cont" : ""}`, "data-id": m.id, "data-i": i },
+    return h("div", { class: `msg assistant${m.guide ? " guide" : ""}${last ? " last" : ""}${cont ? " cont" : ""}`, "data-id": m.id, "data-i": i },
       h("div", { class: `avatar${isLive ? " busy" : ""}` }, cont ? null : mark(20)), body);
   }
 
@@ -608,16 +805,40 @@ function mountDirect(main, chatId, { seg }) {
     return d;
   }
 
+  // An error from the engine says what it means and what helps; the engine's own words stay below, small. The message
+  // area is not translated by the page (it holds the model's text), so these sentences go through tr() themselves.
+  function explainError(msg) {
+    const s = String(msg || "");
+    const code = (s.match(/^(\d{3})\b/) || s.match(/\b(\d{3}) [A-Z][a-z]+/) || [])[1];
+    if (/Failed to fetch|NetworkError|ECONNREFUSED|connection refused|error sending request/i.test(s)) return "The engine does not answer. Is it still running? The Engine page shows its state and log.";
+    if (code === "501" || code === "404") return "This server cannot chat: it has no chat endpoint (an embedding or rerank server?).";
+    if (code === "503") return "The model is still loading. Try again in a moment.";
+    if (code === "401" || code === "403") return "The server asks for an API key.";
+    if (/context size|context length|exceeds the available context/i.test(s)) return "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.";
+    if (code && code[0] === "5") return "The engine ran into an error. Its log on the Engine page says more.";
+    return null;
+  }
+
+  function errorCallout(msg) {
+    const why = explainError(msg);
+    if (!why) return h("div", { class: "callout bad" }, icon("alert"), h("div", null, msg));
+    return h("div", { class: "callout bad" }, icon("alert"), h("div", null,
+      h("div", null, tr(why)),
+      h("div", { class: "small faint", style: { marginTop: "4px" } }, msg),
+      h("a", { href: "/engine", "data-link": "", class: "small" }, tr("Open the Engine page"))));
+  }
+
   function statsEl(m) {
     const s = m.stats;
     if (!s || !s.predicted_n) return null;
+    // the normal view: speed and time; the expert view adds tokens, prompt speed, draft acceptance, first token
     const parts = [
       h("span", { class: "hot" }, h("b", null, fmt.rate(s.decode)), " tok/s"),
-      h("span", null, h("b", null, fmt.int(s.predicted_n)), " tokens"),
+      h("span", { class: "expert-only" }, h("b", null, fmt.int(s.predicted_n)), " tokens"),
     ];
-    if (s.prefill && s.prompt_n) parts.push(h("span", null, "prefill ", h("b", null, fmt.rate(s.prefill)), " tok/s"));
-    if (s.accept !== null && s.accept !== undefined) parts.push(h("span", { title: "Share of drafted tokens the model kept" }, "drafts ", h("b", null, fmt.pct(s.accept))));
-    if (s.ttft_ms) parts.push(h("span", null, "first token ", h("b", null, fmt.dur(s.ttft_ms / 1000))));
+    if (s.prefill && s.prompt_n) parts.push(h("span", { class: "expert-only" }, "prefill ", h("b", null, fmt.rate(s.prefill)), " tok/s"));
+    if (s.accept !== null && s.accept !== undefined) parts.push(h("span", { class: "expert-only", title: "Share of drafted tokens the model kept" }, "drafts ", h("b", null, fmt.pct(s.accept))));
+    if (s.ttft_ms) parts.push(h("span", { class: "expert-only" }, "first token ", h("b", null, fmt.dur(s.ttft_ms / 1000))));
     if (s.total_s) parts.push(h("span", null, h("b", null, fmt.dur(s.total_s))));
     return h("div", { class: "stats", title: "Measured by the engine for this answer" }, parts);
   }
@@ -725,10 +946,11 @@ function mountDirect(main, chatId, { seg }) {
     const c = store.state?.settings?.chat || {};
     const busy = !!turn;
     sendBtn.classList.toggle("stop", busy);
-    sendBtn.disabled = !busy && (!up || (!ta.value.trim() && !attach.items.length) || attach.busy());
+    // without a model the guide answers, so sending works then too (text only)
+    sendBtn.disabled = !busy && ((!ta.value.trim() && !(up && attach.items.length)) || attach.busy());
     clear(sendBtn, icon(busy ? "stop" : "send"));
     sendBtn.title = busy ? "Stop (Esc)" : "Send (Enter)";
-    ta.placeholder = up ? `Message ${engineModelName() || "the model"}` : "Load a model to start chatting";
+    ta.placeholder = up ? `Message ${engineModelName() || "the model"}` : tr("Ask anything: FLE Link answers or keeps it for the model");
     // a model without a thinking phase: the chip says so and is not a switch (Thinking on would mean nothing there)
     const noThink = caps.thinking === false;
     thinkChip.disabled = noThink;
@@ -831,7 +1053,7 @@ function mountDirect(main, chatId, { seg }) {
     const text = ta.value.trim();
     if ((!text && !attach.items.length) || turn) return;
     if (attach.busy()) { toast("Wait until the files are read"); return; }
-    if (!engineUp()) { toast("Load a model first", "bad"); return; }
+    if (!engineUp()) { if (text) await guideTurn(text); return; }
     const atts = attach.take();
     ta.value = "";
     autosize();
@@ -844,6 +1066,84 @@ function mountDirect(main, chatId, { seg }) {
     scrollBottom(true);
     save();
     await runTurn(asst);
+  }
+
+  // Ask another model the same question: FLE Link loads it, its answer becomes another version of this one, and the
+  // versions by different models show side by side. One model at a time, so it works on any computer; the switch costs
+  // the loading time of the other model.
+  function otherModelMenu(anchor) {
+    const cur = store.engine?.model?.id;
+    // one entry per file: a link and the file it points to share the id
+    const seen = new Set([cur]);
+    const models = (store.state?.models || []).filter((m) => m.kind === "model" && m.complete && !seen.has(m.id) && seen.add(m.id));
+    const items = [{ head: "Answer with another model" }];
+    for (const m of models) items.push({ label: m.name, hint: fmt.bytes(m.size), icon: "models", onclick: () => answerWith(m) });
+    if (!models.length) items.push({ label: "No other model here yet: get one", icon: "download", onclick: () => navigate("/models") });
+    openMenu(anchor, items);
+  }
+
+  async function answerWith(m) {
+    if (turn) return;
+    try {
+      // one model at a time: the one that runs stops first
+      if (engineUp() || store.engine?.state === "starting") {
+        store.engine = await post("/api/engine/stop");
+        emit("engine");
+        for (let i = 0; i < 60 && !["stopped", "crashed"].includes(store.engine?.state); i += 1) {
+          await new Promise((r) => setTimeout(r, 500));
+          store.engine = await get("/api/engine").catch(() => store.engine);
+        }
+      }
+      const st = await withEngine(() => post("/api/engine/start", { model: m.id }));
+      if (st?.installing) { toast(st.message); navigate("/engine"); return; }
+      if (st && !st.checking) { store.engine = st; emit("engine"); }
+      toast(`Loading ${m.name}; then it answers the same question`);
+      if (!await untilReady(!!st?.checking)) {
+        toast(`${m.name} did not start${store.engine?.error ? `: ${store.engine.error}` : ""}`, "bad", 8000);
+        return;
+      }
+      sideBySide = true;
+      await regenerate();
+    } catch (e) { toast(e.message, "bad", 8000); }
+  }
+
+  // until the model is loaded; false when it stopped. A recipe whose files are checked first stays "stopped" meanwhile.
+  async function untilReady(checking) {
+    const end = Date.now() + 30 * 60 * 1000;
+    let started = !checking;
+    while (Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const e = await get("/api/engine").catch(() => null);
+      if (!e) continue;
+      store.engine = e;
+      emit("engine");
+      if (["ready", "attached"].includes(e.state)) return true;
+      if (e.state === "starting") started = true;
+      if (started && ["stopped", "crashed"].includes(e.state)) return false;
+    }
+    return false;
+  }
+
+  function sideBySideEl(m, sibs, i, last) {
+    const cols = sibs.map((s) => {
+      const md = h("div", { class: "md" });
+      md.innerHTML = s.content ? renderMarkdown(s.content) : '<p class="faint">(no text)</p>';
+      return h("div", { class: `sbs-col${s === m ? " on" : ""}` },
+        h("div", { class: "who" }, s.model || "Assistant"),
+        s.error ? errorCallout(s.error) : md,
+        statsEl(s),
+        h("div", { class: "row" },
+          h("button", { class: "btn ghost icon sm", title: "Copy", "aria-label": "Copy", onclick: (e) => copyText(s.content, e.currentTarget) }, icon("copy", "sm")),
+          s !== m ? h("button", { class: "btn ghost sm", title: tr("Go on with this answer"), onclick: () => { switchTo(chat, s); renderMessages(); if (chat.id) save(); } }, tr("Continue with this")) : h("span", { class: "small faint" }, tr("the chat goes on with this one"))));
+    });
+    return h("div", { class: `msg assistant${last ? " last" : ""}`, "data-id": m.id, "data-i": i },
+      h("div", { class: "avatar" }, mark(20)),
+      h("div", { class: "body", style: { display: "grid", gap: "8px", minWidth: 0 } },
+        h("div", { class: "side-by-side" }, cols),
+        h("div", { class: "foot" }, h("div", { class: "actions" },
+          last ? h("button", { class: "btn ghost icon sm", title: "Ask another model the same question", "aria-label": "Ask another model",
+            disabled: !!turn, onclick: (e) => otherModelMenu(e.currentTarget) }, icon("layers", "sm")) : null,
+          h("button", { class: "btn ghost sm", onclick: () => { sideBySide = false; renderMessages(); } }, tr("One at a time"))))));
   }
 
   // Ask again: the new answer is another version next to the old one.
@@ -974,6 +1274,10 @@ function mountDirect(main, chatId, { seg }) {
     const s = streaming;
     if (s.thinking) asst.think_s = (performance.now() - s.thinkStart) / 1000;
     const total = (performance.now() - s.t0) / 1000;
+    // a long answer written while the person looked elsewhere (a short one they saw coming)
+    if (total > 20 && !asst.stopped && !(asst.tool_calls || []).length) {
+      notifyAway(store, asst.error ? "The answer failed" : "The answer is ready", (asst.content || asst.error || "").slice(0, 120));
+    }
     if (asst.stats) {
       asst.stats.total_s = total;
       asst.stats.ttft_ms = s.tFirst ? s.tFirst - s.t0 : null;
@@ -1008,6 +1312,7 @@ function mountDirect(main, chatId, { seg }) {
       if (info.confirm) {
         call.status = "waiting";
         repaint(node);
+        notifyAway(store, "A tool waits for your OK", call.name);
         const answer = await waitForApproval(call.id, ctrl.signal);
         if (answer === "deny") {
           call.status = "denied";
@@ -1172,6 +1477,17 @@ function mountDirect(main, chatId, { seg }) {
   }
 
   // ------------------------------------------------------------------------------------------- engine actions
+
+  // the browser gives only the dropped file's name and size; the Studio looks for it in the usual places
+  async function dropModel(file) {
+    try {
+      const { path } = await post("/api/models/locate", { name: file.name, size: file.size });
+      const m = await post("/api/models/add", { path });
+      toast(`Found ${file.name}; starting it.`);
+      await refreshState().catch(() => {});
+      await loadModel(m.id || path);
+    } catch (e) { toast(e.message, "bad", 9000); }
+  }
 
   async function loadModel(id) {
     try {

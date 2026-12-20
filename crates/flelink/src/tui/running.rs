@@ -10,6 +10,7 @@
 use super::draw::{
     self, bold, fg, pad, CYAN, DIM, DRAFT, FAINT, FG, G, LINE, METER, PINK, PINK_DIM, RED, WHITE,
 };
+use super::i18n::{tr, trf};
 use super::{App, Msg};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, VecDeque};
@@ -325,10 +326,10 @@ impl Live {
 
     fn state(&self) -> (&'static str, ratatui::style::Style) {
         match self.phase {
-            Phase::Writing => ("writing a reply", bold(PINK)),
-            Phase::Reading => ("reading the prompt", bold(CYAN)),
-            Phase::Idle => ("idle", fg(DIM)),
-            Phase::Unknown => ("no live numbers yet", fg(FAINT)),
+            Phase::Writing => (tr("writing a reply"), bold(PINK)),
+            Phase::Reading => (tr("reading the prompt"), bold(CYAN)),
+            Phase::Idle => (tr("idle"), fg(DIM)),
+            Phase::Unknown => (tr("no live numbers yet"), fg(FAINT)),
         }
     }
 }
@@ -353,18 +354,18 @@ impl App {
             self.draw_live(g, cw + 1, &short);
         }
         let right = if owned {
-            format!("Ctrl+C quits and stops {model}")
+            trf("Ctrl+C quits and stops {name}", &[("name", &model)])
         } else {
-            format!("Ctrl+C closes · {model} keeps running")
+            trf("Ctrl+C closes · {name} keeps running", &[("name", &model)])
         };
         draw::footer(
             g,
             &[
-                ("Enter", "send"),
-                ("Esc", "back"),
+                (tr("Enter"), tr("send")),
+                (tr("Esc"), tr("back")),
                 ("Ctrl+O", "API"),
-                ("Ctrl+E", "other model"),
-                ("?", "help"),
+                ("Ctrl+E", tr("other model")),
+                ("?", tr("help")),
             ],
             &right,
         );
@@ -378,10 +379,16 @@ impl App {
         let n = self.turns.len();
         for (k, t) in self.turns.iter().enumerate() {
             if t.user {
-                lines.push(("you".into(), bold(CYAN)));
+                lines.push((tr("you").into(), bold(CYAN)));
             } else {
                 if let Some(s) = t.thought {
-                    tails.push((lines.len(), format!(" · thought for {s:.1} s")));
+                    tails.push((
+                        lines.len(),
+                        format!(
+                            " · {}",
+                            trf("thought for {s} s", &[("s", &format!("{s:.1}"))])
+                        ),
+                    ));
                 }
                 lines.push((model.to_string(), bold(WHITE)));
             }
@@ -390,7 +397,7 @@ impl App {
                 if self.reasoning.is_empty() {
                     lines.push(("…".into(), fg(DIM)));
                 } else {
-                    lines.push(("thinking …".into(), fg(DIM)));
+                    lines.push((tr("thinking …").into(), fg(DIM)));
                     let wr = draw::wrap(self.reasoning.trim(), tw);
                     for l in wr[wr.len().saturating_sub(3)..].iter() {
                         lines.push((l.clone(), fg(FAINT)));
@@ -417,38 +424,51 @@ impl App {
             }
         }
         if self.turns.is_empty() {
-            lines.push(("Type a message and press Enter.".into(), fg(DIM)));
-            lines.push((
-                "The same model answers other apps through its API (Ctrl+O shows the address)."
-                    .into(),
-                fg(FAINT),
-            ));
+            lines.push((tr("Type a message and press Enter.").into(), fg(DIM)));
+            for l in draw::wrap(
+                tr("The same model answers other apps through its API (Ctrl+O shows the address)."),
+                tw,
+            ) {
+                lines.push((l, fg(FAINT)));
+            }
         }
         // the start command and the API, over the end of the chat (Ctrl+O)
         if self.show_cmd {
             if let Some(r) = &self.ready {
                 lines.push((
-                    format!("API  {}/v1  (OpenAI and Anthropic)", r.base),
+                    format!("API  {}/v1  ({})", r.base, tr("OpenAI and Anthropic")),
                     fg(WHITE),
                 ));
                 // an engine on the network asks for a key: the one this start set, or for an engine found running,
                 // the one FLE Link keeps in the data folder
                 if let Some(k) = flelink_core::server::started_key().filter(|_| r.owned) {
-                    lines.push((format!("Key  {k}  (Authorization: Bearer …)"), fg(WHITE)));
+                    lines.push((
+                        format!("{}  {k}  (Authorization: Bearer …)", tr("Key")),
+                        fg(WHITE),
+                    ));
                 } else if let Some(k) = flelink_core::server::api_key().filter(|_| !r.owned) {
-                    lines.push((format!("Key  {k}  (if this server asks for one)"), fg(DIM)));
+                    lines.push((
+                        format!(
+                            "{}  {k}  ({})",
+                            tr("Key"),
+                            tr("if this server asks for one")
+                        ),
+                        fg(DIM),
+                    ));
                 }
-                lines.push((
-                    "`flelink connect` sets up Claude Code, Codex, OpenCode and pi for it.".into(),
-                    fg(DIM),
-                ));
+                for l in draw::wrap(
+                    tr("`flelink connect` sets up Claude Code, Codex, OpenCode and pi for it."),
+                    tw,
+                ) {
+                    lines.push((l, fg(DIM)));
+                }
                 if !r.command.is_empty() {
-                    lines.push(("Start command:".into(), fg(DIM)));
+                    lines.push((tr("Start command:").into(), fg(DIM)));
                     for l in draw::wrap(&r.command, tw) {
                         lines.push((l, fg(FAINT)));
                     }
                 } else if !r.engine.is_empty() {
-                    lines.push((format!("Engine: {}", r.engine), fg(FAINT)));
+                    lines.push((format!("{}: {}", tr("Engine"), r.engine), fg(FAINT)));
                 }
             }
         }
@@ -474,7 +494,10 @@ impl App {
             g.right(
                 cw.saturating_sub(1),
                 3,
-                &format!("↑ {} more below", self.chat_scroll),
+                &format!(
+                    "↑ {}",
+                    trf("{n} more below", &[("n", &self.chat_scroll.to_string())])
+                ),
                 fg(FAINT),
             );
         }
@@ -483,13 +506,9 @@ impl App {
         g.hline(0, yi, cw);
         g.put(1, yi + 1, "›", bold(PINK));
         if self.busy {
-            g.put(3, yi + 1, "answering …", fg(DIM));
+            g.put(3, yi + 1, tr("answering …"), fg(DIM));
         } else {
-            let shown: String = {
-                let n = self.input.chars().count();
-                let room = cw.saturating_sub(6) as usize;
-                self.input.chars().skip(n.saturating_sub(room)).collect()
-            };
+            let shown = draw::tail(&self.input, cw.saturating_sub(6) as usize);
             let x = g.put(3, yi + 1, &shown, fg(FG));
             g.put(x, yi + 1, "_", fg(DIM));
         }
@@ -501,9 +520,9 @@ impl App {
         g.put(sx + 1, 3, &format!("● {word}"), st);
         let writing = l.phase == Phase::Writing;
         let (num, label) = if writing {
-            (Some(l.dec_now), "now")
+            (Some(l.dec_now), tr("now"))
         } else {
-            (l.last_reply, "last reply")
+            (l.last_reply, tr("last reply"))
         };
         let digits = num
             .filter(|v| *v >= 0.5)
@@ -530,14 +549,27 @@ impl App {
             .and_then(|r| {
                 flelink_core::plan::drafter(&flelink_core::plan::split_command(&r.command))
             })
-            .map_or("Draft", |d| d.short());
+            .map_or(tr("Draft"), |d| d.short());
         let accept = l
             .accept
-            .map(|a| format!(" · {:.0} % acc.", a * 100.0))
+            .map(|a| {
+                format!(
+                    " · {}",
+                    trf("{pct} % acc.", &[("pct", &format!("{:.0}", a * 100.0))])
+                )
+            })
             .unwrap_or_default();
         match l.tok_step {
             Some(t) => {
-                row(g, 13, head, &format!("{t:.1} tok / step{accept}"));
+                row(
+                    g,
+                    13,
+                    head,
+                    &format!(
+                        "{}{accept}",
+                        trf("{n} tok / step", &[("n", &format!("{t:.1}"))])
+                    ),
+                );
                 let mut x = sx + 11;
                 for (i, p) in l.pos.iter().take(4).enumerate() {
                     x = g.put(x, 14, &format!("{} ", i + 1), fg(FAINT));
@@ -550,12 +582,12 @@ impl App {
         row(
             g,
             15,
-            "Prefill",
+            tr("Prefill"),
             &l.prefill
                 .map(|p| format!("{} tok/s", draw::thousands(p)))
                 .unwrap_or_else(|| "–".into()),
         );
-        g.put(sx + 1, 17, &pad("Context", 10), fg(DIM));
+        g.put(sx + 1, 17, &pad(tr("Context"), 10), fg(DIM));
         match l.kv {
             Some((u, t)) if t > 0.0 => {
                 g.meter(sx + 11, 17, 14, u / t, METER);
@@ -577,7 +609,7 @@ impl App {
                 g.put(
                     sx + 26,
                     18,
-                    &format!("{:.1} GB", u / (1u64 << 30) as f64),
+                    &super::i18n::dec(format!("{:.1} GB", u / (1u64 << 30) as f64)),
                     fg(FG),
                 );
             }
@@ -587,7 +619,7 @@ impl App {
             }
         }
         row(g, 20, "API", &format!("{short}/v1"));
-        row(g, 21, "Apps", "flelink connect");
+        row(g, 21, tr("Apps"), "flelink connect");
         // the key of an engine on the network stays in view while it runs (the start log line scrolls away)
         let owned_key = self
             .ready
@@ -595,9 +627,14 @@ impl App {
             .filter(|r| r.owned)
             .and(flelink_core::server::started_key());
         if let Some(k) = owned_key {
-            row(g, 22, "Key", &k);
+            row(g, 22, tr("Key"), &k);
         }
-        g.put(sx + 1, 23, "Ctrl+O: address and start command", fg(FAINT));
+        g.put(
+            sx + 1,
+            23,
+            tr("Ctrl+O: address and start command"),
+            fg(FAINT),
+        );
     }
 }
 

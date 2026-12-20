@@ -1,6 +1,55 @@
 // The German words of the Studio (i18n.js). Keys are the English texts exactly as the page shows them; texts with a
 // number or a path in them are in DE_PATTERNS. Missing entries stay English, so a new English text never breaks a page.
 export const DE = {
+  // QoL round 5 (notifications, keep awake, recipes by use, newer versions, another model; 18 Dec 2026)
+  "The model is ready": "Das Modell ist bereit",
+  "The model did not start": "Das Modell ist nicht gestartet",
+  "The model stopped unexpectedly": "Das Modell hat unerwartet aufgehört",
+  "Download finished": "Download fertig",
+  "Download failed": "Download fehlgeschlagen",
+  "A tool waits for your OK": "Ein Werkzeug wartet auf dein OK",
+  "The answer is ready": "Die Antwort ist fertig",
+  "The answer failed": "Die Antwort ist fehlgeschlagen",
+  "Notify me when a model is ready, a download is done or a long answer is written while FLE Link is in the background": "Benachrichtigen, wenn ein Modell bereit ist, ein Download fertig ist oder eine lange Antwort geschrieben ist, während FLE Link im Hintergrund liegt",
+  "Keep the computer awake while a model downloads or writes an answer": "Den Rechner wach halten, während ein Modell lädt oder eine Antwort schreibt",
+  "Good for": "Gut für",
+  "All": "Alle",
+  "Reads images": "Liest Bilder",
+  "Knows the most": "Weiß am meisten",
+  "Answers quickly": "Antwortet schnell",
+  "Does not refuse": "Verweigert nicht",
+  "Agents and tools": "Agenten und Werkzeuge",
+  "None of these fits this computer. The expert view shows them all.": "Keins davon passt auf diesen Rechner. Die Expertenansicht zeigt alle.",
+  "Newer version on Hugging Face": "Neuere Fassung auf Hugging Face",
+  "Ask another model the same question": "Ein anderes Modell dasselbe fragen",
+  "Show the answers side by side": "Die Antworten nebeneinander zeigen",
+  "Answer with another model": "Mit einem anderen Modell antworten",
+  "No other model here yet: get one": "Noch kein anderes Modell hier: eins holen",
+  "Go on with this answer": "Mit dieser Antwort weitermachen",
+  "Continue with this": "Damit weiter",
+  "the chat goes on with this one": "der Chat geht mit dieser weiter",
+  "One at a time": "Eine nach der anderen",
+  "Measured by others on this GPU": "Auf dieser GPU von anderen gemessen",
+  "Measured by others": "Von anderen gemessen",
+  "Shared with flelink bench --share; flelink.run/quants": "Geteilt mit flelink bench --share; flelink.run/quants",
+  // Measure this machine (bench-card.js, 17 Dec 2026)
+  "Measure this machine": "Diesen Rechner messen",
+  "Reading and writing speed, memory and 48 plain questions with the model that runs, in about two minutes.": "Lese- und Schreibtempo, Speicher und 48 einfache Fragen mit dem Modell, das läuft, in etwa zwei Minuten.",
+  "Writing": "Schreiben",
+  "Reading": "Lesen",
+  "Knowledge": "Wissen",
+  "Measure": "Messen",
+  "Measure again": "Noch mal messen",
+  "Speed only": "Nur Tempo",
+  "Load a model first.": "Lade zuerst ein Modell.",
+  "Share (CC0)": "Teilen (CC0)",
+  "Share it with the open quant database: it helps others pick a model for their card. This is exactly what is sent; no path, no address, no account. Public domain (CC0).": "Teil es mit der offenen Quant-Datenbank: Es hilft anderen, ein Modell für ihre Karte zu finden. Genau das wird gesendet; kein Pfad, keine Adresse, kein Konto. Gemeinfrei (CC0).",
+  "Shared. It appears on flelink.run/quants with the next daily update.": "Geteilt. Es erscheint mit der nächsten täglichen Aktualisierung auf flelink.run/quants.",
+  "Show the record": "Datensatz zeigen",
+  "Hide the record": "Datensatz ausblenden",
+  "The measurement stopped.": "Die Messung brach ab.",
+  "warming up": "Aufwärmen",
+  "starting": "Start",
   "Choose…": "Wählen …",
   "Run {a language model} on your own machine": "Starte {ein Sprachmodell} auf deinem eigenen Rechner",
   "What should {your agent} work on?": "Woran soll {dein Agent} arbeiten?",
@@ -160,8 +209,8 @@ export const DE = {
   "Kept in settings.json on this computer and only sent to huggingface.co. FLE Link never shows it again.":
     "Liegt in settings.json auf diesem Rechner und geht nur an huggingface.co. FLE Link zeigt ihn nie wieder an.",
   "Only needed for gated or private repos. Public models download without it.": "Nur für gesperrte oder private Repos nötig. Öffentliche Modelle laden ohne.",
-  "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat, and once on its first start for an anonymous install count (no ID; DO_NOT_TRACK=1 switches it off). No tracking.":
-    "FLE Link geht nur ins Internet, wenn du ein Modell oder eine Engine lädst, Hugging Face durchsuchst, nach Updates schaust (einmal am Tag, oben abschaltbar) oder Websuche bzw. einen Web-MCP-Server für den Chat einschaltest, und einmal beim ersten Start für eine anonyme Zählung der Installationen (ohne Kennung; DO_NOT_TRACK=1 schaltet sie ab). Kein Tracking.",
+  "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat, and twice for an anonymous count: on its first start and when a model first answers (no ID; DO_NOT_TRACK=1 switches it off). No tracking.":
+    "FLE Link geht nur ins Internet, wenn du ein Modell oder eine Engine lädst, Hugging Face durchsuchst, nach Updates schaust (einmal am Tag, oben abschaltbar) oder Websuche bzw. einen Web-MCP-Server für den Chat einschaltest, und zweimal für eine anonyme Zählung: beim ersten Start und wenn ein Modell zum ersten Mal antwortet (ohne Kennung; DO_NOT_TRACK=1 schaltet sie ab). Kein Tracking.",
 
   // second round: settings, engine (advanced), remote, updates
   "(for models that can)": "(bei Modellen, die das können)", "(needs a model whose chat template supports them)": "(braucht ein Modell, dessen Chat-Vorlage sie unterstützt)",
@@ -782,10 +831,34 @@ export const DE = {
   "Tess is Qwen4-35B-A3B with the refusal direction removed from the weights, as our own mixed quant (expert gate/up Q4_K up to layer 22 and Q5_K after, expert down Q5_K, hyper-connections F16, everything else Q8_0, importance matrix) with our own MTP draft head (MTP v2, trained on Tess' own outputs).": "Tess ist Qwen4-35B-A3B, bei dem die Ablehnungsrichtung aus den Gewichten entfernt wurde, als unser eigener gemischter Quant (Experten gate/up Q4_K bis Schicht 22 und Q5_K danach, Experten down Q5_K, Hyper-Connections F16, alles andere Q8_0, Wichtigkeitsmatrix) mit unserem eigenen MTP-Entwurfskopf (MTP v2, trainiert auf Tess' eigenen Ausgaben).",
   "On one 32 GB RTX PRO 4500 through this recipe: 239.5 tok/s decode on agent tasks (temperature 1.0), +26 % over Qwen's own MTP head. Public benchmarks are not significantly different from unsloth's UD-Q4_K_XL of the same size; vision works (87.6 % on 900 MMMU/ChartQA questions). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. The separate n-gram (PLE) table is read from your disk, so put the models folder on a fast NVMe. Needs FLE v1.5.0 or newer. Licence: Apache-2.0, see the model page.": "Auf einer 32-GB-RTX PRO 4500 mit diesem Rezept: 239,5 tok/s Decode bei Agent-Aufgaben (Temperatur 1,0), +26 % gegenüber Qwens eigenem MTP-Kopf. Öffentliche Benchmarks unterscheiden sich nicht signifikant von unsloths UD-Q4_K_XL gleicher Größe; Bilder gehen (87,6 % bei 900 MMMU/ChartQA-Fragen). Er lehnt keine Anfragen mehr ab, die das Original aus Sicherheitsgründen abgelehnt hat: Für das, was du damit tust, bist du verantwortlich. Die separate N-Gramm-Tabelle (PLE) wird von deiner Platte gelesen, leg den Modellordner also auf eine schnelle NVMe. Braucht FLE v1.5.0 oder neuer. Lizenz: Apache-2.0, siehe die Modellseite.",
   "The FLE showcase: ~90 tok/s on one 32 GB GPU with 120 GB RAM. Runs from a 16 GB GPU and 64 GB RAM, then about 15 tok/s.": "Das FLE-Schaustück: ~90 tok/s auf einer 32-GB-GPU mit 120 GB RAM. Läuft ab einer 16-GB-GPU und 64 GB RAM, dann mit etwa 15 tok/s.",
+  // 16 Dec 2026: recipe summaries (normal view) and the explained errors in the chat
+  "Our fastest model for a 32 GB card: Qwen 4 without refusals, with our own draft head.": "Unser schnellstes Modell für eine 32-GB-Karte: Qwen 4 ohne Ablehnungen, mit eigenem Entwurfskopf.",
+  "Tess for 24 and 16 GB cards; on 16 GB the experts stay in RAM.": "Tess für Karten mit 24 und 16 GB; bei 16 GB bleiben die Experten im RAM.",
+  "A dense 27B model without refusals, fast on 16 to 32 GB cards.": "Ein dichtes 27B-Modell ohne Ablehnungen, schnell auf Karten mit 16 bis 32 GB.",
+  "A dense 27B model with a draft model, for 12 to 32 GB cards.": "Ein dichtes 27B-Modell mit Entwurfsmodell, für Karten mit 12 bis 32 GB.",
+  "Qwen 4 entirely on a 16 GB card, in a 3-bit quant by ISTA.": "Qwen 4 ganz auf einer 16-GB-Karte, als 3-Bit-Quant von ISTA.",
+  "Qwen 4 retrained by UkisAI to think less, entirely on a 16 GB card.": "Qwen 4, von UkisAI auf weniger Denken nachtrainiert, ganz auf einer 16-GB-Karte.",
+  "DeepSeek V4.1 Flash (763B) for a 32 GB card and 128 GB RAM, with a lossless draft.": "DeepSeek V4.1 Flash (763B) für eine 32-GB-Karte und 128 GB RAM, mit verlustfreiem Entwurf.",
+  "DeepSeek V4.1 Flash in its smallest form: faster, a little less exact.": "DeepSeek V4.1 Flash in der kleinsten Form: schneller, etwas weniger genau.",
+  "DeepSeek V4.1 Flash, exact: the experts come from a store in RAM.": "DeepSeek V4.1 Flash, genau: die Experten kommen aus einem Speicher im RAM.",
+  "Rin: DeepSeek V4.1 Flash, split so the busy half sits on the GPU.": "Rin: DeepSeek V4.1 Flash, so geteilt, dass die viel genutzte Hälfte auf der GPU liegt.",
+  "The engine does not answer. Is it still running? The Engine page shows its state and log.": "Die Engine antwortet nicht. Läuft sie noch? Die Engine-Seite zeigt Zustand und Log.",
+  "This server cannot chat: it has no chat endpoint (an embedding or rerank server?).": "Dieser Server kann nicht chatten: Er hat keinen Chat-Endpunkt (ein Embedding- oder Rerank-Server?).",
+  "The model is still loading. Try again in a moment.": "Das Modell lädt noch. Gleich noch einmal versuchen.",
+  "The server asks for an API key.": "Der Server verlangt einen API-Schlüssel.",
+  "The conversation is longer than the model's context. Start a new chat, or load the model with a larger context.": "Das Gespräch ist länger als der Kontext des Modells. Starte einen neuen Chat oder lade das Modell mit größerem Kontext.",
+  "The engine ran into an error. Its log on the Engine page says more.": "Die Engine hatte einen Fehler. Ihr Log auf der Engine-Seite sagt mehr.",
+  "Open the Engine page": "Engine-Seite öffnen",
+  "Ask anything: FLE Link answers or keeps it for the model": "Frag einfach: FLE Link antwortet oder hebt es für das Modell auf",
 };
 
 // texts with a number, a size or a path in them
 export const DE_PATTERNS = [
+  [/^Found (.*); starting it\.$/, "$1 gefunden; wird gestartet."],
+  [/^(.*) is not in the usual places \(Downloads, Desktop, Documents, the model folders\)\. Add its folder on the Models page\.$/, "$1 liegt nicht an den üblichen Orten (Downloads, Schreibtisch, Dokumente, Modellordner). Füg seinen Ordner auf der Seite Modelle hinzu."],
+  [/^run (.*)$/, "Lauf $1"],
+  [/^knowledge (.*)$/, "Wissen $1"],
+  [/^Measuring (.*) on (.*) …$/, "Messe $1 auf $2 …"],
   [/^(\d+) min ago$/, "vor $1 min"], [/^(\d+) h ago$/, "vor $1 h"],
   // the cockpit on the Engine page (cockpit.js)
   [/^last (\d+) s$/, "letzte $1 s"], [/^queued (\d+)$/, "wartend $1"], [/^slot (\d+)$/, "Slot $1"],
@@ -952,6 +1025,12 @@ export const DE_PATTERNS = [
   [/^Missing: (.*)\. Install an engine on the Engine page or enter the folder above\.$/, "Fehlt: $1. Installiere eine Engine auf der Engine-Seite oder trag oben den Ordner ein."],
   [/^The recipe was made with (.*)\. Point this at your copy\.$/, "Das Rezept wurde mit $1 gemacht. Richte das hier auf deine Kopie."],
 
+  [/^Update (.*)\?$/, "$1 aktualisieren?"],
+  [/^(.*) has a newer (.*)\. FLE Link deletes the file here \((.*)\) and downloads the new one\.$/, "$1 hat eine neuere $2. FLE Link löscht die Datei hier ($3) und lädt die neue."],
+  [/^Downloading the new (.*)$/, "Lade die neue $1"],
+  [/^Loading (.*); then it answers the same question$/, "Lade $1; danach beantwortet es dieselbe Frage"],
+  [/^(.*) did not start: (.*)$/, "$1 ist nicht gestartet: $2"],
+  [/^(.*) did not start$/, "$1 ist nicht gestartet"],
 ];
 
 export const T = DE;

@@ -13,17 +13,22 @@
 //!
 //! This file holds the state, the event loop and the actions (load, search, send). `tui/draw.rs` has the palette and the
 //! drawing helpers, `tui/pick.rs` the suggestion rule (the same as the web page's `pick.js`), `tui/found.rs` the models
-//! on disk and the ones a search finds.
+//! on disk and the ones a search finds, `tui/i18n.rs` the eight languages of the Studio (`tr` takes the English text, the
+//! table is `tui/i18n/words.rs`; `FLE_LANG=de` or the terminal's locale picks one).
 //!
 //! A model this window started stops when the window quits (Ctrl+C, `q`), as before. A model that was already running
 //! (found on the Start screen, or `flelink --attach URL`) is only watched: quitting leaves it running.
 mod draw;
 mod found;
+mod guide;
+mod i18n;
+use i18n::{tr, trf};
 mod loading;
 mod models;
 mod pick;
 mod recent;
 mod running;
+pub(crate) use running::model_name;
 mod start;
 
 use anyhow::Result;
@@ -50,6 +55,8 @@ enum Msg {
     /// what serves on this computer already (base, model), looked up once at the start
     Found(Option<(String, String)>),
     Live(running::Sample),
+    /// FLE 2.0 is out (the bridge); nothing is sent while there is no FLE 2.x release
+    Fle2(Option<flelink_api::updates::Fle2Notice>),
 }
 
 #[derive(PartialEq, Clone, Copy, Debug)]
@@ -127,6 +134,10 @@ struct App {
     reasoning: String,
     sent_at: Option<Instant>,
     input: String,
+    /// the Start screen's line while no model runs (tui/guide.rs), FLE Link's exchanges there, and a question it keeps
+    ask: String,
+    guide_log: Vec<(bool, String)>,
+    pending_q: Option<String>,
     busy: bool,
     stats: chat::Stats,
     err: Option<String>,
@@ -152,6 +163,8 @@ struct App {
     searching: bool,
     /// rows the mouse can click in the last frame: (screen line, item)
     targets: Vec<(u16, usize)>,
+    /// "FLE 2.0 is out", on the Start screen until the person says "not now" (`u` shows the command, `l` is "not now")
+    fle2: Option<flelink_api::updates::Fle2Notice>,
 }
 
 pub fn run(home: &Path, attach: Option<&str>) -> Result<()> {
@@ -177,6 +190,17 @@ pub fn run(home: &Path, attach: Option<&str>) -> Result<()> {
                 ));
             });
         }
+    }
+    // The bridge to FLE 2.0: the check asks GitHub at most once a day and is quiet without a FLE 2.x release.
+    {
+        let (tx, home) = (app.tx.clone(), home.to_path_buf());
+        std::thread::spawn(move || {
+            let api = std::env::var("FLE_GITHUB_API")
+                .ok()
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| flelink_api::engines::GITHUB_API.into());
+            let _ = tx.send(Msg::Fle2(flelink_api::updates::bridge_notice(&home, &api)));
+        });
     }
     // Unix: engines started here get a process group of their own, so one kept running (q, Enter) outlives the terminal.
     // A closed terminal (SIGHUP) or SIGTERM then has to stop the others itself, from the handler: the main thread is
@@ -286,6 +310,9 @@ fn new_app(home: &Path) -> App {
         reasoning: String::new(),
         sent_at: None,
         input: String::new(),
+        ask: String::new(),
+        guide_log: vec![],
+        pending_q: None,
         busy: false,
         stats: Default::default(),
         err: None,
@@ -306,6 +333,7 @@ fn new_app(home: &Path) -> App {
         dirty: false,
         searching: false,
         targets: vec![],
+        fle2: None,
     }
 }
 
@@ -340,6 +368,7 @@ fn main_loop(term: &mut DefaultTerminal, app: &mut App) -> Result<()> {
         while let Ok(m) = app.rx.try_recv() {
             app.on_msg(m);
         }
+        app.answer_pending(); // a question FLE Link kept goes to the model once its chat is open
         term.draw(|f| app.draw(f))?;
         if event::poll(Duration::from_millis(60))? {
             match event::read()? {
@@ -464,7 +493,7 @@ impl App {
                 match r {
                     Ok(h) => {
                         self.err = if h.is_empty() {
-                            Some("Nothing found. Try another word.".into())
+                            Some(tr("Nothing found. Try another word.").into())
                         } else {
                             None
                         };
@@ -503,6 +532,7 @@ impl App {
                 }
             }
             Msg::Live(s) => self.live.update(s),
+            Msg::Fle2(n) => self.fle2 = n,
         }
     }
 
@@ -530,7 +560,9 @@ impl App {
             }
             return;
         }
-        let typing = matches!(self.screen, Screen::Search | Screen::Chat);
+        // the Start screen's line takes every key once something is typed (FLE Link speaks there while no model runs)
+        let typing = matches!(self.screen, Screen::Search | Screen::Chat)
+            || (self.screen == Screen::Start && self.guide_on() && !self.ask.is_empty());
         // the same keys on every screen that has no text field
         if !typing {
             match code {
@@ -587,6 +619,33 @@ impl App {
     }
 
     fn start_key(&mut self, code: KeyCode) {
+        // while no model runs, letters go to the line FLE Link answers (tui/guide.rs); on an empty line `/` still searches
+        // and `u`/`l` still answer the FLE 2.0 notice, arrows and Enter still choose from the list
+        if self.guide_on() {
+            match code {
+                KeyCode::Char(c)
+                    if !self.ask.is_empty()
+                        || !(c == '/' || (matches!(c, 'u' | 'l') && self.fle2.is_some())) =>
+                {
+                    self.ask.push(c);
+                    return;
+                }
+                KeyCode::Backspace => {
+                    self.ask.pop();
+                    return;
+                }
+                KeyCode::Esc => {
+                    self.ask.clear();
+                    return;
+                }
+                KeyCode::Enter if !self.ask.trim().is_empty() => {
+                    let text = std::mem::take(&mut self.ask).trim().to_string();
+                    self.guide_turn(text);
+                    return;
+                }
+                _ => {}
+            }
+        }
         let n = self.start_items().len();
         match code {
             KeyCode::Up | KeyCode::Char('k') => self.start_sel = self.start_sel.saturating_sub(1),
@@ -596,6 +655,27 @@ impl App {
             KeyCode::Char('m') => {
                 self.back = Screen::Start;
                 self.screen = Screen::Machine
+            }
+            // FLE 2.0 (only while the notice shows): the command to install it, or "not now"
+            KeyCode::Char('u') if self.fle2.is_some() => {
+                self.err = None;
+                self.info = self.fle2.as_ref().map(|n| {
+                    trf(
+                        "To install FLE 2.0, run this in a terminal: {command}   (nothing changes unless you do)",
+                        &[("command", &n.command)],
+                    )
+                });
+            }
+            KeyCode::Char('l') if self.fle2.is_some() => {
+                self.err = None;
+                // only what was saved is claimed: on an error the line stays and says why
+                self.info = Some(match flelink_api::updates::bridge_later(&self.home) {
+                    Ok(()) => {
+                        self.fle2 = None;
+                        tr("OK. FLE 2.0 is not mentioned again until a newer 2.x is out; this version keeps working.").into()
+                    }
+                    Err(e) => trf("Could not save that: {error}", &[("error", &e.to_string())]),
+                });
             }
             _ => {}
         }
@@ -629,8 +709,8 @@ impl App {
             }
             StartItem::Connect => {
                 self.info = Some(match self.serving() {
-                    Some(base) => format!("In another terminal: flelink connect. It sets up Claude Code, Codex, OpenCode and pi for {base}/v1."),
-                    None => "Start a model first; then `flelink connect` in another terminal sets up Claude Code, Codex, OpenCode and pi for it.".into(),
+                    Some(base) => trf("In another terminal: flelink connect. It sets up Claude Code, Codex, OpenCode and pi for {address}.", &[("address", &format!("{base}/v1"))]),
+                    None => tr("Start a model first; then `flelink connect` in another terminal sets up Claude Code, Codex, OpenCode and pi for it.").into(),
                 })
             }
             StartItem::Machine => {
@@ -877,8 +957,9 @@ impl App {
         if let Some(s) = self.server.take() {
             s.keep_running();
         }
-        self.farewell = Some(format!(
-            "{name} keeps running: {base}/v1 (OpenAI API). Run `flelink` to open it again; quit there with q, then s, to stop it."
+        self.farewell = Some(trf(
+            "{name} keeps running: {address} (OpenAI API). Run `flelink` to open it again; quit there with q, then s, to stop it.",
+            &[("name", &name), ("address", &format!("{base}/v1"))],
         ));
         self.quit = true;
     }
@@ -897,7 +978,7 @@ impl App {
             engine: if owned {
                 String::new()
             } else {
-                "already running".into()
+                tr("already running").into()
             },
             model,
             command: String::new(),
@@ -932,10 +1013,9 @@ impl App {
             } else {
                 Some(row.fit.advice.clone())
             };
-            self.err = Some(format!(
-                "{} does not fit this computer. {}",
-                row.name(),
-                why.unwrap_or_default()
+            self.err = Some(trf(
+                "{name} does not fit this computer. {why}",
+                &[("name", row.name()), ("why", &why.unwrap_or_default())],
             ));
             return;
         }
@@ -1001,9 +1081,9 @@ impl App {
                 let files = flelink_api::hf::tree(&repo, "main", "")?;
                 let groups = flelink_api::hf::gguf_groups(&files, "Q4_K_M");
                 let g = found::pick_group(&groups, ram).ok_or_else(|| {
-                    format!(
-                        "No quantisation of {repo} fits this machine ({} memory).",
-                        system::gib(ram)
+                    trf(
+                        "No quantisation of {repo} fits this machine ({memory} memory).",
+                        &[("repo", &repo), ("memory", &system::gib(ram))],
                     )
                 })?;
                 let paths: Vec<String> = g["files"]
@@ -1055,6 +1135,9 @@ impl App {
             let res = chat::stream(&base, &model, &hist, &mut |r, t| {
                 let _ = t2.send(Msg::Tok(r, t.to_string()));
             });
+            if res.as_ref().is_ok_and(|s| s.tokens > 0) {
+                flelink_core::count::first_answer();
+            }
             let _ = tx.send(Msg::Done(res.map_err(|e| format!("{e:#}"))));
         });
     }
@@ -1076,64 +1159,71 @@ impl App {
         }
         if self.help {
             let rows = self.help_rows();
-            draw::help_box(&mut g, "Keys", &rows);
+            draw::help_box(&mut g, tr("Keys"), &rows);
         }
         if self.ask_quit {
-            let keep = format!("keep {} running in the background", self.shown_model());
+            let keep = trf(
+                "keep {name} running in the background",
+                &[("name", &self.shown_model())],
+            );
             let rows = [
-                ("Enter", keep.as_str()),
-                ("s", "stop it and quit"),
-                ("Esc", "stay here"),
+                (tr("Enter"), keep.as_str()),
+                ("s", tr("stop it and quit")),
+                (tr("Esc"), tr("stay here")),
             ];
-            draw::help_box(&mut g, "Quit", &rows);
+            draw::help_box(&mut g, tr("Quit"), &rows);
         }
     }
 
     fn help_rows(&self) -> Vec<(&'static str, &'static str)> {
         let mut v: Vec<(&str, &str)> = match self.screen {
             Screen::Start => vec![
-                ("↑ ↓, wheel", "choose"),
-                ("Enter, click", "start, open or go there"),
-                ("/", "search Hugging Face"),
-                ("m", "what this computer has"),
+                (tr("↑ ↓, wheel"), tr("choose")),
+                (tr("Enter, click"), tr("start, open or go there")),
+                ("/", tr("search Hugging Face")),
+                ("m", tr("what this computer has")),
+                (
+                    "u, l",
+                    tr("when FLE 2.0 is out: how to install it, or not now"),
+                ),
             ],
-            Screen::Machine => vec![("Esc", "back")],
+            Screen::Machine => vec![(tr("Esc"), tr("back"))],
             Screen::Models => vec![
-                ("↑ ↓, PgUp PgDn", "choose"),
-                ("Enter, click", "download what is missing and start"),
-                ("/", "search Hugging Face"),
-                ("o", "only the models already on this computer"),
-                ("Esc", "back to Start"),
+                ("↑ ↓, PgUp PgDn", tr("choose")),
+                (tr("Enter, click"), tr("download what is missing and start")),
+                ("/", tr("search Hugging Face")),
+                ("o", tr("only the models already on this computer")),
+                (tr("Esc"), tr("back to Start")),
             ],
             Screen::Search => vec![
-                ("type, Enter", "search"),
-                ("↓ ↑", "go through the results"),
-                ("Enter", "load the result"),
-                ("Esc", "back to the models"),
+                (tr("type, Enter"), tr("search")),
+                ("↓ ↑", tr("go through the results")),
+                (tr("Enter"), tr("load the result")),
+                (tr("Esc"), tr("back to the models")),
             ],
             Screen::Loading => vec![
-                ("l", "show the engine log"),
-                ("q, Ctrl+C", "stop and quit; finished downloads stay"),
+                ("l", tr("show the engine log")),
+                ("q, Ctrl+C", tr("stop and quit; finished downloads stay")),
             ],
             Screen::Chat => vec![
-                ("Enter", "send"),
-                ("PgUp PgDn, wheel", "scroll the chat"),
-                ("Esc", "clear the line; on an empty line: Start"),
-                ("Ctrl+O", "API address and the start command"),
-                ("Ctrl+E", "stop this model and choose another"),
-                ("?", "this help (on an empty line)"),
+                (tr("Enter"), tr("send")),
+                (tr("PgUp PgDn, wheel"), tr("scroll the chat")),
+                (tr("Esc"), tr("clear the line; on an empty line: Start")),
+                ("Ctrl+O", tr("API address and the start command")),
+                ("Ctrl+E", tr("stop this model and choose another")),
+                ("?", tr("this help (on an empty line)")),
             ],
         };
         if !matches!(self.screen, Screen::Search | Screen::Chat) {
-            v.push(("1 2 3 4", "Start, Models, Loading, Chat"));
-            v.push(("?", "this help"));
-            v.push(("q", "quit; a model of ours may keep running"));
+            v.push(("1 2 3 4", tr("Start, Models, Loading, Chat")));
+            v.push(("?", tr("this help")));
+            v.push(("q", tr("quit; a model of ours may keep running")));
         }
         v.push((
             "Ctrl+C",
-            "quit (a model started here stops, one found running keeps running)",
+            tr("quit (a model started here stops, one found running keeps running)"),
         ));
-        v.push(("Shift+drag", "select text despite the mouse"));
+        v.push((tr("Shift+drag"), tr("select text despite the mouse")));
         v
     }
 }
@@ -1266,6 +1356,87 @@ mod screen_tests {
     }
 
     #[test]
+    fn the_bridge_to_fle2_shows_only_when_a_notice_exists_and_later_hides_it() {
+        let home = std::env::temp_dir().join(format!("flelink-tui-fle2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(
+            home.join("flelink-update-check.json"),
+            r#"{"v": 1, "fle2": {"version": "2.0.0", "tag": "v2.0.0", "notes": ""}}"#,
+        )
+        .unwrap();
+        let mut app = new_app(&home);
+        app.looked = true;
+        // no FLE 2.x release: nothing on the Start screen, and the keys do nothing
+        assert!(!text(&render(&mut app)).contains("FLE 2.0"));
+        app.on_key(KeyCode::Char('u'), KeyModifiers::NONE);
+        assert!(app.info.is_none());
+        // without the notice `u` is a letter for the line FLE Link answers (tui/guide.rs); Esc clears it
+        assert_eq!(app.ask, "u");
+        app.on_key(KeyCode::Esc, KeyModifiers::NONE);
+        assert!(app.ask.is_empty());
+        // a release exists: the line is there, `u` names the command and installs nothing
+        app.on_msg(Msg::Fle2(Some(flelink_api::updates::Fle2Notice {
+            version: "2.0.0".into(),
+            url: "https://github.com/sirfyyn/FastLocalExperts/releases/tag/v2.0.0".into(),
+            command: flelink_api::updates::installer_command().into(),
+        })));
+        let t = text(&render(&mut app));
+        assert!(
+            t.contains("FLE 2.0 is out") && t.contains("u: how to install"),
+            "{t}"
+        );
+        app.on_key(KeyCode::Char('u'), KeyModifiers::NONE);
+        assert!(app
+            .info
+            .as_deref()
+            .unwrap()
+            .contains(flelink_api::updates::installer_command()));
+        assert!(app.fle2.is_some());
+        save("1-start-fle2", &render(&mut app));
+        // "not now": the line goes and the choice is kept for the next start
+        app.on_key(KeyCode::Char('l'), KeyModifiers::NONE);
+        assert!(app.fle2.is_none());
+        assert!(!text(&render(&mut app)).contains("FLE 2.0 is out"));
+        assert_eq!(
+            std::fs::read_to_string(home.join("flelink-fle2-later"))
+                .unwrap()
+                .trim(),
+            "2.0.0"
+        );
+        let _ = std::fs::remove_dir_all(&home);
+
+        // nothing could be saved (no release in the file): the line stays and no "OK" is said
+        let bare = std::env::temp_dir().join(format!("flelink-tui-fle2b-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bare);
+        std::fs::create_dir_all(&bare).unwrap();
+        let mut app = new_app(&bare);
+        app.looked = true;
+        app.on_msg(Msg::Fle2(Some(flelink_api::updates::Fle2Notice {
+            version: "2.0.0".into(),
+            url: String::new(),
+            command: flelink_api::updates::installer_command().into(),
+        })));
+        app.on_key(KeyCode::Char('l'), KeyModifiers::NONE);
+        assert!(app.fle2.is_some());
+        let said = app.info.clone().unwrap();
+        assert!(
+            said.starts_with("Could not save") && !said.contains("OK"),
+            "{said}"
+        );
+        assert!(!bare.join("flelink-fle2-later").exists());
+        // the startup line fits 80 columns
+        let line = text(&render(&mut app))
+            .lines()
+            .find(|l| l.contains("FLE 2.0 is out"))
+            .unwrap()
+            .trim_end()
+            .to_string();
+        assert!(line.chars().count() <= 80, "{line}");
+        let _ = std::fs::remove_dir_all(&bare);
+    }
+
+    #[test]
     fn models_started_before_come_first_with_your_own_speed() {
         let home = std::env::temp_dir().join(format!("flelink-tui-recent-{}", std::process::id()));
         let mut app = new_app(&home);
@@ -1371,6 +1542,88 @@ mod screen_tests {
         app.help = true;
         let b = render(&mut app);
         assert!(text(&b).contains("Keys"));
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// Each screen in each language of the Studio: drawn without a panic, in the language (not English), and with the
+    /// letters of Chinese, Japanese and Korean two cells wide (nothing written over them).
+    #[test]
+    fn every_screen_draws_in_every_language() {
+        let home = std::env::temp_dir().join(format!("flelink-tui-langs-{}", std::process::id()));
+        for lang in i18n::LANGS {
+            i18n::force(lang);
+            let mut app = new_app(&home);
+            app.looked = true;
+            app.guide_turn("help".into());
+            let mut shots = vec![("1-start", render(&mut app))];
+            app.screen = Screen::Machine;
+            shots.push(("1-machine", render(&mut app)));
+            app.screen = Screen::Models;
+            shots.push(("2-models", render(&mut app)));
+            app.screen = Screen::Search;
+            shots.push(("2-search", render(&mut app)));
+            let r = app.rows[app.rec.unwrap_or(0)].recipe.clone();
+            app.load = Some(loading::Load::new(&r, &home.join("models")));
+            app.screen = Screen::Loading;
+            shots.push(("3-loading", render(&mut app)));
+            app.ready = Some(Ready {
+                base: "http://127.0.0.1:8080".into(),
+                engine: "FLE".into(),
+                model: "tess-35b-a3b".into(),
+                command: "llama-server -m tess.gguf".into(),
+                owned: true,
+            });
+            app.turns = vec![
+                Turn {
+                    user: true,
+                    text: "日本語で答えて。Build me a pagoda in three.js.".into(),
+                    thought: None,
+                },
+                Turn {
+                    user: false,
+                    text: "はい、three.js で五重塔を作ります。".into(),
+                    thought: Some(2.1),
+                },
+            ];
+            app.show_cmd = true;
+            app.screen = Screen::Chat;
+            shots.push(("4-running", render(&mut app)));
+            app.help = true;
+            shots.push(("4-help", render(&mut app)));
+            app.help = false;
+            app.ask_quit = true;
+            shots.push(("4-quit", render(&mut app)));
+            // the cell after a wide letter is blank in the buffer
+            let all: String = shots
+                .iter()
+                .map(|(_, b)| text(b).replace(' ', ""))
+                .collect();
+            let start = text(&shots[0].1);
+            match lang {
+                "en" => assert!(start.contains("For this computer"), "{start}"),
+                "de" => assert!(start.contains("Für diesen Rechner"), "{start}"),
+                "ja" => assert!(all.contains("このコンピューター"), "{all}"),
+                "zh" => assert!(all.contains("这台电脑"), "{all}"),
+                _ => assert!(!start.contains("For this computer"), "{lang}: {start}"),
+            }
+            // a wide letter fills its cell and the next one; the next cell is never another letter
+            for (name, b) in &shots {
+                for y in 0..b.area.height {
+                    for x in 0..b.area.width.saturating_sub(1) {
+                        let s = b[(x, y)].symbol();
+                        if draw::width(s) == 2 {
+                            let next = b[(x + 1, y)].symbol();
+                            assert!(
+                                next.is_empty() || next == " ",
+                                "{lang} {name}: {s:?} at {x},{y} is followed by {next:?}"
+                            );
+                        }
+                    }
+                }
+                save(&format!("{lang}-{name}"), b);
+            }
+        }
+        i18n::force("en");
         let _ = std::fs::remove_dir_all(&home);
     }
 }

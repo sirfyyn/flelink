@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://flelink.run/og.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Local AI models you can run in one command","description":"FLE's models, from a 1B model for any laptop to DeepSeek V4.1 Flash (763B) on one 32 GB GPU: size, measured speed and the command for each.","url":"https://flelink.run/models/","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Models","item":"https://flelink.run/models/"}]}]}</script>
-<link rel="stylesheet" href="../style.css?v=14">
+<link rel="stylesheet" href="../style.css?v=15">
 </head>
 <body>
 <header class="top"><div class="wrap top-in">
@@ -27,11 +27,11 @@
 <main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a></p>
 <h1>Local AI models you can run in one command</h1>
 <p>FLE reads your machine, checks what fits and downloads the model. The FLE engine comes in the same package and runs on an NVIDIA card; on a Mac (Metal) or without a GPU, FLE runs llama.cpp. These are the models of the built-in catalog and recipes; any other GGUF on Hugging Face can be searched, checked for fit and downloaded in FLE Link, in the terminal or in the browser (<code>fle studio</code>), and the GGUF files you already have are found there too.</p>
-<ul class="doc-list"><li><a href="deepseek-v4.1-flash.html"><b>DeepSeek V4.1 Flash</b></a> 763B mixture of experts, 232 GiB; 763B, hot half on the GPU</li><li><a href="qwen3.8-flash-next.html"><b>Qwen3.8-Flash-Next</b></a> 125B mixture of experts, 88.9 GB</li><li><a href="katy-27b.html"><b>Katy 27B</b></a> dense 27B with a draft model</li><li><a href="kate-27b.html"><b>Kate 27B</b></a> Katy without the refusal direction, v2</li><li><a href="qwen4-35b.html"><b>Qwen 4 35B (Tess, ISTA, Swift)</b></a> Qwen 4 mixture of experts, abliterated, own draft head; smaller quant; on 16 GB the experts stay in RAM; Qwen 4 entirely on a 16 GB card, draft head in the file; Qwen 4 retrained to think less, the same file layout</li><li><a href="llama-3.2-1b.html"><b>Llama 3.2 1B</b></a> 1B, a first try on any laptop</li></ul>
+<ul class="doc-list"><li><a href="deepseek-v4.1-flash.html"><b>DeepSeek V4.1 Flash</b></a> 763B mixture of experts, 232 GiB; 763B, hot half on the GPU</li><li><a href="qwen3.8-flash-next.html"><b>Qwen3.8-Flash-Next</b></a> 125B mixture of experts, 88.9 GB</li><li><a href="katy-27b.html"><b>Katy 27B</b></a> dense 27B with a draft model</li><li><a href="kate-27b.html"><b>Kate 27B</b></a> Katy without the refusal direction, v2</li><li><a href="qwen4-35b.html"><b>Qwen 4 35B (Tess v2, ISTA, Swift)</b></a> Qwen 4 mixture of experts trained for agents, own draft head; the smaller quant, everything on the card; 3-bit, everything on the card, draft head in the file; Qwen 4 entirely on a 16 GB card, draft head in the file; Qwen 4 retrained to think less, the same file layout</li><li><a href="llama-3.2-1b.html"><b>Llama 3.2 1B</b></a> 1B, a first try on any laptop</li></ul>
 <p>Not sure what fits? <a href="../gpu/">Start from your card →</a></p>
 <h2>Install FLE 2.0</h2>
 <div class="cmd"><code>curl -fsSL https://flelink.run/install.sh | sh</code></div>
-<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. One package: the engine, the FLE Link app and a status monitor. Open source, MIT. No account, no tracking: one anonymous count per install. <a href="../">What FLE does →</a></p>
+<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. On Linux and Windows with an NVIDIA card one package: the engine, FLE Link and a status monitor; on a Mac and without an NVIDIA card, FLE Link 0.1.x with llama.cpp. Open source, MIT. No account, no tracking: an anonymous count of installs and first answers. <a href="../">What FLE does →</a></p>
 </main>
 <footer class="foot"><div class="wrap foot-in">
   <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> 2.0</span></div>

@@ -44,7 +44,7 @@ pub fn google_entries(items: &[Value]) -> Vec<Value> {
 
 /// Everything in the primary calendar between two times; the reason in words when it cannot be read.
 pub fn google_read(token: &str, from: &str, to: &str) -> Result<Vec<Value>, String> {
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::http::agent()
         .timeout(Duration::from_secs(20))
         .build();
     let mut all = vec![];

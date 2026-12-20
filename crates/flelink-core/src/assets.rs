@@ -114,6 +114,26 @@ pub fn asset_patterns(variant: &str, os: &str, arch: &str) -> Result<Vec<Pattern
     }])
 }
 
+/// The oldest NVIDIA driver (major version) a CUDA build runs on; the Studio and the terminal use the same table.
+fn cuda_driver(version: &str) -> Option<i64> {
+    match version {
+        "13" => Some(580),
+        "12.8" => Some(570),
+        "12.9" => Some(575),
+        "12.6" => Some(560),
+        "12.4" => Some(550),
+        _ => None,
+    }
+}
+
+/// Whether a CUDA build (`13.4`, `12.8`) runs on the driver `driver` (its major version; 0 when unknown).
+pub fn cuda_ok(version: &str, driver: i64) -> bool {
+    let need = cuda_driver(version)
+        .or_else(|| cuda_driver(version.split('.').next().unwrap_or("")))
+        .unwrap_or(999);
+    driver >= need
+}
+
 pub fn cudart_pattern(os: &str, arch: &str, cuda: &str) -> Pattern {
     if os_name(os) == "win" {
         pat(vec![lit(&format!(

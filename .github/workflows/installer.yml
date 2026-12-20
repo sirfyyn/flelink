@@ -1,0 +1,96 @@
+name: installer
+
+# Runs the installers of this checkout (not the ones on flelink.run) on fresh machines: first FLE Link 0.1.x (the runners
+# have no NVIDIA driver, so that is what they choose), then the FLE 2.0 package on top of it (forced), which must keep the
+# 0.1.x program as flelink-0.1 and put FLE Link 2.0 with its engine in place. No model is downloaded.
+on:
+  pull_request: { paths: [install.sh, install.ps1, .github/workflows/installer.yml] }
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLE_NO_COUNT: "1"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: FLE Link 0.1.x (automatic choice without an NVIDIA driver)
+        run: |
+          set -eu
+          sh install.sh --yes
+          ~/.local/bin/flelink --version | grep -E '^flelink 0\.'
+          ~/.local/bin/flelink-0.1 --version | grep -E '^flelink 0\.'
+      - name: FLE 2.0 package on top
+        run: |
+          set -eu
+          sh install.sh --yes --fle2
+          ~/.local/bin/flelink --version | grep -E '^flelink 2\.'
+          ~/.local/bin/fle --version | grep -E '^flelink 2\.'
+          ~/.local/bin/flelink-0.1 --version | grep -E '^flelink 0\.'
+          test -x ~/.local/share/fle/current/llama-server
+          test -x ~/.local/bin/fle-status
+      - name: the same version again
+        run: |
+          set -eu
+          sh install.sh --yes --fle2
+          ls ~/.local/share/fle
+          ~/.local/bin/flelink --version | grep -E '^flelink 2\.'
+          ~/.local/bin/flelink-0.1 --version | grep -E '^flelink 0\.'
+      - name: an empty machine straight to FLE 2.0 also gets FLE Link 0.1.x as flelink-0.1
+        run: |
+          set -eu
+          export HOME="$RUNNER_TEMP/leer"; mkdir -p "$HOME"
+          sh install.sh --yes --fle2
+          "$HOME/.local/bin/flelink" --version | grep -E '^flelink 2\.'
+          "$HOME/.local/bin/flelink-0.1" --version | grep -E '^flelink 0\.'
+          "$HOME/.local/bin/fle" --version | grep -E '^flelink 2\.'
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: FLE Link 0.1.x (automatic choice without an NVIDIA driver), Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:FLE_APP = 'no'
+          & .\install.ps1
+          $v = (& "$env:LOCALAPPDATA\FLELink\bin\flelink.exe" --version | Out-String).Trim()
+          if ($v -notmatch '^flelink 0\.') { throw "expected FLE Link 0.1.x, got: $v" }
+          $o = (& "$env:LOCALAPPDATA\FLELink\bin\flelink-0.1.exe" --version | Out-String).Trim()
+          if ($o -notmatch '^flelink 0\.') { throw "no flelink-0.1.exe beside FLE Link 0.1.x: $o" }
+      - name: FLE 2.0 package on top, Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:FLE_LINE = '2'
+          & .\install.ps1
+          $cur = "$env:LOCALAPPDATA\FLE\current"
+          $v = (& "$cur\flelink.exe" --version | Out-String).Trim()
+          if ($v -notmatch '^flelink 2\.') { throw "expected FLE Link 2.x, got: $v" }
+          if (-not (Test-Path "$cur\llama-server.exe")) { throw "no llama-server.exe in $cur" }
+          $o = (& "$env:LOCALAPPDATA\FLELink\bin\flelink-0.1.exe" --version | Out-String).Trim()
+          if ($o -notmatch '^flelink 0\.') { throw "FLE Link 0.1.x was not kept: $o" }
+          if (Test-Path "$env:LOCALAPPDATA\FLELink\bin\flelink.exe") { throw "flelink.exe of 0.1.x still comes first on the PATH" }
+          $p = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+          if ($p -notcontains $cur) { throw "$cur is not on the user PATH" }
+      - name: the same version again, PowerShell 7, found through the PATH
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:FLE_LINE = '2'
+          & .\install.ps1
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + $env:Path
+          $v = (flelink --version | Out-String).Trim()
+          if ($v -notmatch '^flelink 2\.') { throw "flelink on the PATH is not 2.x: $v" }
+          $o = (flelink-0.1 --version | Out-String).Trim()
+          if ($o -notmatch '^flelink 0\.') { throw "flelink-0.1 on the PATH is not 0.1.x: $o" }
+          $f = (fle --version | Out-String).Trim()
+          if ($f -notmatch '^flelink 2\.') { throw "fle on the PATH is not 2.x: $f" }
+          Get-ChildItem "$env:LOCALAPPDATA\FLE"

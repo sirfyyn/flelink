@@ -369,6 +369,7 @@ impl Downloads {
     }
 
     fn run(&self, id: &str) -> Result<(), Fail> {
+        let _awake = flelink_core::awake::hold("FLE Link is downloading a model");
         let files = self
             .with(id, |j| j["files"].as_array().cloned().unwrap_or_default())
             .unwrap_or_default();
@@ -521,7 +522,7 @@ impl Downloads {
         sha: &Option<String>,
     ) -> Result<(), PullErr> {
         let url = str_of(&self.file_field(id, idx, "url")).to_string();
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::http::agent()
             .redirects(0)
             .timeout_connect(Duration::from_secs(60))
             .timeout_read(Duration::from_secs(60))

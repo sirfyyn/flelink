@@ -71,6 +71,7 @@ export function apiMessages(nodes, images = new Map()) {
   let lastUser = -1;
   nodes.forEach((m, i) => { if (m.role === "user") lastUser = i; });
   nodes.forEach((m, i) => {
+    if (m.guide) return; // FLE Link's own lines while no model ran (guide.js): not part of the conversation with the model
     if (m.role === "user") out.push({ role: "user", content: userContent(m, images) });
     else if (m.role === "assistant") {
       const withReasoning = i > lastUser;

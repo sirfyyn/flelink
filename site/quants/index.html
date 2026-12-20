@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Open quant database: measured speed and quality · FLE Link</title>
+<meta name="description" content="Measurements people shared with flelink bench: which quant of which model runs how fast on which GPU, and how much it still knows. Open data under CC0.">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://flelink.run/quants/">
+<link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="../favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="../favicon-64.png?v=2" type="image/png" sizes="64x64">
+<meta property="og:title" content="Open quant database · FLE Link">
+<meta property="og:description" content="Which quant runs how fast on which GPU, measured by the people who run them. Open data under CC0.">
+<meta property="og:url" content="https://flelink.run/quants/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FLE Link">
+<meta property="og:image" content="https://flelink.run/og.png">
+<link rel="stylesheet" href="../style.css?v=16">
+<script src="quants.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-in">
+  <a class="brand" href="../" aria-label="FLE Link home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> Link</span></a>
+  <nav class="top-nav" aria-label="Main"><a href="../models/">Models</a><a href="../gpu/">Your card</a><a class="btn ghost" href="../#install">Install</a></nav>
+</div></header>
+<main class="wrap legal doc"><p class="crumb"><a href="../">FLE Link</a></p>
+<h1>Open quant database</h1>
+<p>Which quant of which model runs how fast on which machine, and does it still know things? Every row was measured with <code>flelink bench</code> on someone's own computer and shared on purpose. The same prompt, the same 48 plain questions, the engine's own timings.</p>
+<div class="cmd"><code>flelink bench MODEL --share</code></div>
+<p class="fine-note">It shows the whole record before it asks, and sends nothing without a yes: no paths, no host name, no account. Records are public domain (<a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>). Download everything: <a href="../data/bench.csv">bench.csv</a> · <a href="../data/bench.json">bench.json</a>. <a href="../privacy.html#bench">Privacy</a></p>
+
+<div class="q-filter"><label for="q">Filter</label><input id="q" type="search" placeholder="model, quant or GPU (e.g. Q4_K 4090)" autocomplete="off"></div>
+<p id="q-status" class="fine-note">Loading the records …</p>
+<div class="table-scroll"><table class="fit-table q-table" id="q-table" hidden>
+<thead><tr><th>Model</th><th>Quant</th><th>Machine</th><th>Writing</th><th>Reading</th><th>Knowledge</th><th>Engine</th></tr></thead>
+<tbody></tbody>
+</table></div>
+
+<h2>What the numbers mean</h2>
+<ul>
+<li><b>Writing</b>: tokens per second while the model writes an answer of 256 tokens (median of three runs, after one warm-up).</li>
+<li><b>Reading</b>: tokens per second while it reads a prompt of about 1,300 tokens (prefill).</li>
+<li><b>Knowledge</b>: how many of 48 plain questions in English and German it answered right (capital cities, authors, numbers). Easy on purpose: a healthy model gets nearly all; a damaged quant does not. It is not a benchmark of intelligence.</li>
+<li>Same model, different files: the quant type and a fingerprint of the file's header tell them apart.</li>
+</ul>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> Link</span></div>
+  <nav aria-label="Links"><a href="../">FLE Link</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../quants/">Quant database</a><a href="https://github.com/sirfyyn/flelink">Source</a></nav>
+  <nav aria-label="Legal"><a href="../impressum.html">Impressum</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../datenschutz.html">Datenschutz</a></nav>
+  <p class="fine">MIT licence · no cookies, no third-party trackers · © 2026 Max Bitzer</p>
+</div></footer>
+</body>
+</html>

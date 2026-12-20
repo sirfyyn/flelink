@@ -62,7 +62,7 @@ impl GitHub {
         {
             return Err((400, "That does not look like a GitHub token".into()));
         }
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::http::agent()
             .timeout(Duration::from_secs(15))
             .build();
         let user: Value = match agent

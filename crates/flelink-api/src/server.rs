@@ -73,6 +73,8 @@ pub struct Studio {
     pub demo: crate::demo::Demo,
     /// recipes whose files on this machine are being checked in the background before they start
     pub checking: Mutex<std::collections::HashSet<String>>,
+    /// "Measure this machine" (bench.rs)
+    pub bench: crate::bench::Bench,
 }
 
 /// An error the page shows as `{"error": {"message": ...}}`.
@@ -270,6 +272,7 @@ pub fn new_studio_lan(opts: Options, lan: bool) -> Ctx {
         lan: std::sync::atomic::AtomicBool::new(lan),
         demo: crate::demo::Demo::new(false),
         checking: Mutex::new(std::collections::HashSet::new()),
+        bench: crate::bench::Bench::default(),
         live: Live::new(engine.clone(), 1.0),
         updates: crate::updates::Updates::new(&home, &github_api),
         clients: crate::remote::Clients::new(&home),
@@ -301,6 +304,17 @@ pub fn new_studio_lan(opts: Options, lan: bool) -> Ctx {
                     if st.updates.due(&config) {
                         let _ = st.updates.check(&config, &st.engines.installed(), false);
                     }
+                    // the bridge to FLE 2.0: its own answer and clock, quiet until a 2.x release exists
+                    st.updates.check_fle2(&config, false);
+                    // the open quant database for the Models page: at most once a day, same switch as the update check
+                    crate::community::refresh(&st.opts.home, &config);
+                    // models downloaded from Hugging Face that have a newer file there (freshness.rs), once a day
+                    crate::freshness::refresh(
+                        &st.opts.home,
+                        &st.models_dir(),
+                        &config,
+                        &st.hf_token(),
+                    );
                     st.update_by_itself();
                     drop(st);
                     std::thread::sleep(std::time::Duration::from_secs(1800));
@@ -1072,7 +1086,8 @@ impl Studio {
     pub fn state(&self) -> Value {
         let info = self.sysinfo();
         let (os, arch) = crate::engines::os_arch();
-        let models = self.library.lock().unwrap().scan(&self.models_dir());
+        let mut models = self.library.lock().unwrap().scan(&self.models_dir());
+        crate::freshness::mark(&mut models, &self.opts.home);
         json!({
             "app": "fle-studio", "version": self.opts.version, "platform": info["platform"],
             "systemd": cfg!(target_os = "linux") && flelink_core::launch::which("systemctl").is_some(),
@@ -1214,10 +1229,24 @@ impl Studio {
             .iter()
             .any(|r| r.shape().is_some())
             .then(|| flelink_core::system::detect(&self.opts.home));
+        // what others measured with each recipe (open quant database, community.rs), on this machine's GPU when known
+        let shared = crate::community::records(&self.opts.home);
+        let my_gpus: Vec<String> = core_sys
+            .as_ref()
+            .map(|s| s.gpus.iter().map(|g| g.name.clone()).collect())
+            .unwrap_or_else(|| {
+                flelink_core::system::detect(&self.opts.home)
+                    .gpus
+                    .into_iter()
+                    .map(|g| g.name)
+                    .collect()
+            });
         let list: Vec<Value> = all
             .iter()
             .map(|r| {
                 let have = self.recipe_on_disk(r);
+                let shas: Vec<String> = r.model.sha256.values().cloned().collect();
+                let community = flelink_core::bench::community(&shared, &r.id, &shas, &my_gpus);
                 let fit_check = core_sys.as_ref().and_then(|s| r.fit_check(s)).map(|c| {
                     json!({"verdict": c.verdict.label(), "line": c.line(), "ctx": c.ctx})
                 });
@@ -1226,7 +1255,11 @@ impl Studio {
                         json!({"kinds": &d.kinds, "file": &d.file, "n_max": d.n_max, "short": d.short(),
                             "line": d.line()})
                     });
-                json!({"id": r.id, "title": r.title, "name": r.name, "note": r.note, "measured": r.measured,
+                // `download`: what a download brings, the extra files included (draft head, image part, n-gram table);
+                // `size` stays the model alone (the first-start rule compares that)
+                json!({"id": r.id, "title": r.title, "name": r.name, "note": r.note, "summary": r.summary,
+                    "uses": r.uses(),
+                    "download": r.missing_bytes(&self.models_dir()), "measured": r.measured,
                     "license": r.license, "license_line": r.license_line(), "min_context": r.min_context(),
                     "drafter": drafter, "fit_check": fit_check,
                     "repo": r.model.repo, "files": r.model.files,
@@ -1234,7 +1267,7 @@ impl Studio {
                     "mmproj": r.mmproj.as_ref().map(|d| json!({"file": d.file, "size": d.size})),
                     "size": r.model.size, "source": r.source, "engine": r.engine.prefer, "strict": r.engine.strict,
                     "context": r.run.context, "chat": serde_json::to_value(&r.chat).unwrap_or(Value::Null),
-                    "downloaded": have,
+                    "downloaded": have, "community": community,
                     "fit": recipe_fit(r, &self.models_dir(), &sys)})
             })
             .collect();
@@ -1732,6 +1765,19 @@ impl Studio {
                     "sha256": f["lfs"].get("oid").cloned().unwrap_or(Value::Null)})
             })
             .collect();
+        // what came from where, so a newer file under the same name is noticed later (freshness.rs)
+        let noted: Vec<(String, Option<String>, u64)> = files
+            .iter()
+            .zip(&wanted)
+            .map(|(f, p)| {
+                (
+                    p.clone(),
+                    f["sha256"].as_str().map(String::from),
+                    f["size"].as_u64().unwrap_or(0),
+                )
+            })
+            .collect();
+        crate::freshness::remember(&root.join(&repo), &repo, &revision, &noted);
         let first = wanted[0].rsplit('/').next().unwrap_or(&wanted[0]);
         let title = format!(
             "{} · {}",
@@ -1960,7 +2006,8 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
                 .map_err(|e| ApiError(400, e))
         }),
         ("GET", "/api/models") => {
-            let models = st.library.lock().unwrap().scan(&st.models_dir());
+            let mut models = st.library.lock().unwrap().scan(&st.models_dir());
+            crate::freshness::mark(&mut models, &st.opts.home);
             Ok(json!({"models": models, "extras": st.extras_view()}))
         }
         // the first-run view: models already on this machine, and folders to search (local_servers.rs)
@@ -1981,6 +2028,15 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
                 .map(|d| json!({"ok": true, "folder": d.display().to_string()}))
                 .map_err(|e| ApiError(400, e))
         }),
+        // a .gguf dropped on the page: the browser gives name and size only, so find it on this machine first
+        ("POST", "/api/models/locate") => r.json(MAX_JSON).and_then(|body| {
+            let name = body["name"].as_str().unwrap_or("");
+            let size = body["size"].as_u64().unwrap_or(0);
+            match crate::found::locate_dropped(&st.opts.home, &st.models_dir(), name, size) {
+                Some(p) => Ok(json!({"path": p.to_string_lossy()})),
+                None => Err(ApiError(404, format!("{name} is not in the usual places (Downloads, Desktop, Documents, the model folders). Add its folder on the Models page."))),
+            }
+        }),
         ("POST", "/api/models/add") => r.json(MAX_JSON).and_then(|body| {
             let path = body
                 .get("path")
@@ -1995,11 +2051,20 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
         }),
         ("POST", _) if model_remove_id(p).is_some() => r.json(MAX_JSON).and_then(|body| {
             let delete = body.get("delete").is_some_and(crate::settings::py_truthy);
-            match st.library.lock().unwrap().remove(
-                &st.models_dir(),
-                model_remove_id(p).unwrap(),
-                delete,
-            ) {
+            // a link and the file it points to share the id (it comes from the resolved path); the page sends the
+            // entry's own path, which only a listed entry has (Library::get), so the one clicked is the one removed
+            let ident = body
+                .get("path")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(model_remove_id(p).unwrap())
+                .to_string();
+            match st
+                .library
+                .lock()
+                .unwrap()
+                .remove(&st.models_dir(), &ident, delete)
+            {
                 Ok(()) => Ok(json!({"ok": true})),
                 Err(LibError::NotFound) => Err(ApiError(404, "Not found".into())),
                 Err(LibError::Invalid(m)) => Err(ApiError(400, m)),
@@ -2131,6 +2196,26 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
             Ok(st.engine.status())
         }
         ("GET", "/api/engine/found") => Ok(st.engine.found()),
+        ("GET", "/api/bench") => Ok(st.bench.status()),
+        ("POST", "/api/bench") => r.json(MAX_JSON).and_then(|body| {
+            st.bench
+                .start(st.opts.home.clone(), &st.engine.status(), py_truthy(&body["quick"]))
+                .map_err(|e| ApiError(409, e))
+        }),
+        ("POST", "/api/bench/share") => st.bench.share().map_err(|e| ApiError(502, e)),
+        // a system notification on this computer while the page is not in front (notify.js); only for a page on this
+        // computer, so a paired phone does not make the desktop ring
+        ("POST", "/api/notify") => r.json(MAX_JSON).map(|body| {
+            let local = r.peer.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
+            let on = st.config.lock().unwrap().get("notify") != Some(&Value::Bool(false));
+            if local && on {
+                flelink_core::notify::show(
+                    &body.get("title").map(py_str).unwrap_or_default(),
+                    &body.get("body").map(py_str).unwrap_or_default(),
+                );
+            }
+            json!({"shown": local && on})
+        }),
         // FLE's own status (schema 1, FLE v1.2.6 and newer): what it decided at start (profile, cache, store, warnings)
         // and its live counters. Another engine, or an FLE without the endpoint, answers {"available": false}.
         ("GET", "/api/engine/fle-status") => Ok(st.engine.fle_status()),
@@ -2340,10 +2425,17 @@ fn route(st: &Ctx, r: &Req) -> Option<Result<Value, ApiError>> {
             let config = Value::Object(st.config.lock().unwrap().data.clone());
             st.updates
                 .check(&config, &st.engines.installed(), true)
-                .map(|_| st.updates.view(&config))
+                .map(|_| {
+                    st.updates.check_fle2(&config, true);
+                    st.updates.view(&config)
+                })
                 .map_err(|e| ApiError(409, e))
         }
         ("POST", "/api/update/dismiss") => r.json(MAX_JSON).and_then(|body| {
+            // "not now" to FLE 2.0 (kept in its own file, not in the settings)
+            if body.get("fle2") == Some(&json!(true)) {
+                st.updates.dismiss_fle2().map_err(|e| ApiError(409, e))?;
+            }
             let version = body.get("version").filter(|v| py_truthy(v)).map(py_str).unwrap_or_default();
             let patch = st.updates.dismiss_patch(&version, body.get("engines") == Some(&json!(true)));
             if !patch.is_empty() {

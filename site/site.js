@@ -40,7 +40,7 @@
     const nameEl = document.getElementById("fit-name"), tokEl = document.getElementById("fit-tok"), cmdEl = document.getElementById("fit-cmd");
     const anySize = document.getElementById("any-size");
     const anyOut = document.getElementById("any-out");
-    const PARAMS = { "llama-3.2-1b": 1, "katy-27b-dflash": 27, "fle-iq3-m": 125, "deepseek-v41-ista-dspark": 763, "rin-deepseek-v41-dspark": 763 };
+    const PARAMS = { "llama-3.2-1b": 1, "katy-27b-dflash": 27, "kate-27b-dspine": 27, "tess-35b-a3b": 35, "tess-35b-a3b-24gb": 35, "tess-35b-a3b-16gb": 35, "qwen4-35b-a3b-ista": 35, "swift-qwen4-35b-a3b": 35, "fle-iq3-m": 125, "deepseek-v41-ista-dspark": 763, "rin-deepseek-v41-dspark": 763 };
     const WORD = { fits: "fits", tight: "tight: runs, slower", "too big": "too big", "no engine": "needs an NVIDIA card" };
     const CLS = { fits: "v-fits", tight: "v-tight", "too big": "v-big", "no engine": "v-none" };
     const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -52,37 +52,92 @@
       return { m: F.machine(vendor, Number(gpu), Number(form.elements.ram.value)), vendor, gpu: Number(gpu), ram: Number(form.elements.ram.value) };
     };
 
+    const costEl = document.getElementById("fit-cost");
+    const heroFit = document.getElementById("hero-fit");
+    const guessEl = document.getElementById("fit-guess");
+    const gbText = (b) => { const x = b / 1e9; return x >= 10 ? x.toFixed(0) : x.toFixed(1); };
+    const timeText = (min) => (min >= 90 ? (min / 60).toFixed(1) + " h" : min + " min");
+    let guessed = null;
+
+    // The browser names its GPU (WebGL). Read here, used here, sent nowhere. Only a name we know changes the sentence.
+    try {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const ext = gl && gl.getExtension("WEBGL_debug_renderer_info");
+      // a phone names an Apple or Arm GPU too, and FLE Link does not run there: no guess
+      const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
+      const g = ext && !phone ? F.guessGpu(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : null;
+      const opt = g && form.elements.gpu.querySelector(`option[value="${g.vendor}:${g.gpu}"]`);
+      if (opt) {
+        form.elements.gpu.value = opt.value;
+        form.elements.ram.value = String(g.ram);
+        guessed = g;
+        guessEl.textContent = `Guessed from your browser: ${g.label}. Nothing is sent; change it if it is wrong.`;
+        guessEl.hidden = false;
+      }
+    } catch (e) { /* no WebGL: the sentence keeps its default */ }
+
     const render = () => {
       const { m, vendor, gpu, ram } = machine();
-      let best = null;
+      const cands = [];
       rows.innerHTML = F.MODELS.map((model) => {
         const v = F.verdict(model, m);
         const s = v.fit === "fits" || v.fit === "tight" ? F.speed(model.id, m) : null;
-        if ((v.fit === "fits" || v.fit === "tight") && (!best || PARAMS[model.id] > PARAMS[best.model.id])) best = { model, s, fit: v.fit };
+        if (v.fit === "fits" || v.fit === "tight") cands.push({ model, s, fit: v.fit });
         const speed = s
           ? `<b>${s.about ? "~" : ""}${num(s.tok)}</b> tok/s<small>${esc(s.note)}</small>`
           : v.fit === "fits" || v.fit === "tight" ? "not measured on this size" : "";
         return `<tr class="${v.fit === "fits" || v.fit === "tight" ? "" : "off"}"><th scope="row">${esc(model.title)}<small>${esc(model.what)}</small></th>` +
           `<td>${badge(v.fit)}${v.why ? `<small>${esc(v.why)}</small>` : ""}</td>` +
-          `<td class="${s ? "" : "none"}">${speed}</td><td><code>fle run ${model.id}</code></td></tr>`;
+          `<td class="${s ? "" : "none"}">${speed}</td><td><code>${F.command(model)}</code></td></tr>`;
       }).join("");
 
+      // The same model the program suggests first (crates/flelink/src/tui/pick.rs `recommended`, pick.js): among the recipes
+      // measured with `requires` that fit well and download less than 60 GB, the highest GPU requirement wins, then the
+      // higher RAM requirement, then the bigger file; without one, the smallest model that fits. Not the biggest model:
+      // that named a 763B model for a 32 GB card where the program suggests Tess (Max, 13 Dec 2026).
+      const good = cands.filter((c) => c.fit === "fits");
+      const measured = good.filter((c) => c.model.requires && c.model.size < 60e9);
+      measured.sort((a, b) => ((b.model.requires.vram_gib || 0) - (a.model.requires.vram_gib || 0)) ||
+        ((b.model.requires.ram_gib || 0) - (a.model.requires.ram_gib || 0)) || (b.model.size - a.model.size));
+      const smallest = (list) => list.slice().sort((a, b) => a.model.size - b.model.size)[0] || null;
+      const best = measured[0] || smallest(good) || smallest(cands);
       const name = vendor === "apple" ? `Apple Silicon with ${ram} GB` : vendor === "none" ? `no GPU and ${ram} GB RAM` : `an NVIDIA card with ${gpu} GB and ${ram} GB RAM`;
       // the scene: a huge number, the model, its speed where one was measured, the command; and the cubes (cubes.js):
       // a pile as big as the model, a card as big as the memory the GPU may use
       const cardGib = Math.round(m.gpu / F.GIB);
       if (best) {
-        big.textContent = PARAMS[best.model.id] + "B";
+        big.textContent = (PARAMS[best.model.id] || "?") + "B";
         nameEl.textContent = best.model.title;
         tokEl.innerHTML = best.s ? `<b>${best.s.about ? "~" : ""}${num(best.s.tok)}</b> tok/s, measured on this hardware` : "Nobody has measured this size yet.";
-        cmdEl.textContent = "fle run " + best.model.id;
-        what.textContent = `The biggest model in the catalog that ${best.fit === "tight" ? "runs (tight: slower)" : "fits"} on ${name}.` + (best.s ? " " + best.s.note + "." : "");
+        cmdEl.textContent = F.command(best.model);
+        what.textContent = `What FLE Link suggests first on ${name}${best.fit === "tight" ? " (tight: runs, slower)" : ""}. Bigger ones that fit are in the list below.` + (best.s ? " " + best.s.note + "." : "");
+        // what it costs before it runs: the download, how long at a common home line, and what stays on the disk
+        const d = F.download(best.model);
+        const all = `${gbText(d.main + d.extra)} GB to download, about ${timeText(F.minutes(d.main + d.extra, 100))} at 100 Mbit/s`;
+        costEl.textContent = d.extra
+          ? `${all}: ${gbText(d.main)} GB for the model, ${gbText(d.extra)} GB ${best.model.extraWhat || "that stay on the disk (the n-gram table)"}.`
+          : `${all}.`;
+        costEl.hidden = false;
+        // the hero's line: only for a machine the browser named, so it never claims to know what it guessed
+        if (guessed) {
+          // the browser's name only while the sentence still says that machine; after a change, the machine chosen
+          const same = vendor === guessed.vendor && (vendor === "apple" || gpu === guessed.gpu);
+          const chosen = vendor === "apple" ? "Apple Silicon" : vendor === "none" ? "a computer without a GPU" : `a ${gpu} GB NVIDIA card`;
+          document.getElementById("hero-fit-on").textContent = same
+            ? `On your ${vendor === "apple" ? guessed.label : `${guessed.label} (${gpu} GB)`}:`
+            : `On ${chosen}:`;
+          document.getElementById("hero-fit-model").textContent = best.model.title;
+          document.getElementById("hero-fit-tok").textContent = best.s ? `, ${best.s.about ? "~" : ""}${num(best.s.tok)} tok/s` : "";
+          heroFit.hidden = false;
+        }
         if (window.FLECubes) window.FLECubes.fit(Math.max(1, Math.round(best.model.size / F.GIB)), cardGib);
       } else {
         big.textContent = "–";
         nameEl.textContent = "None of the five";
         tokEl.textContent = "A smaller GGUF may fit: open the list below and try a size.";
         cmdEl.textContent = "fle models";
+        costEl.hidden = true;
+        heroFit.hidden = true;
         what.textContent = `Nothing in the catalog fits on ${name}.`;
         if (window.FLECubes) window.FLECubes.fit(0, cardGib);
       }
@@ -156,7 +211,7 @@
       hfOut.append(
         el("div", { class: "fit-scroll" }, el("table", { class: "fit-table hf-table" },
           el("thead", null, el("tr", null, el("th", { scope: "col" }, "On Hugging Face"), el("th", { scope: "col" }, "The file for this machine"), el("th", { scope: "col" }, "Every file"))), body)),
-        el("p", { class: "hf-how" }, "To get one: run ", el("code", null, "fle"), " and choose “Search Hugging Face”, or open ", el("code", null, "fle studio"),
+        el("p", { class: "hf-how" }, "To get one: run ", el("code", null, "flelink"), " and choose “Search Hugging Face”, or open ", el("code", null, "flelink studio"),
           ", Models, “Any GGUF from Hugging Face”, and paste the name. Nobody has measured a speed for these on this page."));
     };
 

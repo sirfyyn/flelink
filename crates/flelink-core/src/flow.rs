@@ -174,7 +174,30 @@ pub fn ensure_and_start_recipe(
             )?
         }
     };
+    if v.backend == "cuda" {
+        cuda_runtime(&server_bin, &sys, emit);
+    }
     start_with(home, r, &sys, &server_bin, v.kind, v.label, None, emit)
+}
+
+/// The CUDA runtime beside a CUDA engine (see [`engines::ensure_cuda_runtime`]): installed when missing, and a plain
+/// warning when that fails, because the engine then runs on the CPU.
+fn cuda_runtime(server: &Path, sys: &system::SysInfo, emit: &mut dyn FnMut(Event)) {
+    let missing = engines::missing_cuda_libs(server);
+    if missing.is_empty() {
+        return;
+    }
+    emit(Event::Step(format!(
+        "Installing the CUDA runtime the engine needs ({}), once",
+        missing.join(", ")
+    )));
+    let done = engines::ensure_cuda_runtime(server, sys, &mut progress(&mut *emit));
+    if let Err(e) = done {
+        emit(Event::Step(format!(
+            "Warning: without the CUDA runtime the engine computes on the CPU and is much slower ({e:#}). \
+             Install the NVIDIA CUDA runtime, or run again to retry."
+        )));
+    }
 }
 
 /// Download what is missing, plan, start and wait until the engine answers.
@@ -198,12 +221,33 @@ fn start_with(
         .draft
         .as_ref()
         .map(|_| r.draft_path(Path::new("")).unwrap_or_default());
+    // before the first byte: how much comes, and how long that takes, so nobody starts 23 GB without knowing
+    let missing: Vec<usize> = (0..fetches.len())
+        .filter(|&i| !home.join("models").join(&fetches[i].local).exists())
+        .collect();
+    let bytes: u64 = missing
+        .iter()
+        .map(|&i| match fetches[i].size {
+            0 if i < parts && r.model.size > 0 => r.model.size / parts as u64,
+            s => s,
+        })
+        .sum();
+    if let Some(line) = download_plan(missing.len(), bytes) {
+        emit(Event::Step(line));
+    }
+    let mut nth = 0;
     for (i, x) in fetches.iter().enumerate() {
         let path = home.join("models").join(&x.local);
         let f = &x.file;
         if path.exists() {
             continue;
         }
+        nth += 1;
+        let of = if missing.len() > 1 {
+            format!(" {nth}/{}", missing.len())
+        } else {
+            String::new()
+        };
         // after the model's parts come the profile, the draft model, the vision encoder and the `[[extra]]` files: each is
         // named by its file, only the draft model as such
         let is_draft = i >= parts && draft_local.as_deref() == Some(x.local.as_path());
@@ -250,7 +294,7 @@ fn start_with(
         crate::download::fetch(&url, &path, sha, &mut |d, t| {
             emit(Event::Progress {
                 label: format!(
-                    "model {}",
+                    "file{of} {}",
                     Path::new(f)
                         .file_name()
                         .unwrap_or_default()
@@ -328,9 +372,19 @@ fn start_with(
             .draft_path(&home.join("models"))
             .and_then(|p| std::fs::metadata(p).ok())
             .map_or(0, |md| md.len());
-        emit(Event::Step(
-            crate::fitcheck::check(&shape, pl.ctx, sys).line(),
-        ));
+        let c = crate::fitcheck::check(&shape, pl.ctx, sys);
+        emit(Event::Step(c.line()));
+        // the verdict above goes by the card's total memory (so the lists stay the same); a start needs it now, so say when
+        // other programs hold too much of it (the card the verdict went by: the biggest visible one)
+        if let Some(g) = crate::launch::nvidia_gpus()
+            .into_iter()
+            .max_by_key(|g| g.memory_total)
+        {
+            if let Some(h) = crate::fitcheck::busy_hint(&c, g.index, g.memory_total, g.memory_used)
+            {
+                emit(Event::Step(h));
+            }
+        }
     }
     // less context than the recipe's use needs (agent work by default): say so before the start, not after a failed step
     if let Some(w) = plan::context_warning(pl.ctx, r.min_context()) {
@@ -364,6 +418,11 @@ fn start_with(
     }
     // the command as shown (ready line, Ctrl+O): the key stands on its own line there, not in the command
     let command = plan::mask_key(&pl.command_line(&program), &key_text);
+    // a fresh Linux (a container, a minimal server) can lack a library the engine links, libgomp above all: say which and
+    // the command that brings it, instead of "the engine stopped (exit status 127)" (seen 16 Dec 2026 on Ubuntu 24.04)
+    if let Some(e) = missing_libs_error(&missing_libs(&program)) {
+        return Err(e.into());
+    }
     emit(Event::Step(format!(
         "Starting the engine (context {} tokens)",
         pl.ctx
@@ -405,9 +464,151 @@ fn start_with(
     Ok(srv)
 }
 
+/// One line before a download: how much, in how many files, and roughly how long at a common line speed. None for
+/// nothing (or a size nobody knows).
+pub fn download_plan(files: usize, bytes: u64) -> Option<String> {
+    if files == 0 || bytes == 0 {
+        return None;
+    }
+    // 100 Mbit/s is a common home line; the bar shows the real speed once it runs
+    let mins = |mbit: f64| (bytes as f64 * 8.0 / (mbit * 1e6) / 60.0).ceil().max(1.0) as u64;
+    let time = |m: u64| {
+        if m >= 90 {
+            format!("{:.1} h", m as f64 / 60.0)
+        } else {
+            format!("{m} min")
+        }
+    };
+    let n = if files == 1 {
+        "1 file".to_string()
+    } else {
+        format!("{files} files")
+    };
+    Some(format!(
+        "To download: {} in {n}, about {} at 100 Mbit/s ({} at 1 Gbit/s). If it stops, the next start picks it up again.",
+        system::gib(bytes),
+        time(mins(100.0)),
+        time(mins(1000.0))
+    ))
+}
+
+/// Linux: the shared libraries `program` needs that this computer does not have (`ldd` says "not found"). The CUDA
+/// libraries are left out: FLE Link brings the CUDA runtime itself, and the driver is a different story. Empty elsewhere,
+/// and when `ldd` is not there.
+pub fn missing_libs(program: &Path) -> Vec<String> {
+    if !cfg!(target_os = "linux") {
+        return vec![];
+    }
+    let Ok(out) = std::process::Command::new("ldd").arg(program).output() else {
+        return vec![];
+    };
+    parse_ldd_missing(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The names `ldd` marks as "not found", without the CUDA ones.
+pub fn parse_ldd_missing(ldd: &str) -> Vec<String> {
+    let mut v: Vec<String> = ldd
+        .lines()
+        .filter(|l| l.contains("=> not found"))
+        .filter_map(|l| l.split_whitespace().next().map(String::from))
+        .filter(|n| {
+            !["libcud", "libcublas", "libnvidia", "libnvrtc"]
+                .iter()
+                .any(|p| n.starts_with(p))
+        })
+        .collect();
+    v.dedup();
+    v
+}
+
+/// The package that brings a library, per package manager (apt, dnf, pacman, zypper).
+fn lib_package(lib: &str) -> Option<[&'static str; 4]> {
+    Some(match lib.split(".so").next()? {
+        "libgomp" => ["libgomp1", "libgomp", "gcc-libs", "libgomp1"],
+        "libstdc++" => ["libstdc++6", "libstdc++", "gcc-libs", "libstdc++6"],
+        "libcurl" => ["libcurl4", "libcurl", "curl", "libcurl4"],
+        "libvulkan" => [
+            "libvulkan1",
+            "vulkan-loader",
+            "vulkan-icd-loader",
+            "libvulkan1",
+        ],
+        "libssl" | "libcrypto" => ["libssl3", "openssl-libs", "openssl", "libopenssl3"],
+        _ => return None,
+    })
+}
+
+/// The error for missing libraries: which ones, and the one command that installs them here.
+pub fn missing_libs_error(missing: &[String]) -> Option<crate::FleError> {
+    if missing.is_empty() {
+        return None;
+    }
+    let managers = [
+        ("apt-get", "sudo apt install"),
+        ("dnf", "sudo dnf install"),
+        ("pacman", "sudo pacman -S"),
+        ("zypper", "sudo zypper install"),
+    ];
+    let have = |b: &str| {
+        ["/usr/bin", "/bin", "/usr/sbin"]
+            .iter()
+            .any(|d| Path::new(d).join(b).exists())
+    };
+    let pick = managers.iter().position(|(b, _)| have(b));
+    let pkgs: Vec<&str> = missing
+        .iter()
+        .filter_map(|l| lib_package(l))
+        .map(|p| p[pick.unwrap_or(0)])
+        .collect();
+    let hint = match (pick, pkgs.is_empty()) {
+        (Some(i), false) => format!(
+            "Install it once with `{} {}`, then start again.",
+            managers[i].1,
+            pkgs.join(" ")
+        ),
+        (None, false) => format!(
+            "Install the package that brings it ({} on Debian and Ubuntu), then start again.",
+            pkgs.join(" ")
+        ),
+        _ => "Install the package that brings it with your package manager, then start again."
+            .to_string(),
+    };
+    Some(crate::FleError::new(
+        format!(
+            "The engine needs {}, which this computer does not have yet.",
+            missing.join(", ")
+        ),
+        hint,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_system_library_is_named_with_its_package() {
+        let ldd = "\tlinux-vdso.so.1 (0x00007ffd)\n\tlibgomp.so.1 => not found\n\tlibcudart.so.13 => not found\n\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x7f)\n";
+        let m = parse_ldd_missing(ldd);
+        assert_eq!(m, ["libgomp.so.1"], "CUDA is FLE Link's own business");
+        let e = missing_libs_error(&m).unwrap();
+        assert!(e.message.contains("libgomp.so.1"), "{}", e.message);
+        assert!(e.hint.contains("libgomp"), "{}", e.hint);
+        assert!(missing_libs_error(&[]).is_none());
+    }
+
+    #[test]
+    fn the_download_is_announced_with_its_size_and_time() {
+        let l = download_plan(3, 23_400_000_000).unwrap();
+        assert!(
+            l.contains("in 3 files")
+                && l.contains("32 min at 100 Mbit/s")
+                && l.contains("4 min at 1 Gbit/s"),
+            "{l}"
+        );
+        assert!(download_plan(1, 300_000_000_000).unwrap().contains("6.7 h"));
+        assert!(download_plan(0, 5).is_none() && download_plan(2, 0).is_none());
+    }
 
     #[test]
     fn a_refusal_names_the_gpu_memory_and_what_was_measured() {

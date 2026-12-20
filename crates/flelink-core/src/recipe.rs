@@ -20,10 +20,19 @@ pub struct Recipe {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// One plain sentence for the normal view ("Our fastest model for a 32 GB card: …"); the note keeps the details for the
+    /// expert view. Empty: the normal view shows the note.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub summary: String,
     /// The model's licence as its publisher names it (an SPDX id such as `Apache-2.0`, or the licence's name), shown
     /// before the download and at every start. Empty: the lists point to the model page.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub license: String,
+    /// What it is good for, so a list can be filtered by it (`uses = ["code", "agent"]`): `code`, `agent`, `knowledge`
+    /// (a very large model that knows more), `quick` (thinks little, answers soon), `open` (does not refuse). `images`
+    /// comes from `[mmproj]` by itself (`Recipe::uses()`). Unknown words are kept and shown as they are.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uses: Vec<String>,
     pub model: ModelSpec,
     /// A small model the engine drafts tokens with (speculative decoding); downloaded with the model, its path is
     /// `{draft}` in `run.args` (`args = ["-md", "{draft}", ...]`).
@@ -209,6 +218,9 @@ impl EngineLine {
     /// when no version can be read (an own build).
     pub fn of(path_or_tag: &str) -> Option<EngineLine> {
         let v = path_or_tag.rsplit(['/', '\\']).find_map(engine_version)?;
+        if v.0 >= 2 {
+            return None; // FLE 2.x is a package of its own, not a build of either line (see `is_fle2`)
+        }
         Some(if v >= DENSE_FROM {
             EngineLine::Dense
         } else {
@@ -218,7 +230,7 @@ impl EngineLine {
 
     /// Does the release (tag, folder or path) belong to this line? An unknown version (an own build) is not refused.
     pub fn admits(&self, path_or_tag: &str) -> bool {
-        EngineLine::of(path_or_tag).is_none_or(|l| l == *self)
+        !is_fle2(path_or_tag) && EngineLine::of(path_or_tag).is_none_or(|l| l == *self)
     }
 }
 
@@ -261,6 +273,16 @@ pub fn engine_version(text: &str) -> Option<(u32, u32, u32)> {
         it.next()?.parse().ok()?,
         it.next().and_then(|x| x.parse().ok()).unwrap_or(0),
     ))
+}
+
+/// Is `path_or_tag` (a tag, an installed engine's folder or the path of its llama-server) a FLE 2.x release? FLE 2.0 is
+/// one package with its own installer; FLE Link 0.1.x never installs it as an engine build and never picks one as "the
+/// newest" (the bridge to it is in `flelink-api/src/updates.rs`).
+pub fn is_fle2(path_or_tag: &str) -> bool {
+    path_or_tag
+        .rsplit(['/', '\\'])
+        .find_map(engine_version)
+        .is_some_and(|v| v.0 >= 2)
 }
 
 /// Is the engine at `path_or_tag` older than `min`? Unknown versions (an own build) are not refused.
@@ -409,6 +431,15 @@ impl ChatSpec {
 }
 
 impl Recipe {
+    /// What it is good for: the `uses` of the file, plus `images` when it has an image part.
+    pub fn uses(&self) -> Vec<String> {
+        let mut u = self.uses.clone();
+        if self.mmproj.is_some() && !u.iter().any(|x| x == "images") {
+            u.insert(0, "images".into());
+        }
+        u
+    }
+
     /// Read and check a recipe from TOML text.
     pub fn parse(text: &str, source: &str) -> Result<Recipe> {
         let mut r: Recipe =
@@ -1059,6 +1090,13 @@ impl Recipe {
 
     /// One line on the model's licence: the recipe's `license`, or where to read it when the recipe names none.
     pub fn license_line(&self) -> String {
+        // a file of your own (`flelink run ./model.gguf`) has no model page: the licence is what its header names
+        if self.model.repo.starts_with("local/") {
+            return match self.license.trim() {
+                "" => "Licence: not named in the file".to_string(),
+                l => format!("Licence: {l} (as the file names it)"),
+            };
+        }
         let page = format!("https://huggingface.co/{}", self.model.repo);
         if self.license.trim().is_empty() {
             format!("Licence: not stated in the recipe, see {page}")
@@ -1167,7 +1205,15 @@ fn builtin_catalog() -> Vec<Recipe> {
                 title: m.title.into(),
                 name: name.into(),
                 note: m.note.into(),
+                // the catalog's notes are one plain sentence already
+                summary: m.note.into(),
                 license: m.license.into(),
+                // the small Llamas answer at once; the big FLE quants know a lot and call tools
+                uses: if m.id.starts_with("fle-") {
+                    vec!["code".into(), "agent".into(), "knowledge".into()]
+                } else {
+                    vec!["quick".into()]
+                },
                 model: ModelSpec {
                     repo: m.repo.into(),
                     revision: "main".into(),
@@ -1311,7 +1357,169 @@ pub fn find_typed(home: &Path, what: &str) -> Result<Recipe> {
             std::fs::read_to_string(what).with_context(|| format!("could not read {what}"))?;
         return Recipe::parse(&text, what);
     }
+    if is_gguf_path(what) {
+        return from_gguf(home, Path::new(what));
+    }
     pick_typed(load_all(home).0, what)
+}
+
+/// Does this name a model file on this machine: a `.gguf` file, or a folder with one (only when it is written as a path,
+/// so a recipe id is never taken for a folder of the same name)?
+pub fn is_gguf_path(what: &str) -> bool {
+    let p = Path::new(what);
+    let named = p
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gguf"));
+    named || (what.contains(['/', '\\']) && p.is_dir())
+}
+
+/// `flelink run ./model.gguf` (Max 17.12.2026, "für Experten und Anfänger"): a model file that is already here, as a
+/// recipe. All parts of a split model and a vision encoder (`mmproj*.gguf`) next to it come along; they are linked into
+/// `<data>/models/local__<name>/` like a found copy (`locate`), never moved or copied. The engine is the one that fits
+/// this machine, the fit check counts the real bytes and the experts of a mixture-of-experts model.
+pub fn from_gguf(home: &Path, path: &Path) -> Result<Recipe> {
+    let m = crate::gguf::read_model(path)?;
+    if !m.missing.is_empty() {
+        let names: Vec<String> = m
+            .missing
+            .iter()
+            .map(|p| {
+                p.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string()
+            })
+            .collect();
+        return Err(crate::FleError::new(
+            format!(
+                "{} parts of this model are missing: {}",
+                names.len(),
+                names.join(", ")
+            ),
+            "Put every part next to the first one, or wait for the download to finish.",
+        )
+        .into());
+    }
+    let first_name = m
+        .first
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    let stem: String = first_name
+        .trim_end_matches(".gguf")
+        .trim_end_matches(".GGUF")
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect::<String>()
+        .trim_matches(['-', '.'])
+        .chars()
+        .take(80)
+        .collect();
+    let stem = if stem.is_empty() {
+        "model".to_string()
+    } else {
+        stem
+    };
+    let repo = format!("local/{stem}");
+    let dir = home.join("models").join(format!("local__{stem}"));
+    let mut files = vec![];
+    for part in &m.parts {
+        let name = part
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        link_here(part, &dir.join(&name))?;
+        files.push(name);
+    }
+    let side = crate::gguf::sidecars(&m.first);
+    let mmproj = side["mmproj"]
+        .as_str()
+        .map(PathBuf::from)
+        .filter(|p| p.is_file());
+    let mut text = format!(
+        "id = {id}\ntitle = {title}\nnote = {note}\n",
+        id = toml_str(&format!("local-{stem}")),
+        title = toml_str(&m.name),
+        note = toml_str(&format!("On this machine: {}", m.first.display())),
+    );
+    if let Some(l) = m.license() {
+        text += &format!("license = {}\n", toml_str(&l));
+    }
+    text += &format!(
+        "[model]\nrepo = {}\nfiles = [{}]\nsize = {}\nexpert_size = {}\n",
+        toml_str(&repo),
+        files
+            .iter()
+            .map(|f| toml_str(f))
+            .collect::<Vec<_>>()
+            .join(", "),
+        m.size,
+        m.expert_bytes
+    );
+    if let Some(mm) = mmproj {
+        let name = mm
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        link_here(&mm, &dir.join(&name))?;
+        let size = std::fs::metadata(&mm).map(|x| x.len()).unwrap_or(0);
+        text += &format!("[mmproj]\nfile = {}\nsize = {size}\n", toml_str(&name));
+        text += "[run]\nargs = [\"-mm\", \"{mmproj}\"]\n";
+    }
+    let mut r = Recipe::parse(&text, &m.first.to_string_lossy())?;
+    r.source = m.first.to_string_lossy().to_string();
+    Ok(r)
+}
+
+fn toml_str(s: &str) -> String {
+    toml::Value::String(s.to_string()).to_string()
+}
+
+/// A link from the models folder to a file that stays where it is; an older link of the same name is replaced, a real
+/// file of the same name and size is kept.
+fn link_here(from: &Path, to: &Path) -> Result<()> {
+    let from = std::fs::canonicalize(from)
+        .with_context(|| format!("could not read {}", from.display()))?;
+    if let Ok(meta) = std::fs::symlink_metadata(to) {
+        if meta.file_type().is_symlink() {
+            if std::fs::canonicalize(to).ok().as_deref() == Some(from.as_path()) {
+                return Ok(());
+            }
+            std::fs::remove_file(to)?;
+        } else if std::fs::canonicalize(to).ok().as_deref() == Some(from.as_path())
+            || meta.len()
+                == std::fs::metadata(&from)
+                    .map(|m| m.len())
+                    .unwrap_or(u64::MAX)
+        {
+            return Ok(());
+        } else {
+            bail!(
+                "{} is taken by another file; move it away or rename the model file",
+                to.display()
+            );
+        }
+    }
+    crate::locate::link(&from, to).map_err(|e| {
+        crate::FleError::new(
+            format!("could not link {} into {}: {e}", from.display(), to.display()),
+            if cfg!(windows) {
+                "On Windows the model has to be on the same drive as the FLE Link data folder (a hard link), or copy it there."
+            } else {
+                "Check that the models folder is writable."
+            },
+        )
+        .into()
+    })
 }
 
 fn pick_typed(all: Vec<Recipe>, what: &str) -> Result<Recipe> {
@@ -1650,7 +1858,6 @@ temperature = 0.2
             ("v1.3.4", Dense),
             ("v1.4.0", Dense),
             ("v1.10.0", Dense),
-            ("v2.0.0", Dense),
             ("fle-cuda-v1.2.6", Moe),
             ("fle-cuda-v1.3.0", Dense),
             (
@@ -1662,6 +1869,9 @@ temperature = 0.2
             assert_eq!(EngineLine::of(t), Some(l), "{t}");
         }
         assert_eq!(EngineLine::of("/usr/local/bin/llama-server"), None);
+        // FLE 2.x is a package of its own: in neither line, and no line admits it
+        assert_eq!(EngineLine::of("v2.0.0"), None);
+        assert!(!Dense.admits("v2.0.0") && !Moe.admits("fle-cuda-v2.1.0"));
         assert!(
             Dense.admits("/usr/local/bin/llama-server"),
             "an own build is not refused"

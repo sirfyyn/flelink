@@ -35,9 +35,11 @@ function changed() {
 }
 
 function visible(v) {
-  if (!v || !v.enabled) return { app: false, engines: false, run: false, result: false };
+  if (!v || !v.enabled) return { app: false, fle2: false, engines: false, run: false, result: false };
   return {
     app: !!(v.app && !v.app.dismissed),
+    // the bridge to FLE 2.0: only when the server found a FLE 2.x release, and until "Not now" to that version
+    fle2: !!(v.fle2 && !v.fle2.later),
     engines: v.engines.some((e) => !e.dismissed),
     run: v.run.state !== "idle",
     result: !!v.result,
@@ -86,6 +88,7 @@ function cardText(v) {
   if (v.result) return [v.result.status === "failed" ? "Update did not work" : "FLE Link was updated", v.result.tag || ""];
   const show = visible(v);
   if (show.app) return [`FLE Link ${v.app.version} is available`, `You have ${v.current}`];
+  if (show.fle2) return ["FLE 2.0 is out", `Version ${v.fle2.version}; you have FLE Link ${v.current}`];
   const e = v.engines.find((x) => !x.dismissed);
   return [`${e.label} update`, `${e.installed} → ${e.latest}`];
 }
@@ -93,7 +96,7 @@ function cardText(v) {
 function renderCard() {
   if (!card) return;
   const show = view ? visible(view) : null;
-  const any = show && (show.app || show.engines || show.run || show.result);
+  const any = show && (show.app || show.fle2 || show.engines || show.run || show.result);
   card.hidden = !any;
   if (!any) { card.replaceChildren(); return; }
   const [title, sub] = cardText(view);
@@ -109,6 +112,17 @@ async function dismissApp() {
   try {
     view = await post("/api/update/dismiss", { version: view.app.version });
     toast("We will not mention this version again", "info", 2400);
+  } catch (e) {
+    toast(e.message, "bad");
+  }
+  closeModal();
+  changed();
+}
+
+async function dismissFle2() {
+  try {
+    view = await post("/api/update/dismiss", { fle2: true });
+    toast("We will not mention FLE 2.0 again until a newer 2.x is out", "info", 3200);
   } catch (e) {
     toast(e.message, "bad");
   }
@@ -206,7 +220,7 @@ function details() {
     return parts;
   }
   const show = visible(v);
-  if (v.app && (show.app || !show.engines)) {
+  if (v.app && (show.app || (!show.engines && !show.fle2))) {
     const a = v.app;
     parts.push(h("div", null, h("h3", null, `FLE Link ${a.version} is available`),
       h("p", null, `You have ${v.current}.${a.prerelease ? " This is a pre-release." : ""}`)),
@@ -226,6 +240,20 @@ function details() {
           h("button", { class: "btn primary", onclick: closeModal }, "Close")));
     }
   }
+  if (show.fle2) {
+    const f = v.fle2;
+    // FLE Link 0.1.x installs nothing of 2.0 by itself: it names the command and the release page, and keeps working
+    parts.push(h("div", null, h("h3", null, "FLE 2.0 is out"),
+      h("p", null, `Version ${f.version}. FLE 2.0 is one package: the engine, FLE Link and the monitor. Your models, chats and settings stay where they are. `
+        + `You have FLE Link ${v.current}, and it keeps working if you stay.`)),
+      renderNotes(f.notes),
+      h("a", { class: "small", href: f.url, target: "_blank", rel: "noopener" }, "Release page on GitHub ", icon("external", "sm")),
+      h("p", { class: "small muted" }, "To install it, run this command in a terminal. FLE Link does not install anything by itself:"),
+      commandBlock(f.command),
+      h("div", { class: "row end wrap" },
+        h("button", { class: "btn ghost", onclick: dismissFle2 }, "Not now"),
+        h("button", { class: "btn primary", onclick: closeModal }, "OK")));
+  }
   const engines = v.engines.filter((e) => !e.dismissed);
   if (engines.length) {
     parts.push(h("div", { class: "upd-engines" }, h("h3", null, "FLE engine"),
@@ -238,7 +266,7 @@ function details() {
       }),
       h("div", { class: "row end wrap" },
         h("button", { class: "btn ghost", onclick: dismissEngines }, "Later"),
-        !v.app || v.app.dismissed ? h("button", { class: "btn", onclick: closeModal }, "Close") : null)));
+        (!v.app || v.app.dismissed) && !show.fle2 ? h("button", { class: "btn", onclick: closeModal }, "Close") : null)));
   }
   return parts;
 }
@@ -319,6 +347,7 @@ export function updatesSection({ section, toggle, save }) {
     if (!v) { clear(info, h("span", { class: "small faint" }, "Loading …")); return; }
     const where = { binary: "the installer", app: "the desktop app", cargo: "cargo", source: "a source build" }[v.install.kind] || v.install.kind;
     const status = !v.enabled ? "Checking is off." : v.checked ? `Last checked: ${when(v.checked)}.` : "Not checked yet.";
+    const fle2 = v.enabled && v.fle2 ? ` FLE 2.0 is out (${v.fle2.version}).` : "";
     const found = v.enabled && v.app ? `FLE Link ${v.app.version} is available.` : v.enabled && v.checked && !v.error ? "FLE Link is up to date." : "";
     clear(info,
       h("label", { class: "row" }, toggle(v.enabled, (on) => flip({ check: on }, false)),
@@ -334,7 +363,7 @@ export function updatesSection({ section, toggle, save }) {
         h("span", null, "Include pre-releases")),
       h("div", { class: "row wrap" },
         h("button", { class: "btn", id: "update-check-now", disabled: !v.enabled, onclick: check }, icon("refresh", "sm"), "Check now"),
-        h("span", { class: "small muted" }, [status, found].filter(Boolean).join(" "))),
+        h("span", { class: "small muted" }, [status, found].filter(Boolean).join(" ") + fle2)),
       v.error && v.enabled ? h("span", { class: "small faint" }, `Could not check: ${v.error}`) : null,
       h("span", { class: "small faint" }, `Installed with ${where}${v.install.service ? " (as a service)" : ""}. `
         + "The check asks api.github.com for the latest release and sends nothing about you or this machine."));

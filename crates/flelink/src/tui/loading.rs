@@ -1,6 +1,7 @@
 //! Screen 3, Loading: all five steps from the start (engine, model, draft head, start, warm-up), the running one marked
 //! with a bar, the amount, the speed and the time left. The events come from `flow::ensure_and_start_recipe`.
 use super::draw::{self, bold, fg, pad, DIM, FAINT, FG, G, GREEN, PINK, WHITE};
+use super::i18n::{tr, tr_as, trf};
 use super::App;
 use flelink_core::{recipe::Recipe, Event};
 use std::collections::VecDeque;
@@ -8,7 +9,15 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::time::Instant;
 
-const LABELS: [&str; 5] = ["Engine", "Model", "Draft head", "Start", "Warm up"];
+/// The steps: the key in the translation table (tui/i18n.rs) and the English label ("Start" is also the Start screen's
+/// name, which other languages say differently).
+pub(super) const LABELS: [(&str, &str); 5] = [
+    ("Engine", "Engine"),
+    ("Model", "Model"),
+    ("Draft head", "Draft head"),
+    ("Start (loading step)", "Start"),
+    ("Warm up", "Warm up"),
+];
 
 pub struct Load {
     pub name: String,
@@ -27,6 +36,30 @@ pub struct Load {
 }
 
 impl Load {
+    /// Where the load stands in one phrase, for FLE Link's answer to "how long?" (tui/guide.rs).
+    pub fn progress_line(&self) -> Option<String> {
+        if let Some((label, done, total)) = &self.progress {
+            if *total > 0 {
+                return Some(trf(
+                    "{label} {pct} % ({done} of {total})",
+                    &[
+                        ("label", label),
+                        (
+                            "pct",
+                            &format!("{:.0}", *done as f64 * 100.0 / *total as f64),
+                        ),
+                        ("done", &super::draw::gb(*done)),
+                        ("total", &super::draw::gb(*total)),
+                    ],
+                ));
+            }
+        }
+        Some(trf(
+            "step {n} of 5",
+            &[("n", &(self.phase + 1).min(5).to_string())],
+        ))
+    }
+
     pub fn new(r: &Recipe, models: &Path) -> Load {
         let name = if r.name.is_empty() {
             r.title.clone()
@@ -39,25 +72,32 @@ impl Load {
             .iter()
             .all(|f| models.join(r.local_path(f)).exists());
         let model = if on_disk {
-            format!("{name}, {} · already on disk", draw::gb(r.model.size))
+            format!(
+                "{name}, {} · {}",
+                draw::gb(r.model.size),
+                tr("already on disk")
+            )
         } else if r.model.size > 0 {
             format!("{name}, {}", draw::gb(r.model.size))
         } else {
             name.clone()
         };
         let draft = match (&r.draft, r.draft_path(models)) {
-            (Some(_), Some(p)) if p.exists() => "already on disk".to_string(),
+            (Some(_), Some(p)) if p.exists() => tr("already on disk").to_string(),
             (Some(d), _) => format!("{}, {}", d.file, draw::gb(d.size)),
-            (None, _) => "none for this model".to_string(),
+            (None, _) => tr("none for this model").to_string(),
         };
         let start = match r.run.context {
-            Some(c) => format!("load it onto the GPU, context {} tokens", c),
-            None => "load it onto the GPU with settings for this computer".to_string(),
+            Some(c) => trf(
+                "load it onto the GPU, context {n} tokens",
+                &[("n", &c.to_string())],
+            ),
+            None => tr("load it onto the GPU with settings for this computer").to_string(),
         };
         let warm = if r.run.ready_log.is_some() {
-            "wait until the engine says it is warm"
+            tr("wait until the engine says it is warm")
         } else {
-            "the engine answers; the first reply measures the speed"
+            tr("the engine answers; the first reply measures the speed")
         };
         Load {
             name,
@@ -66,7 +106,7 @@ impl Load {
             phase: 0,
             phase_t0: Instant::now(),
             notes: [
-                "find or install the engine for this computer".into(),
+                tr("find or install the engine for this computer").into(),
                 model,
                 draft,
                 start,
@@ -110,15 +150,17 @@ impl Load {
                 self.go(main.unwrap_or(self.phase).max(self.phase));
                 let n = &mut self.notes[self.phase.min(4)];
                 if s.starts_with("Checked:") {
-                    if !n.ends_with("checked") {
-                        n.push_str(" · checked");
+                    let checked = tr("checked");
+                    if !n.ends_with(checked) {
+                        n.push_str(" · ");
+                        n.push_str(checked);
                     }
                 } else if main.is_some() || was_engine {
-                    *n = s;
+                    *n = super::i18n::tr_step(&s);
                 } else {
                     // a remark on the step (the engine line, a newer release, another port): after its main line
                     n.push_str(" · ");
-                    n.push_str(&s);
+                    n.push_str(&super::i18n::tr_step(&s));
                 }
             }
             Event::Progress { label, done, total } => {
@@ -190,11 +232,14 @@ impl App {
         let el = l.t0.elapsed().as_secs();
         draw::header(
             g,
-            &format!("Getting {} ready", l.name),
-            &format!("{}:{:02} so far", el / 60, el % 60),
+            &trf("Getting {name} ready", &[("name", &l.name)]),
+            &trf(
+                "{time} so far",
+                &[("time", &format!("{}:{:02}", el / 60, el % 60))],
+            ),
         );
         let (w, h) = (g.w(), g.h());
-        for (i, label) in LABELS.iter().enumerate() {
+        for (i, (key, label)) in LABELS.iter().enumerate() {
             let y = 3 + i as u16 * 2;
             let skipped = i == 2 && !l.has_draft;
             let (mark, mc) = if i < l.phase || (skipped && l.phase > 2) {
@@ -212,7 +257,7 @@ impl App {
             } else {
                 fg(FAINT)
             };
-            g.put(4, y, &pad(label, 12), lab);
+            g.put(4, y, &pad(tr_as(key, label), 12), lab);
             let note_st = if i <= l.phase && !skipped { DIM } else { FAINT };
             g.put(
                 17,
@@ -235,9 +280,12 @@ impl App {
                     );
                     if let Some(r) = l.rate() {
                         t.push_str(&format!(
-                            "   {} MB/s   {} left",
+                            "   {} MB/s   {}",
                             draw::thousands(r / 1e6),
-                            draw::dur(total.saturating_sub(*done) as f64 / r)
+                            trf(
+                                "{time} left",
+                                &[("time", &draw::dur(total.saturating_sub(*done) as f64 / r))]
+                            )
                         ));
                     }
                     g.put(17 + bw + 2, y + 1, &t, fg(DIM));
@@ -250,16 +298,16 @@ impl App {
                 }
             }
         }
-        g.put(2, 14, "Engine", fg(FAINT));
+        let x = (g.put(2, 14, tr("Engine"), fg(FAINT)) + 2).max(10);
         let last = if l.log.is_empty() {
-            "waiting for the engine".to_string()
+            tr("waiting for the engine").to_string()
         } else {
             l.log.clone()
         };
         g.put(
-            10,
+            x,
             14,
-            &pad(&last, w.saturating_sub(11) as usize),
+            &pad(&last, w.saturating_sub(x + 1) as usize),
             fg(FAINT),
         );
         if l.show_log {
@@ -280,7 +328,7 @@ impl App {
         g.put(
             1,
             h.saturating_sub(3),
-            "Stopping is safe: finished downloads are kept, and a download continues where it stopped.",
+            tr("Stopping is safe: finished downloads are kept, and a download continues where it stopped."),
             fg(DIM),
         );
         draw::footer(
@@ -289,14 +337,14 @@ impl App {
                 (
                     "l",
                     if l.show_log {
-                        "hide the log"
+                        tr("hide the log")
                     } else {
-                        "engine log"
+                        tr("engine log")
                     },
                 ),
-                ("?", "help"),
+                ("?", tr("help")),
             ],
-            "q quits and stops loading",
+            tr("q quits and stops loading"),
         );
     }
 }

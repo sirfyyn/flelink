@@ -2,6 +2,201 @@
 
 ## Unreleased
 
+## 0.1.30 (2026-12-18)
+
+- **`flelink tune MODEL`** (decision 2289): finds the fastest start settings for a model on this computer and touches
+  only settings that do not change the answers (threads where a part runs on the CPU, flash attention, prompt batch).
+  Each candidate runs against the best so far in four blocks (A-B-B-A); it is kept only when it writes at least 1 %
+  faster or reads at least 5 % faster without writing slower, both clearly (95 % interval). The winner is saved as a
+  recipe of its own, `<id>-tuned` in the data folder's `recipes`, so the built-in one stays; the Studio lists it under
+  Recipes as yours.
+- **The computer stays awake** while a model downloads or writes an answer (Studio, terminal, API): macOS `caffeinate`,
+  Linux `systemd-inhibit`, Windows `SetThreadExecutionState`; the display may still turn off. A switch in Settings,
+  or `FLE_KEEP_AWAKE=0`.
+- **Notifications while FLE Link is in the background**: the model is ready (or did not start, or stopped), a download
+  finished or failed, a long answer is written, a tool waits for an OK. FLE Link shows them through the system, so the
+  browser asks for no permission; a switch in Settings turns them off. Only for the page on this computer.
+- **Recipes by use**: recipes say what they are good for (`uses = [...]`: reads images, knows the most, answers quickly,
+  does not refuse, code, agents); the Models page filters by it and `flelink recipes --for images` lists those.
+- **`flelink models` shows what is on this computer** (size, room left, image parts and drafts, incomplete downloads)
+  and **`flelink rm NAME`** deletes a downloaded model after one yes (`--yes` for scripts); a file added by path only
+  leaves the list.
+- **Newer files on Hugging Face**: for models downloaded from Hugging Face, FLE Link compares once a day (with the
+  update check's switch) the file's SHA-256 with the repo's; a newer one shows as "Newer version on Hugging Face" with
+  an Update button in the library and in `flelink models`.
+- **Studio: ask another model the same question**: the button under an answer loads another model, which writes its
+  answer as another version; versions by different models show side by side, and one click goes on with either. One
+  model at a time, so it works on any computer.
+- After the first answer the guide brought, it offers once to measure this computer for the open quant database.
+- Fixed: deleting a model whose entry was a link (a recipe for a file found on the computer, `flelink run ./x.gguf`)
+  deleted the file it pointed to, which emptied the download's own entry. Now only the link goes; the Studio deletes
+  the entry that was clicked even when a link and its file share the id.
+
+## 0.1.29 (2026-12-17)
+
+- **Studio: Measure this machine** (Engine page, decision 2276): the same measurement as `flelink bench` on the model
+  that runs, with tiles for writing, reading, knowledge and memory; the full record can be shown and shared with the
+  open quant database by one button (CC0, nothing sent without the press).
+- **Studio: drop a .gguf on the chat** to run it: the browser gives only the name and size, so FLE Link looks for that
+  file in the model folders, Downloads, Desktop and Documents, adds it and starts it.
+- **Models page: what others measured** with a recipe, on this GPU when someone has ("Measured by others on this GPU:
+  75.1 tok/s (2)"). The published records are loaded once a day from flelink.run with the update check's switch.
+- **`flelink bench A --compare B`**: A, B, B, A, each loaded on its own, speed only; prints the difference with a 95 %
+  interval and says when it is not clearly different on this machine.
+- Terminal interface: the step lines while a model starts are translated too, and numbers use the decimal comma in
+  German, Spanish, French and Russian.
+
+- **`flelink bench` and the open quant database** (decisions 1802 and 2270). `flelink bench MODEL` loads a model (a
+  recipe, a `.gguf` file, a `.toml` or a URL; without one: what already serves here), reads a prompt of about 1,300
+  tokens, writes 256 tokens three times after a warm-up, asks 48 plain questions (CC0), and prints reading and writing
+  speed, drafts accepted, memory and the knowledge score; `--quick` skips the questions, `--json`/`--output` give the
+  record. `--share` shows the complete record (machine, engine build, model file and quant types with a fingerprint of
+  the header, results; no paths, no host name, no account), asks, and sends it to flelink.run only on a yes. The server
+  keeps no IP address, publishes the records daily under CC0 at flelink.run/quants (page), flelink.run/data (CSV and
+  JSON) and the Hugging Face dataset sirfyyn/flelink-quant-db. The receiver is in `server/bench/`.
+- **`flelink run ./model.gguf`**: a GGUF file you already have runs like a recipe (also `ask`, `bench`, `recipe`): all
+  parts of a split model and a vision encoder (`mmproj*.gguf`) next to it are linked into the models folder (never
+  copied or moved), the engine that fits this machine is picked, and the fit check counts the real bytes.
+- **Studio: the download from FLE Link's greeting showed nothing and the model never started.** The page asked for the
+  download's progress only once it knew of a running download; now it fetches the list right after the click. Found by
+  the first real run from a fresh data folder on a Mac (807.7 MB model, Metal engine: ready 90 s after the click, the
+  kept question answered by itself). The download buttons hide while it runs.
+- **The terminal interface speaks the Studio's eight languages** (English, German, Spanish, French, Japanese, Korean,
+  Russian, Chinese): menus, help, the guide's greeting and answers, the chat's lines. The language comes from `FLE_LANG`,
+  else `LC_ALL`/`LC_MESSAGES`/`LANG`, on Windows from the user's locale. Widths count screen cells, so Chinese,
+  Japanese and Korean line up and wrap; texts are shared with the Studio where they are the same (`tui/i18n.rs`, table in
+  `tui/i18n/words.rs`, a test checks every language has every text with the same placeholders). Step messages from the
+  engine set-up and model notes stay English for now.
+- A workflow `fresh machine` installs the latest release from flelink.run on fresh Linux, Windows and macOS runners and
+  asks the smallest model one question, timed from the installer's first byte (every release, by hand).
+
+- `flelink completions bash | head` no longer ends with a panic when the pipe closes early.
+
+## 0.1.28 (2026-12-16)
+
+- **Without a model, FLE Link speaks for itself** (decision 2239). The chat is never an empty form: FLE Link greets as
+  a message that builds up like an answer, says what it sees on this computer (GPUs, RAM), recommends the model that
+  fits with its measured speed, download size and time, and offers it as a button in the message. One can type right
+  away: questions about the set-up (which model, how long, help, "yes, load it") are answered here, without a model;
+  any other question is kept, and when the model runs FLE Link says it is ready and the model answers that question by
+  itself. The download and the load into memory show as a live line under FLE Link's message, and a model downloaded
+  from the greeting starts when the download is done. FLE Link's own lines are never sent to the model. Rule-based and
+  local (web/studio/js/guide.js), in all eight languages.
+  The terminal interface does the same on its Start screen: FLE Link's greeting above the list, a line one types
+  into right away (letters go there; `/` searches and `?` helps on an empty line, arrows and Enter still choose), its
+  answers above the list, and a kept question is the first message once the chat with the model opens (tui/guide.rs).
+
+- **The Studio's normal view speaks plainly** (decision 2237). A recipe shows one plain sentence (`summary`, new field,
+  in all eight languages) instead of its quant details, which stay in the expert view with the draft head. Under an
+  answer the normal view shows speed and time; tokens, prompt speed, draft acceptance and first token are for experts.
+  The Engine page's cockpit shows speed, context, GPUs and RAM in the normal view; prefill, draft, prompt cache, prompt
+  time and checkpoints in the expert view. "Fits this machine" only appears in the expert view; tight and too big stay.
+- **The real download size.** Download buttons and the first start showed the model alone (Tess: 24.6 GB); with draft
+  head, image part and n-gram table it is 68.5 GB, as the terminal and flelink.run already said. The expert line keeps
+  both numbers.
+- **Swift and ISTA recipes** have short names ("Swift Qwen 4 35B (UkisAI, 3-bit)", "Qwen 4 35B, ISTA 3-bit") and their
+  licence (Apache-2.0) instead of "see the model page".
+- **Errors in the chat say what they mean.** "501 Not Implemented" became: this server cannot chat (an embedding or
+  rerank server?), with the engine's own words below and a link to the Engine page; the same for no answer, loading,
+  API key, context too long and other engine errors. The log's "nothing written yet" line is translated.
+- **RAM in the cockpit:** llama-server's CPU device reports nothing used; the tile then shows the engine's share.
+
+- **`flelink status`.** What the engine that serves here is doing, in one command: state, speed now and on average,
+  context, memory, expert cache. On a terminal it opens FLE's own status screen when the engine brings one (FLE 2.0),
+  otherwise FLE Link's Running screen for that server (quitting leaves it running). `--once` prints a text block and
+  `--json` an object, for scripts and ssh. It finds the server the way `flelink` does; a Studio or the app is asked for
+  its engine.
+- **`flelink completions bash|zsh|fish|powershell|elvish`** prints the shell completion for `flelink` and `fle`.
+- **`flelink uninstall`: the way back in one step.** It shows what FLE Link put on this computer and how big each part
+  is (models, engines, chats and settings, the program and `fle`, the menu entry, the PATH line the installer wrote),
+  asks once and removes it; engines still running are stopped and the start at login is turned off first.
+  `--keep-models` keeps the models for a later install, `--yes` does not ask. Only FLE Link's own files are touched:
+  the data folder only when it looks like one, a profile only the two lines the installer marked.
+- **flelink.run knows your card before you scroll.** The page reads the GPU name the browser reports (WebGL, in your
+  browser, sent nowhere), sets "What runs on your machine" to it and says it in one line under the install command: on
+  your RTX 4080 (16 GB), this model, this fast. The card now also says what it costs: how many GB to download, about
+  how long at 100 Mbit/s, and what stays on the disk (Tess: 27 GB model plus the 42 GB n-gram table). Phones, AMD, Intel
+  and hidden names get no guess; the sentence keeps its default. `tests/site-guess.test.mjs` checks the guess against real
+  renderer strings, and both site tests now run in CI.
+- **Before a download, one line says what comes:** how many gigabytes in how many files and about how long that takes
+  at 100 Mbit/s and at 1 Gbit/s, and that an interrupted download continues at the next start. With several files the
+  bar counts them (`file 2/3`).
+- **A missing system library is named before the engine starts.** On a fresh Ubuntu 24.04 or Debian 12 without a GPU
+  (a container, a minimal server) the CPU engine needs `libgomp.so.1`, and the first start ended with "the engine
+  stopped (exit status 127)". Now FLE Link checks the engine with `ldd` first and says which library is missing and the
+  command that installs it (`sudo apt install libgomp1`, or dnf, pacman, zypper). The Studio's hint for that log line
+  says the same.
+- **Errors without a hint end with where help comes from** (`flelink doctor`, `flelink report --zip` and the issue
+  page), and `flelink ask` closes with how to keep the model running for your own tools.
+- **A second anonymous count: the first answer.** Until now FLE Link counted installs and could not tell whether anyone
+  got as far as a working model. The first time a model answers in a data folder (terminal chat, `flelink ask`, the
+  Studio or the app) it sends one request to `flelink.run/c/first-answer` with the same four values as the first-start
+  count (version, OS, processor family, app or terminal), nothing about the question or the answer, once per data
+  folder (file `first-answer`). `DO_NOT_TRACK=1` or `FLE_NO_COUNT=1` switch both off. Privacy pages, README and the
+  Studio's settings text (8 languages) say so.
+
+- **The Linux program starts on older distributions, and there is one for arm64.** 0.1.26 needed glibc 2.34 and stopped
+  with "GLIBC_2.34 not found" on Ubuntu 20.04, Debian 11 and RHEL/Rocky 8. It is now built with zig against glibc 2.17
+  (the release job refuses a build that asks for more), and the AppImage on Ubuntu 22.04. New:
+  `flelink-aarch64-unknown-linux-gnu.tar.gz` for DGX Spark, Jetson and Raspberry Pi; `install.sh` and `flelink update`
+  know it. An NVIDIA GPU on Linux arm64 gets llama.cpp's CUDA build instead of only Vulkan and the CPU (DEVIATIONS D20).
+
+- **A CUDA engine started from the terminal uses the GPU on a machine without the CUDA toolkit.** FLE's packages and
+  llama.cpp's do not carry the CUDA runtime (cudart and cuBLAS); the Studio fetched it, `flelink`, `flelink run` and
+  `flelink ask` did not, so the engine skipped the GPU and computed on the CPU, without an error. Now a start puts
+  llama.cpp's runtime package for the engine's CUDA version beside llama-server when neither the engine nor the system
+  has it (about 450 MB, once), and says plainly if that fails. The terminal also takes the newest CUDA build the NVIDIA
+  driver runs, as the Studio does, instead of always the newest.
+
+- **Windows: no Visual C++ Redistributable needed.** `flelink.exe` needed `VCRUNTIME140.dll`, which a fresh Windows does
+  not have; the C runtime is now inside the program.
+
+- **Downloads work behind company proxies and virus scanners that inspect https.** They sign with a certificate of their
+  own that only the operating system knows, and FLE Link trusted only its built-in list: engine and model downloads,
+  update checks and the Hugging Face search failed with "invalid peer certificate: UnknownIssuer". Now the system's
+  certificates count as well (Windows certificate store, macOS keychain, the Linux CA bundle, `SSL_CERT_FILE`).
+
+- **The installers.** `install.sh` adds `~/.local/bin` to the profile of the shell in use (zsh, bash, fish, else
+  `~/.profile`; `--no-modify-path` leaves it), because on macOS `flelink` was "command not found" right after the install.
+  Both installers run the program once before they put it in place: one that cannot start says why and nothing is
+  replaced. `install.ps1` downloads without the progress bar that made Windows PowerShell 5.1 many times slower, turns on
+  TLS 1.2 for older Windows 10, makes `flelink` work in the same window, keeps the `%VARIABLES%` of the user PATH, renames
+  a running `flelink.exe` aside instead of failing with "file in use", updates `fle.exe` with it (it stayed at the first
+  version), installs on Windows 11 on ARM, and shows an error as one sentence. `install.sh --help` works through the
+  pipe; Alpine/musl and Git Bash get a clear sentence; a missing libfuse2 for the AppImage is named with the command.
+
+- **`flelink doctor` before the first start** says that no engine yet is normal and what installs one; `flelink --help`
+  no longer says the data folder is called "FLE Studio".
+
+- **The bridge to FLE 2.0.** When FLE 2.x is released (one package: the engine, FLE Link and the monitor, on the
+  releases of sirfyyn/FastLocalExperts), FLE Link says so at its start: a line on the terminal's Start screen (`u` shows
+  how to install it, `l` is "not now"), a card in the Studio's sidebar with the release notes, the command and a "Not
+  now" button, and a paragraph under `flelink update`. Until such a release exists nothing is shown and nothing changes.
+  FLE Link installs nothing of 2.0 by itself: it shows the command of the installer on flelink.run
+  (`curl -fsSL https://flelink.run/install.sh | sh`, on Windows `irm https://flelink.run/install.ps1 | iex`) and the
+  release page. Your models, chats and settings stay in the same data folder, and this version keeps working when you stay.
+  "Not now" is remembered for that version (`flelink-fle2-later` in the data folder); a newer 2.x asks again. It is part
+  of the daily update check (same switch in Settings, `FLE_NO_UPDATE` too): one more request to GitHub's release list of
+  FastLocalExperts, with its own answer in `flelink-update-check.json`. A 2.x release is never taken for an engine build
+  any more: engine installs (also without a recipe, which now takes the newest dense release instead of "the latest
+  release"), engine updates and the choice among installed engines skip every release from 2.0 on. A request limit
+  (HTTP 403/429) of GitHub is tried again after an hour; `flelink update` follows the Settings switch, `FLE_NO_UPDATE` and
+  the once-a-day answer; two FLE Links running together no longer overwrite each other's answer in the file.
+
+- **Lists judge by the card's total memory; only a start looks at what is free.** Wrong: after the MoE fit check (0.1.25)
+  a model could read "fits" in one hour and "too big" in the next on the same machine, which looked like the check
+  following the GPU memory other programs held at the moment. Now it is stated and tested: the fit of `flelink models`,
+  `flelink recipes`, the Studio's cards and the start line goes by the total memory of the biggest visible card
+  (`SysInfo::gpu_usable_bytes`, never the free part), so a busy card does not change a list. A start, which needs the
+  memory now, adds a second line when other programs hold too much of the card: "Fits GPU 0 (24.0 GiB in all), but not
+  right now: … It fits once 12.6 GiB more are free on GPU 0." What still moves a list: which cards `CUDA_VISIBLE_DEVICES`
+  leaves (set it the same way in every shell) and the free disk space for a model not yet downloaded.
+
+- **`CUDA_VISIBLE_DEVICES` counts.** The fit check, the engine choice and the start plan saw every NVIDIA card even when
+  the variable hid them: with it empty, a start said "Fits whole on the GPU" and picked the CUDA engine for a run on the
+  CPU. Now they see only the cards the variable leaves, by index or UUID ("" or "-1" hides all, as in CUDA). Without a
+  GPU the start says "Fits in RAM … (no GPU here, so it runs on the CPU)". The live GPU panels still show every card.
+
 ## 0.1.26 (2026-12-13)
 
 - **Qwen 4 entirely on a 16 GB card: 123.5 tok/s.** Two new recipes for 16 GB cards, both on engine v1.5.0:

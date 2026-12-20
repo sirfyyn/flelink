@@ -226,7 +226,7 @@ pub fn nvidia_gpus() -> Vec<GpuInfo> {
     let (code, out) = run_capture(
         &smi,
         &[
-            "--query-gpu=index,name,memory.total,memory.used,memory.free",
+            "--query-gpu=index,uuid,name,memory.total,memory.used,memory.free",
             "--format=csv,noheader,nounits",
         ],
         8,
@@ -236,19 +236,25 @@ pub fn nvidia_gpus() -> Vec<GpuInfo> {
     if code != 0 {
         return vec![];
     }
+    // only the GPUs CUDA_VISIBLE_DEVICES leaves this program (crate::system::cuda_visible)
+    let visible = crate::system::cuda_visible();
     out.lines()
         .filter_map(|line| {
             let p: Vec<&str> = line.split(',').map(str::trim).collect();
-            if p.len() < 5 {
+            if p.len() < 6 {
+                return None;
+            }
+            let index: u32 = p[0].parse().ok()?;
+            if !crate::system::cuda_allows(visible.as_deref(), index, p[1]) {
                 return None;
             }
             let mib = |s: &str| s.parse::<f64>().ok().map(|f| f as u64 * MIB);
             Some(GpuInfo {
-                index: p[0].parse().ok()?,
-                name: p[1].to_string(),
-                memory_total: mib(p[2])?,
-                memory_used: mib(p[3])?,
-                memory_free: mib(p[4])?,
+                index: index as i64,
+                name: p[2].to_string(),
+                memory_total: mib(p[3])?,
+                memory_used: mib(p[4])?,
+                memory_free: mib(p[5])?,
             })
         })
         .collect()

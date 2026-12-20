@@ -1,7 +1,9 @@
 id = "deepseek-v41-ista-dspark"
 title = "DeepSeek-V4.1-Flash ISTA IQ2_XXS + DSpark (FLE, lossless draft)"
 name = "DeepSeek V4.1 Flash + DSpark"
+summary = "DeepSeek V4.1 Flash (763B) for a 32 GB card and 128 GB RAM, with a lossless draft."
 note = "The exact recipe with FLE's DSpark draft model (lossless: the model checks every drafted token). On one 32 GB GPU with 120 GB RAM: 49.8 / 50.8 / 50.6 tok/s decode by hand, 49.9 median through FLE Link (FLE v1.2.5, 5 Nov 2026). A 15.5 GB GPU expert cache leaves room for the draft. Needs FLE v1.2.5 or newer and about 260 GB on a fast NVMe."
+uses = ["code", "agent", "knowledge"]
 
 [model]
 repo = "ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF"

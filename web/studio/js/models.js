@@ -11,6 +11,25 @@ const FIT = {
   too_big: ["bad", "Too big for this machine"],
 };
 
+// What others measured with this recipe (open quant database on flelink.run, community.rs): on this GPU when someone
+// has, else over all machines. The numbers sit in their own elements so the sentence around them is translated.
+function communityLine(c) {
+  if (!c?.n) return null;
+  const s = c.same_gpu;
+  return h("div", { class: "small faint", title: "Shared with flelink bench --share; flelink.run/quants" },
+    icon("live", "sm"), " ",
+    s ? h("span", null, h("span", null, "Measured by others on this GPU"), ": ", h("b", { class: "mono" }, `${s.decode_tps} tok/s`), ` (${s.n})`)
+      : h("span", null, h("span", null, "Measured by others"), ": ", h("b", { class: "mono" }, `${c.decode_tps} tok/s`), ` (${c.n})`));
+}
+
+// What a recipe is good for (its `uses`), as the filter above the recipes names it. Words a recipe brings that are not
+// here are shown as they are.
+const USES = [["images", "Reads images"], ["knowledge", "Knows the most"], ["quick", "Answers quickly"],
+  ["open", "Does not refuse"], ["code", "Code"], ["agent", "Agents and tools"]];
+const USE_KEY = "fle.recipes.use";
+function savedUse() { try { return localStorage.getItem(USE_KEY) || ""; } catch { return ""; } }
+function saveUse(v) { try { if (v) localStorage.setItem(USE_KEY, v); else localStorage.removeItem(USE_KEY); } catch { /* private window */ } }
+
 export function mount(main) {
   const unsub = [];
   let recipeBusy = false; // before the first renderRecipes() below, which mount calls at once
@@ -22,7 +41,9 @@ export function mount(main) {
   const libBox = h("div");
   const hfBox = h("div", { class: "card" });
   const recipeGrid = h("div", { class: "cat-grid" });
-  const recipeBox = section("Recipes", "A model with the engine and start settings it was measured with. The one made for this computer comes first, then the others that fit.", recipeGrid);
+  const useBar = h("div", { class: "row wrap use-bar" });
+  let useFilter = savedUse();
+  const recipeBox = section("Recipes", "A model with the engine and start settings it was measured with. The one made for this computer comes first, then the others that fit.", h("div", { class: "stack" }, useBar, recipeGrid));
   const page = h("div", { class: "page-inner" },
     h("div", { class: "page-head" }, h("div", null, h("h2", null, "Models"),
       h("p", null, "Pick a model that fits this computer. Downloads resume after an interruption and every file is checked against its SHA-256 before use."))),
@@ -98,9 +119,19 @@ export function mount(main) {
     if (!data) return;
     // the one made for this computer first (pick.js, the same as the first run), then fitting ones, smallest first
     bestId = recommended(data.recipes || [])?.id || null;
-    const list = [...(data.recipes || [])].sort((a, b) => (b.id === bestId) - (a.id === bestId)
+    // the filter shows only the uses some recipe has; a saved one no recipe has any more is let go
+    const have = new Set((data.recipes || []).flatMap((r) => r.uses || []));
+    if (useFilter && !have.has(useFilter)) useFilter = "";
+    const known = USES.filter(([k]) => have.has(k));
+    const extra = [...have].filter((k) => !USES.some(([u]) => u === k)).map((k) => [k, k]);
+    const chip = (k, label) => h("button", { class: `chip${useFilter === k ? " on" : ""}`, "aria-pressed": String(useFilter === k),
+      onclick: () => { useFilter = useFilter === k ? "" : k; saveUse(useFilter); drawRecipes(); } }, label);
+    patch(useBar, have.size ? [h("span", { class: "small faint" }, "Good for"), chip("", "All"), ...[...known, ...extra].map(([k, l]) => chip(k, l))] : []);
+    const list = [...(data.recipes || [])].filter((r) => !useFilter || (r.uses || []).includes(useFilter)).sort((a, b) => (b.id === bestId) - (a.id === bestId)
       || (FIT_ORDER[a.fit?.verdict] ?? 1) - (FIT_ORDER[b.fit?.verdict] ?? 1) || (a.size || 0) - (b.size || 0));
     patch(recipeGrid, list.map(recipeCard),
+      useFilter && !list.some((r) => ["good", "tight"].includes(r.fit?.verdict) || r.downloaded)
+        ? h("p", { class: "small muted normal-only" }, "None of these fits this computer. The expert view shows them all.") : null,
       (data.problems || []).length ? h("div", { class: "callout warn" }, icon("alert", "sm"),
         h("div", { class: "small" }, "Skipped: ", data.problems.join(" · "))) : null);
   }
@@ -153,7 +184,7 @@ export function mount(main) {
             toast(res.state === "done" ? `${r.title} is already on this machine${found}` : `Downloading ${r.title}${found}`);
           }
           catch (e) { toast(e.message, "bad"); }
-        } }, icon("download", "sm"), r.size ? `Download ${fmt.bytes(r.size)}` : "Download");
+        } }, icon("download", "sm"), r.download || r.size ? `Download ${fmt.bytes(r.download || r.size)}` : "Download");
     // the normal view shows the recipes that fit; the expert view all of them, with repo, engine and the run command
     const fits = ["good", "tight"].includes(r.fit?.verdict) || r.downloaded;
     return h("div", { class: `card cat${r.id === bestId ? " best" : ""}${fits ? "" : " expert-only"}` },
@@ -161,18 +192,24 @@ export function mount(main) {
       // the short name (the full title in the tooltip and the repo line below), then the measured speed for this card
       h("div", { class: "row wrap" }, h("b", { title: r.title }, r.name || r.title),
         r.source && r.source !== "builtin" ? h("span", { class: "tag", title: r.source }, r.source.startsWith("plugin") ? r.source.split(":")[0] : "yours") : null,
-        label ? h("span", { class: `pill ${cls}` }, label) : null),
+        // "fits" is the rule on this page, so only the expert view says it; tight and too big stay for everybody
+        label ? h("span", { class: `pill ${cls}${r.fit?.verdict === "good" ? " expert-only" : ""}` }, label) : null),
       speedLine(r, store.state?.system),
+      (r.uses || []).length ? h("div", { class: "row wrap uses" }, (r.uses || []).map((k) => h("span", { class: "tag" }, (USES.find(([u]) => u === k) || [k, k])[1]))) : null,
+      communityLine(r.community),
       fitWhy(r.fit),
       // a mixture-of-experts recipe that fits only with its experts in RAM, or not at all, says so with the numbers
       r.fit_check && r.fit_check.verdict !== "fits whole" ? h("div", { class: "small faint" }, r.fit_check.line) : null,
-      noteBlock(r.note),
+      // the normal view: one plain sentence; the expert view: the full note with quants and measurements
+      r.summary ? h("p", { class: "small muted normal-only" }, r.summary) : null,
+      r.summary ? h("div", { class: "expert-only" }, noteBlock(r.note)) : noteBlock(r.note),
       // the draft head (part of why the recipe is fast) and the licence, before anything is downloaded
-      r.drafter ? h("div", { class: "small faint", title: r.drafter.line },
+      r.drafter ? h("div", { class: "small faint expert-only", title: r.drafter.line },
         h("span", null, "Draft head"), `: ${r.drafter.kinds.join(" + ")}${r.drafter.n_max ? ` (≤ ${r.drafter.n_max} tok/step)` : ""}`) : null,
       h("div", { class: "small faint" }, h("span", null, "Licence"), ": ",
         r.license ? r.license : h("a", { href: `https://huggingface.co/${r.repo}`, target: "_blank", rel: "noopener" }, h("span", null, "see the model page"))),
-      h("div", { class: "small faint mono expert-only" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : ""),
+      h("div", { class: "small faint mono expert-only" }, r.repo, r.engine?.length ? ` · ${r.engine.join(", ")}${r.strict ? " only" : ""}` : "", r.context ? ` · ${fmt.tokens(r.context)} context` : "",
+        r.download && r.size && r.download > r.size ? ` · model ${fmt.bytes(r.size)}, with draft, image part and extra files ${fmt.bytes(r.download)}` : ""),
       h("div", { class: "row wrap" }, action,
         h("button", { class: "btn ghost sm expert-only", title: "Run it from a terminal with these settings",
           onclick: (e) => navigator.clipboard.writeText(runCmd).then(() => toast(`Copied: ${runCmd}`)).catch(() => toast(runCmd)) },
@@ -336,12 +373,14 @@ export function mount(main) {
         m.mtp?.supported ? h("span", null, m.mtp.head && m.mtp.vocab ? "MTP ready" : "MTP head missing") : null,
         !m.complete ? h("span", { class: "pill warn" }, `${m.parts.filter((p) => p.state !== "present").length} part(s) missing`) : null,
         m.error ? h("span", { class: "pill bad", title: m.error }, "Unreadable") : null,
+        m.newer_upstream ? h("span", { class: "pill warn", title: `${m.newer_upstream.repo}: ${m.newer_upstream.file}` }, "Newer version on Hugging Face") : null,
       ];
       return h("div", { class: "lib-row" },
         h("div", { style: { minWidth: 0 } }, h("div", { class: "name" }, m.name, loaded ? h("span", { class: "pill good", style: { marginLeft: "8px" } }, "loaded") : null),
           h("div", { class: "meta" }, meta), h("div", { class: "small faint mono", style: { marginTop: "3px", overflowWrap: "anywhere" } }, m.path)),
         h("div", { class: "row" },
           m.kind === "model" && m.complete && !loaded ? h("button", { class: "btn sm primary", onclick: () => loadModel(m.id) }, icon("play", "sm"), "Load") : null,
+          m.newer_upstream && !loaded ? h("button", { class: "btn sm", onclick: () => updateModel(m) }, icon("download", "sm"), "Update") : null,
           h("button", { class: "btn ghost icon sm", title: m.source === "import" ? "Remove from the list" : "Delete the files",
             "aria-label": "Remove", onclick: () => removeModel(m) }, icon("trash", "sm"))));
     });
@@ -359,9 +398,28 @@ export function mount(main) {
       : { title: `Delete ${m.name}?`, body: `This deletes ${fmt.bytes(m.size)} from the models folder.`, ok: "Delete files", danger: true });
     if (!ok) return;
     try {
-      await post(`/api/models/${m.id}/remove`, { delete: !imported });
+      await post(`/api/models/${m.id}/remove`, { delete: !imported, path: m.path });
       await refreshState();
     } catch (e) { toast(e.message, "bad"); }
+  }
+
+  // a newer file under the same name on Hugging Face (freshness.rs): the old one goes, the new one comes, checked as always
+  async function updateModel(m) {
+    const n = m.newer_upstream;
+    const ok = await confirmDialog({ title: `Update ${m.name}?`,
+      body: `${n.repo} has a newer ${n.file}. FLE Link deletes the file here (${fmt.bytes(m.size)}) and downloads the new one.`,
+      ok: "Update" });
+    if (!ok) return;
+    try {
+      await post(`/api/models/${m.id}/remove`, { delete: true, path: m.path });
+      // a model in parts comes back with all its parts (they sit next to each other in the repo)
+      const dir = n.file.includes("/") ? n.file.slice(0, n.file.lastIndexOf("/") + 1) : "";
+      const files = (m.parts || []).length > 1 ? m.parts.map((p) => dir + p.name) : [n.file];
+      await post("/api/hf/download", { repo: n.repo, files });
+      emit("downloads");
+      await refreshState();
+      toast(`Downloading the new ${m.name}`);
+    } catch (e) { toast(e.message, "bad", 7000); }
   }
 
   async function loadModel(id) {

@@ -1,6 +1,7 @@
 // Engine: start and stop llama-server, the start settings, launch profiles (complete commands), the installed
 // engines, connecting to a server that already runs, and the live log.
 
+import { createBenchCard } from "./bench-card.js";
 import { get, post } from "./api.js";
 import { emit, isExpert, on, refreshState, setView, store, topbar, withEngine } from "./app.js";
 import { explainBlock, flagTitle, loadFlagTable } from "./flags.js";
@@ -52,6 +53,7 @@ export function mount(main) {
     cockpit: h("section", { class: "card cockpit", "aria-label": "Cockpit: what the engine does now" }),
     fle: h("div", { class: "card" }),
     connect: h("div", { class: "card" }),
+    bench: null,
     requests: h("div", { class: "card" }),
     launch: h("div", { class: "card" }),
     preview: h("div", { class: "card sticky-side" }),
@@ -60,6 +62,8 @@ export function mount(main) {
     attach: h("div", { class: "card" }),
     log: h("div", { class: "card" }),
   };
+  const bench = createBenchCard();
+  boxes.bench = bench.el;
   const launchRow = h("div", { class: "grid" }, boxes.launch, boxes.preview);
   main.replaceChildren(topbar("Engine"), h("div", { class: "page" }, h("div", { class: "page-inner" },
     h("div", { class: "page-head" }, h("div", null, h("h2", null, "Engine"),
@@ -68,11 +72,14 @@ export function mount(main) {
     boxes.cockpit,
     boxes.fle,
     boxes.connect,
+    boxes.bench,
     boxes.requests,
     launchRow,
     boxes.profiles,
     h("div", { class: "grid two" }, boxes.engines, boxes.attach),
     boxes.log)));
+  // the guide's "Measure this computer" (chat.js offerBench) lands on its card
+  if (location.hash === "#bench") requestAnimationFrame(() => bench.el.scrollIntoView({ behavior: "smooth", block: "start" }));
 
   const settings = () => store.state?.settings || {};
   const sel = { model: "", profile: "auto" };
@@ -794,7 +801,7 @@ export function mount(main) {
     const shown = filter ? logLines.filter((l) => l.text.toLowerCase().includes(filter)) : logLines;
     logView.replaceChildren(...shown.slice(-2000).map(lineEl));
     placeholderShown = !shown.length;
-    if (placeholderShown) logView.append(h("div", { class: "ln" }, filter ? "No line matches." : "The engine has not written anything yet."));
+    if (placeholderShown) logView.append(h("div", { class: "ln" }, tr(filter ? "No line matches." : "The engine has not written anything yet.")));
     if (follow) logView.scrollTop = logView.scrollHeight;
   }
 
@@ -997,6 +1004,7 @@ export function mount(main) {
       renderAttach();
       renderLogSub();
       renderConnect();
+      bench.render();
     }
   }));
   unsub.push(on("downloads", () => { if (store.downloads.some((d) => d.kind === "engine")) renderEngines(); }));
@@ -1013,7 +1021,7 @@ export function mount(main) {
   fetchLog();
   refreshState().catch(() => {});
 
-  return { unmount() { unsub.forEach((u) => u()); } };
+  return { unmount() { bench.stop(); unsub.forEach((u) => u()); } };
 }
 
 // --------------------------------------------------------------------------------------------- helpers

@@ -358,6 +358,16 @@ impl Live {
         usage: Option<&Value>,
         extra: Map<String, Value>,
     ) {
+        let out = timings["predicted_n"].as_f64().or_else(|| {
+            usage.and_then(|u| {
+                u["completion_tokens"]
+                    .as_f64()
+                    .or_else(|| u["output_tokens"].as_f64())
+            })
+        });
+        if out.is_some_and(|n| n > 0.0) {
+            flelink_core::count::first_answer();
+        }
         let mut e = Map::new();
         e.insert("t".into(), json!(now()));
         for k in [
@@ -401,9 +411,7 @@ impl Live {
     }
 
     fn get(&self, base: &str, path: &str, key: &str) -> (i64, String) {
-        let agent = ureq::AgentBuilder::new()
-            .timeout(Duration::from_secs(2))
-            .build();
+        let agent = crate::http::agent().timeout(Duration::from_secs(2)).build();
         let mut req = agent.get(&format!("{base}{path}"));
         if !key.is_empty() {
             req = req.set("Authorization", &format!("Bearer {key}"));

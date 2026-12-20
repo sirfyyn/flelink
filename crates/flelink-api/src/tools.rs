@@ -1540,7 +1540,7 @@ pub fn web_search(base_url: &str, args: &Value) -> R<String> {
     } else {
         format!("https://html.duckduckgo.com/html/?q={}", quote(&query))
     };
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::http::agent()
         .timeout(std::time::Duration::from_secs(15))
         .user_agent(&format!("fle-studio/{}", env!("CARGO_PKG_VERSION")))
         .build();

@@ -101,12 +101,26 @@ pub struct FitCheck {
     pub experts: u64,
     /// the GPU has memory of its own (NVIDIA, AMD): only then can the experts sit in RAM next to it
     pub discrete: bool,
+    /// no GPU at all (or CUDA_VISIBLE_DEVICES hides them): the model runs on the CPU from RAM
+    pub no_gpu: bool,
 }
 
 impl FitCheck {
     /// One sentence with the numbers, for the terminal and the start log.
     pub fn line(&self) -> String {
         match self.verdict {
+            Verdict::Whole if self.no_gpu => format!(
+                "Fits in RAM: {} with the KV cache for {} tokens, {} usable (no GPU here, so it runs on the CPU).",
+                gib(self.whole_need),
+                self.ctx,
+                gib(self.gpu_have)
+            ),
+            Verdict::No if self.no_gpu => format!(
+                "Does not fit in RAM: needs {} with the KV cache for {} tokens, {} usable (no GPU here); a smaller context or quant helps.",
+                gib(self.whole_need),
+                self.ctx,
+                gib(self.gpu_have)
+            ),
             Verdict::Whole => format!(
                 "Fits whole on the GPU: {} with the KV cache for {} tokens, {} usable.",
                 gib(self.whole_need),
@@ -178,7 +192,36 @@ pub fn check(shape: &Shape, ctx: u32, s: &SysInfo) -> FitCheck {
         ram_have: s.ram_bytes,
         experts: shape.experts,
         discrete,
+        no_gpu: s.gpu_usable_bytes == 0,
     }
+}
+
+/// What the start adds to the fit line when the card is busy right now. The check itself (and every list: `flelink models`,
+/// `flelink recipes`, the Studio's cards) judges by the card's TOTAL memory (`SysInfo::gpu_usable_bytes`), so that the list
+/// does not flip with whatever else uses the GPU at the moment. Only a start, which needs the memory now, looks at what is
+/// free: `gpu` is the card the check went by (its index, total and used memory in bytes). None when the model has room
+/// there now, or when the check said it does not fit the card at all (then the line says so already).
+pub fn busy_hint(c: &FitCheck, gpu: i64, total: u64, used: u64) -> Option<String> {
+    if c.no_gpu || !c.discrete {
+        return None;
+    }
+    let need = match c.verdict {
+        Verdict::Whole => c.whole_need,
+        Verdict::ExpertsInRam => c.dense_need,
+        Verdict::No => return None,
+    };
+    let free = total.saturating_sub(used);
+    if need <= free {
+        return None;
+    }
+    Some(format!(
+        "Fits GPU {gpu} ({} in all), but not right now: it needs {} there and only {} are free ({} in use by other programs). It fits once {} more are free on GPU {gpu}.",
+        gib(total),
+        gib(need),
+        gib(free),
+        gib(used),
+        gib(need - free)
+    ))
 }
 
 /// The KV cache types a start asks for (`-ctk`/`--cache-type-k`, `-ctv`/`--cache-type-v`; the last value wins),
@@ -238,6 +281,33 @@ mod tests {
     }
 
     #[test]
+    fn without_a_gpu_the_line_speaks_of_ram_not_of_a_gpu() {
+        // 13 Dec 2026: with CUDA_VISIBLE_DEVICES empty the start said "Fits whole on the GPU" on a CPU run
+        let mut s = pc(0, 120);
+        s.gpus.clear();
+        let small = Shape {
+            total: 1 << 30,
+            experts: 0,
+            kv_per_token: 32_768.0,
+        };
+        let c = check(&small, 32768, &s);
+        assert_eq!(c.verdict, Verdict::Whole);
+        let line = c.line();
+        assert!(
+            line.starts_with("Fits in RAM") && !line.contains("GPU:"),
+            "{line}"
+        );
+        let big = Shape {
+            total: 90 << 30,
+            experts: 0,
+            kv_per_token: 32_768.0,
+        };
+        assert!(check(&big, 32768, &s)
+            .line()
+            .starts_with("Does not fit in RAM"));
+    }
+
+    #[test]
     fn an_a3b_model_is_not_too_big_for_a_16_gb_card() {
         let c = check(&a3b(), 32768, &pc(16, 64));
         assert_eq!(c.verdict, Verdict::ExpertsInRam);
@@ -264,6 +334,49 @@ mod tests {
         s.gpu_usable_bytes = 15 << 30;
         let c = check(&tess, 40960, &s);
         assert_eq!(c.verdict, Verdict::ExpertsInRam, "{}", c.line());
+    }
+
+    #[test]
+    fn the_verdict_goes_by_the_total_memory_and_a_busy_card_only_adds_a_hint() {
+        // the list must not flip when another program holds 14 GiB of the card: the check takes the total only
+        let s = pc(24, 64);
+        let c = check(&a3b(), 32768, &s);
+        assert_eq!(c.verdict, Verdict::Whole, "{}", c.line());
+        // idle card: no hint
+        assert_eq!(busy_hint(&c, 0, 24 << 30, 0), None);
+        // 14 GiB in use: still "fits" for the list, the start says what has to be freed
+        let h = busy_hint(&c, 0, 24 << 30, 14 << 30).unwrap();
+        assert!(
+            h.contains("GPU 0") && h.contains("14.0 GiB in use") && h.contains("not right now"),
+            "{h}"
+        );
+        // whole needs 21 + 0.6 (KV) + 1 = about 22.6 GiB; 10 GiB free: 12.6 GiB more
+        assert!(h.contains("more are free"), "{h}");
+        // the same check object is untouched by the load
+        assert_eq!(check(&a3b(), 32768, &s).verdict, Verdict::Whole);
+    }
+
+    #[test]
+    fn a_busy_card_with_experts_in_ram_counts_the_dense_part() {
+        let s = pc(16, 64);
+        let c = check(&a3b(), 32768, &s);
+        assert_eq!(c.verdict, Verdict::ExpertsInRam);
+        // dense part about 3 + 0.6 + 1 GiB: 8 GiB free is enough, 3 GiB free is not
+        assert_eq!(busy_hint(&c, 1, 16 << 30, 8 << 30), None);
+        assert!(busy_hint(&c, 1, 16 << 30, 13 << 30)
+            .unwrap()
+            .contains("GPU 1"));
+    }
+
+    #[test]
+    fn no_hint_without_a_fit_or_without_a_discrete_gpu() {
+        let no = check(&a3b(), 32768, &pc(8, 8));
+        assert_eq!(no.verdict, Verdict::No);
+        assert_eq!(busy_hint(&no, 0, 8 << 30, 7 << 30), None);
+        let mut cpu = pc(0, 120);
+        cpu.gpus.clear();
+        let c = check(&a3b(), 32768, &cpu);
+        assert_eq!(busy_hint(&c, 0, 0, 0), None);
     }
 
     #[test]

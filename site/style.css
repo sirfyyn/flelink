@@ -146,6 +146,18 @@ details.small p{text-align:left;line-height:1.55}
 .card-tok b{font-weight:700;font-size:28px;letter-spacing:-.03em;color:var(--ink);margin-right:4px}
 .card-out .cmd{background:var(--tile);max-width:560px}
 .card-note{font-size:13px;color:var(--faint);margin-top:14px;max-width:60ch}
+.card-cost{font-size:15px;color:var(--muted);margin-top:14px;max-width:60ch}
+.say-guess{font-size:13px;color:var(--faint);margin-top:12px}
+.hero-fit{margin-top:18px;font-size:17px}
+.hero-fit a{display:inline-block;color:var(--ink);background:var(--tile);border-radius:999px;padding:8px 18px}
+.hero-fit a:hover{text-decoration:none;background:var(--line-soft)}
+.hero-fit b{color:var(--accent);font-weight:600}
+.hero-fit a::after{content:" ›";color:var(--accent)}
+.news{margin:0 0 22px;font-size:14px}
+.news a{display:inline-block;color:var(--ink);background:var(--tile);border-radius:999px;padding:7px 16px}
+.news a:hover{text-decoration:none;background:var(--line-soft)}
+.news b{color:var(--accent);font-weight:600}
+.news a::after{content:" ›";color:var(--accent)}
 .fit-scroll{overflow-x:auto;background:#fff;border-radius:18px;margin-top:14px;border:1px solid var(--line-soft)}
 .fit-table{width:100%;border-collapse:collapse;font-size:15px;min-width:680px;text-align:left}
 .fit-table th,.fit-table td{padding:14px 18px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top;font-weight:400;color:var(--muted)}
@@ -188,13 +200,13 @@ details.small p{text-align:left;line-height:1.55}
 .shot figcaption{order:-1;padding:44px 28px 32px;font-size:19px;letter-spacing:-.02em}
 .shot figcaption code{display:block;font-family:var(--sans);font-weight:700;font-size:clamp(26px,3vw,38px);letter-spacing:-.035em;margin-bottom:6px}
 .shot video{width:92%;margin:auto auto 0;border-radius:12px 12px 0 0;box-shadow:0 20px 60px rgba(0,0,0,.2)}
-.more{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px;text-align:left}
+.more{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;text-align:left}
 .more a{display:block;height:100%;background:var(--tile);border-radius:20px;padding:24px;color:var(--faint);font-size:15px;line-height:1.4}
 .more a:hover{text-decoration:none;background:var(--line-soft)}
 .more b{display:block;color:var(--ink);font-size:19px;font-weight:600;letter-spacing:-.02em;margin-bottom:6px}
 
-/* the race: three lanes on black, the fastest in pink */
-.lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:56px;text-align:left}
+/* the race: lanes on black (two or three, centred), the fastest in pink */
+.lanes{display:grid;grid-template-columns:repeat(auto-fit,calc((100% - 24px) / 3));justify-content:center;gap:12px;margin-top:56px;text-align:left}
 .lane{background:#161617;border-radius:28px;padding:32px;display:flex;flex-direction:column;min-height:330px}
 .lane-name{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:#a1a1a6;font-size:15px}
 .lane-name b{font-weight:600}
@@ -305,3 +317,12 @@ details.small p{text-align:left;line-height:1.55}
   .js .rv{opacity:1;transform:none;transition:none}
   .cast-cur{animation:none}
 }
+
+/* quant database (quants/) */
+.fine-note{font-size:14px;color:var(--faint)}
+.q-filter{display:flex;align-items:center;gap:12px;margin:28px 0 8px}
+.q-filter label{font-size:13px;font-weight:600;color:var(--faint)}
+.q-filter input{flex:1;max-width:420px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:15px}
+.table-scroll{overflow-x:auto;margin:8px 0 32px;-webkit-overflow-scrolling:touch}
+.q-table{min-width:760px}
+.q-table td b{font-size:20px}

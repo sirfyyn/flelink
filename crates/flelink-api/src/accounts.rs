@@ -72,7 +72,7 @@ fn read_poll(doc: &Value) -> Poll {
 }
 
 fn post_form(url: &str, form: &[(&str, &str)]) -> Result<Value, String> {
-    let answer = ureq::AgentBuilder::new()
+    let answer = crate::http::agent()
         .timeout(Duration::from_secs(15))
         .build()
         .post(url)

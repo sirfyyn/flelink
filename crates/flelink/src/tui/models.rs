@@ -1,6 +1,7 @@
 //! Screen 2, Models: every recipe as one table row (download, needs, fit on this computer, measured speed) instead of
 //! long titles; the last row opens the search on Hugging Face, which is drawn here too.
 use super::draw::{self, bold, fg, pad, DIM, FAINT, FG, G, PINK, RED, WHITE, YELLOW};
+use super::i18n::{tr, trf};
 use super::start::fit_word;
 use super::{pick, App, Row};
 
@@ -20,7 +21,7 @@ fn needs(row: &Row) -> String {
     }
     // the size rule: the file and about 4 GiB for the context and buffers, in RAM and GPU together
     let need = row.recipe.model.size as f64 / (1u64 << 30) as f64 + 4.0;
-    format!("~{need:.0} GB memory")
+    trf("~{n} GB memory", &[("n", &format!("{need:.0}"))])
 }
 
 impl App {
@@ -29,9 +30,9 @@ impl App {
         draw::header(
             g,
             if self.only_local {
-                "Models on this computer"
+                tr("Models on this computer")
             } else {
-                "Choose a model"
+                tr("Choose a model")
             },
             &machine,
         );
@@ -41,11 +42,11 @@ impl App {
             3,
             &format!(
                 "{}{}{}{}{}",
-                pad("MODEL", 32),
-                pad("DOWNLOAD", 10),
-                pad("GPU + RAM", 18),
-                pad("ON THIS COMPUTER", 22),
-                "MEASURED"
+                pad(tr("MODEL"), 32),
+                pad(tr("DOWNLOAD"), 10),
+                pad(tr("GPU + RAM"), 18),
+                pad(tr("ON THIS COMPUTER"), 22),
+                tr("MEASURED")
             ),
             fg(FAINT),
         );
@@ -67,7 +68,7 @@ impl App {
                 g.put(
                     4,
                     y,
-                    "/ Search Hugging Face …",
+                    &format!("/ {} …", tr("Search Hugging Face")),
                     if sel { bold(WHITE) } else { fg(FG) },
                 );
                 continue;
@@ -81,7 +82,7 @@ impl App {
                 if sel { bold(WHITE) } else { fg(FG) },
             );
             let dl = if row.missing == 0 {
-                "on disk".to_string()
+                tr("on disk").to_string()
             } else {
                 draw::gb(row.missing)
             };
@@ -89,16 +90,22 @@ impl App {
             g.put(46, y, &pad(&needs(row), 17), fg(DIM));
             let (word, col) = fit_word(row.fit.verdict);
             let fit = if Some(i) == self.rec {
-                format!("{word} · recommended")
+                trf("{word} · recommended", &[("word", word)])
             } else {
                 word.to_string()
             };
             g.put(64, y, &pad(&fit, 21), fg(col));
             if let Some((m, here)) = &row.speed {
                 let t = if *here {
-                    format!("{:.1} tok/s · {}", m.tok_s, pick::card_size(m))
+                    super::i18n::dec(format!("{:.1} tok/s · {}", m.tok_s, pick::card_size(m)))
                 } else {
-                    format!("{:.1} on {}", m.tok_s, pick::card_size(m))
+                    trf(
+                        "{speed} on {card}",
+                        &[
+                            ("speed", &super::i18n::dec(format!("{:.1}", m.tok_s))),
+                            ("card", &pick::card_size(m)),
+                        ],
+                    )
                 };
                 g.put(86, y, &t, fg(if *here { DIM } else { FAINT }));
             }
@@ -107,7 +114,7 @@ impl App {
             g.put(
                 4,
                 5,
-                "No model files in the models folder yet (o shows all models).",
+                tr("No model files in the models folder yet (o shows all models)."),
                 fg(DIM),
             );
         }
@@ -137,7 +144,7 @@ impl App {
                 g.put(
                     1,
                     y0 + 1,
-                    &pad("Type a name, for example qwen, llama or deepseek: FLE Link lists GGUF models from Hugging Face and takes the quantisation that fits.", line),
+                    &pad(tr("Type a name, for example qwen, llama or deepseek: FLE Link lists GGUF models from Hugging Face and takes the quantisation that fits."), line),
                     fg(FG),
                 );
             }
@@ -148,28 +155,28 @@ impl App {
             g.put(
                 1,
                 y0 + 3,
-                "Whether it fits is checked before anything is downloaded.",
+                tr("Whether it fits is checked before anything is downloaded."),
                 fg(FAINT),
             );
         }
         draw::footer(
             g,
             &[
-                ("↑↓", "choose"),
-                ("Enter", "load"),
-                ("/", "search"),
+                ("↑↓", tr("choose")),
+                (tr("Enter"), tr("load")),
+                ("/", tr("search")),
                 (
                     "o",
                     if self.only_local {
-                        "all models"
+                        tr("all models")
                     } else {
-                        "my own files"
+                        tr("my own files")
                     },
                 ),
-                ("Esc", "back"),
-                ("?", "help"),
+                (tr("Esc"), tr("back")),
+                ("?", tr("help")),
             ],
-            "q quit",
+            tr("q quit"),
         );
     }
 
@@ -177,26 +184,30 @@ impl App {
     fn fit_text(&self, row: &Row) -> (String, bool) {
         let models = self.home.join("models");
         let dl = if row.missing == 0 {
-            "Already on disk: nothing to download.".to_string()
+            tr("Already on disk: nothing to download.").to_string()
         } else {
-            format!(
-                "To download: {}, about {} at 100 MB/s.",
-                draw::gb(row.missing),
-                draw::dur(row.missing as f64 / 100e6)
+            trf(
+                "To download: {size}, about {time} at 100 MB/s.",
+                &[
+                    ("size", &draw::gb(row.missing)),
+                    ("time", &draw::dur(row.missing as f64 / 100e6)),
+                ],
             )
         };
         match row.fit.verdict {
             pick::Verdict::Good => {
                 let fits = if row.fit.by_recipe {
-                    format!(
-                        "Measured with {} GB GPU and {} GB RAM; this computer has {} and {}.",
-                        row.fit.vram_gib,
-                        row.fit.ram_gib,
-                        draw::mem(self.sys.gpu_usable_bytes),
-                        draw::mem(self.sys.ram_bytes)
+                    trf(
+                        "Measured with {vram} GB GPU and {ram} GB RAM; this computer has {gpu} and {mem}.",
+                        &[
+                            ("vram", &row.fit.vram_gib.to_string()),
+                            ("ram", &row.fit.ram_gib.to_string()),
+                            ("gpu", &draw::mem(self.sys.gpu_usable_bytes)),
+                            ("mem", &draw::mem(self.sys.ram_bytes)),
+                        ],
                     )
                 } else {
-                    "Fits this computer.".to_string()
+                    tr("Fits this computer.").to_string()
                 };
                 (format!("{fits} {dl}"), false)
             }
@@ -215,20 +226,20 @@ impl App {
 
     pub(super) fn draw_search(&mut self, g: &mut G) {
         let machine = self.machine_line.clone();
-        draw::header(g, "Search Hugging Face", &machine);
+        draw::header(g, tr("Search Hugging Face"), &machine);
         let (w, h) = (g.w(), g.h());
-        g.put(2, 3, "Search", fg(DIM));
-        let x = g.put(10, 3, &self.query, bold(WHITE));
+        let x = g.put(2, 3, tr("Search"), fg(DIM));
+        let x = g.put((x + 2).max(10), 3, &self.query, bold(WHITE));
         if !self.in_list {
             g.put(x, 3, "_", bold(PINK));
         }
         if self.searching {
-            g.put(x + 3, 3, "searching …", fg(DIM));
+            g.put(x + 3, 3, tr("searching …"), fg(DIM));
         }
         g.put(
             4,
             5,
-            &format!("{}{}", pad("DOWNLOADS", 11), "MODEL"),
+            &format!("{}{}", pad(tr("DOWNLOADS"), 11), tr("MODEL")),
             fg(FAINT),
         );
         let room = h.saturating_sub(6 + 5) as usize;
@@ -254,7 +265,7 @@ impl App {
         g.put(
             1,
             y0 + 1,
-            "The first load downloads the files; whether the model fits is checked before.",
+            tr("The first load downloads the files; whether the model fits is checked before."),
             fg(DIM),
         );
         if let Some(e) = &self.err {
@@ -263,12 +274,12 @@ impl App {
         draw::footer(
             g,
             &[
-                ("type, Enter", "search"),
-                ("↓", "results"),
-                ("Enter", "load"),
-                ("Esc", "back"),
+                (tr("type, Enter"), tr("search")),
+                ("↓", tr("results")),
+                (tr("Enter"), tr("load")),
+                (tr("Esc"), tr("back")),
             ],
-            "Ctrl+C quit",
+            tr("Ctrl+C quit"),
         );
     }
 }

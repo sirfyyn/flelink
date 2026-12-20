@@ -373,8 +373,23 @@ pub fn other_gpus() -> Vec<Value> {
     .clone()
 }
 
+/// The GPUs this program may use: the NVIDIA cards CUDA_VISIBLE_DEVICES leaves (flelink_core::system::cuda_visible),
+/// else Apple's. The fit check and the start go by this; the live panels read `nvidia()` and show every card.
 pub fn gpus(mem_total: u64) -> Vec<Value> {
     let n = nvidia();
+    // only when the variable is set: which indices it leaves (it may name UUIDs, so ask the core, which reads them)
+    let n: Vec<Value> = match flelink_core::system::cuda_visible() {
+        None => n,
+        Some(_) => {
+            let ok: Vec<i64> = flelink_core::launch::nvidia_gpus()
+                .iter()
+                .map(|g| g.index)
+                .collect();
+            n.into_iter()
+                .filter(|g| ok.contains(&g["index"].as_i64().unwrap_or(-1)))
+                .collect()
+        }
+    };
     if n.is_empty() {
         apple(mem_total)
     } else {

@@ -123,43 +123,42 @@ const PAGES = [
   // Quelle gibt, jetzt 239,5 wie Einleitung, MEASURED und README.
   {
     // 13.12.2026: Konflikt mit main (#133, kürzere Titel) aufgelöst: Inhalt dieses PRs, Titel ≤ 49 und Beschreibung ≤ 155 Zeichen.
-    slug: "qwen4-35b", ids: ["tess-35b-a3b", "tess-35b-a3b-24gb", "qwen4-35b-a3b-ista", "swift-qwen4-35b-a3b"],
-    name: "Qwen 4 35B (Tess, ISTA, Swift)",
+    // 20.12.2026: Tess v2 auf FLE 2.0 (Release v2.0.0, Rezeptnotizen im Paket); ISTA und Swift bleiben Rezepte von FLE Link 0.1.x.
+    slug: "qwen4-35b", ids: ["tess-35b-a3b", "tess-35b-a3b-24gb", "tess-35b-a3b-16gb", "qwen4-35b-a3b-ista", "swift-qwen4-35b-a3b"],
+    name: "Qwen 4 35B (Tess v2, ISTA, Swift)",
     title: "Run Qwen 4 35B on a 16, 24 or 32 GB GPU",
-    desc: "Qwen 4 35B-A3B with FLE: 123.5 tokens/s fully on a 16 GB card (ISTA 3-bit), Tess at 239.5 on 32 GB and 244.0 on 24 GB. One command.",
-    lead: "Qwen 4 35B-A3B is a mixture-of-experts model with 35 billion parameters, of which about 3 billion work on each token. Tess is our quant of it: the experts at four to five bits, the hyper-connections at sixteen, the refusal direction removed, plus our own draft head (MTP v2) that proposes three tokens at a time. On a 32 GB card that head makes Tess 26 % faster than Qwen's own head does (239.5 against 189.5 tokens/s). With the same head, Tess and unsloth's UD-Q4_K_XL of the same size are equally fast, so the speed comes from the head, not from the quant. On a 16 GB card a 3-bit quant fits entirely on the card instead: ISTA DASLab's, and UkisAI's Swift Qwen 4 in the same layout (<a href=\"#on-16gb\">below</a>).",
-    // Dateien [M, Model und Speedup 07.12.]: Quant 32 GB 24.640.475.296 B, 24/16 GB 21.024.985.248 B; dazu n-Gramm/PLE-Tabelle
-    // 40.960.920.384 B (von der NVMe, nicht im VRAM), MTP-v2-Kopf 2.006.806.272 B, Bildteil 902.822.112 B → 65 bis 69 GB [R].
-    // Rezept-Id Arbeitsname tess-35b-a3b (noch kein Rezept), Engine FLE v1.5.0 (Tag Fr 11.12.); endgültige Zahlen Do abends.
-    needs: "For Tess one NVIDIA card from 16 GB, 32 GB of RAM and 65 to 69 GB on a fast NVMe: Qwen 4 brings a 41 GB n-gram table that is read from the disk, not held on the card. The recipe needs FLE v1.5.0 or newer, which FLE 2.0 includes. On 16 GB the experts that do not fit on the card stay in RAM. The 3-bit recipes (ISTA, Swift) need one NVIDIA card from 16 GB and about 57 GB on a fast NVMe; they share the n-gram table with Tess, and their RAM use was not measured.",
+    desc: "Tess v2, Qwen 4 35B-A3B trained for agents, on FLE 2.0: 297.5 tokens/s on a 32 GB card, 313.2 on 24 GB, 118.1 on 16 GB. One command.",
+    lead: "Qwen 4 35B-A3B is a mixture-of-experts model with 35 billion parameters, of which about 3 billion work on each token. Tess v2 is Swift Qwen 4 trained further for agents, as our own quant with our own draft head (MTP v2), and it runs on FLE 2.0, whose Basalt kernels compute the decode on Linux with a Blackwell card. On one card it is 1.6 times (32 GB), 1.5 times (24 GB) and 1.9 times (16 GB) as fast as llama.cpp with unsloth's quant of the same size, and closer to its full model. On a 16 GB card it now fits entirely on the card, like ISTA DASLab's and UkisAI's 3-bit quants (<a href=\"#on-16gb\">below</a>).",
+    needs: "For Tess v2 one NVIDIA card from 16 GB, 32 GB of RAM and FLE 2.0: the install line puts it in place on Linux and Windows with an NVIDIA driver of release 580 or newer. Each recipe also brings a 41 GB n-gram table that is read from the disk, not held on the card, so 57 to 69 GB go to the models folder: put it on a fast NVMe. The 3-bit recipes (ISTA, Swift) run on FLE Link 0.1.x (<code>flelink-0.1</code>) and need about 57 GB on a fast NVMe; they share the n-gram table with Tess.",
     more: [
-      "Tess no longer refuses requests the original model refused for safety reasons. You are responsible for what you do with it.",
-      "How close to the original (mean KL divergence over four kinds of text against the original BF16, lower is closer): at the same 4-bit n-gram table, Tess is on par with unsloth's UD-Q4_K_XL (0.0433 against 0.0439). Tess ships with that table in full precision (38 GiB, in system memory or on disk, not in VRAM), which brings it to 0.0370, 16 % closer. The download also has the refusal direction removed, which on purpose moves it to 0.0480 against the original.",
-      "Benchmarks against unsloth's UD-Q4_K_XL on the same engine: GSM8K 242 against 247 of 250, LiveCodeBench 37 against 39 (50 against 51 with thinking), ARC-Challenge 94.0 against 94.3 %. None of these differences is significant (paired McNemar test, p 0.125 for GSM8K and higher for the rest; ARC compared by totals, three to four tasks apart).",
-      "The 16 and 24 GB recipe uses a smaller quant (19.6 GiB). At the same 4-bit n-gram table it is on par with unsloth's UD-IQ4_XS of the same size (0.0628 against 0.0643); with the full-precision table it ships with, 0.0576, 10 % closer. The benchmarks are not significantly different.",
-      "Speeds on agent tasks (24 tasks, 8 to 33k tokens of prompt, temperature 1.0), each paired A → B → B → A against Qwen's own draft head on the same card: 32 GB 239.5 against 189.5 tok/s (+26 %), 24 GB 244.0 against 194.5 (+25 %), 16 GB 76.1 against 66.0 (+15 %). On 16 GB the speed depends on the CPU and the RAM: a Ryzen 9 9950X3D with 128 GB RAM, a slower machine will be slower.",
-      "Vision works with both Tess recipes: 87.6 % (32 GB) and 87.0 % (24 and 16 GB, vision projector on the CPU) on 900 MMMU and ChartQA questions. The 3-bit recipes start without the vision projector, as they were measured.",
+      "How close to its full model (mean KL divergence over four kinds of text against the BF16 it was quantized from, lower is closer): 32 GB 0.0129 against 0.0440 for unsloth's UD-Q4_K_XL, 24 GB 0.0226 against 0.0653 for UD-IQ4_XS, 16 GB 0.0676 against 0.1106 for UD-Q2_K_XL. For unsloth's files the reference is Qwen 4's BF16.",
+      "Speeds on 24 agent tasks with 8k to 33k token prompts, temperature 1.0, paired A → B → B → A against llama.cpp with unsloth's quant of the same card class on the same card: 32 GB 297.5 against 191 tok/s, 24 GB 313.2 against 202 (an RTX PRO 4500 limited to 24,564 MiB; we have no real 24 GB card), 16 GB 118.1 against 61.4. Basalt decode runs on Linux with a Blackwell card; elsewhere FLE computes alone.",
+      "On a 16 GB card with enough system RAM, <code>fle run tess-35b-a3b-16gb-quality</code> runs the 24 GB file with the experts in RAM: closer to the original (0.0226), 74.6 tok/s, but it reads prompts at 429 instead of 2,088 tok/s.",
+      "A second line, Tess v2 SpedUp Abliterated, has the same recipes with <code>-abliterated</code> at the end (<code>fle run tess-35b-a3b-abliterated</code>). It no longer refuses requests the original refused for safety reasons: you are responsible for what you do with it. FLE Link never suggests it on its own.",
+      "Tess v1 (FLE 1.5) stays on Hugging Face and runs with FLE Link 0.1.x: <code>flelink-0.1 run tess-35b-a3b</code> (239.5 tok/s on 32 GB, 76.1 on 16 GB with the experts in RAM, Dec 2026).",
       "Licence: Apache-2.0, like Qwen 4; the MTP v2 head is ours and started from beanscrack's CodeMTP (Apache-2.0). The training data and their credits are listed in the NOTICE file of the model.",
-      "The 3-bit recipes run other people's files unchanged: <code>qwen4-35b-a3b-ista</code> ISTA DASLab's GSQ-RCO IQ3_XXS of Qwen 4, <code>swift-qwen4-35b-a3b</code> UkisAI's Swift Qwen 4 in the same layout. Both are Apache-2.0 (Swift: see the NOTICE in its repo). They draft with the MTP layer inside the model file and use Tess' n-gram table and draft vocabulary, as they were measured; it is the same table, unchanged from Qwen's checkpoint, so the Qwen 4 recipes share one 41 GB download.",
-      "If <code>flelink run qwen4-35b-a3b-ista</code> answers \"no recipe\", your FLE Link is older than the recipe: update it (<code>flelink update</code>) or start the recipe from its file, <code>flelink run https://raw.githubusercontent.com/sirfyyn/flelink/main/crates/flelink-core/recipes/qwen4-35b-a3b-ista.toml</code> (the same with <code>swift-qwen4-35b-a3b.toml</code>).",
+      "The 3-bit recipes run other people's files unchanged: <code>qwen4-35b-a3b-ista</code> ISTA DASLab's GSQ-RCO IQ3_XXS of Qwen 4, <code>swift-qwen4-35b-a3b</code> UkisAI's Swift Qwen 4 in the same layout. Both are Apache-2.0 (Swift: see the NOTICE in its repo). They draft with the MTP layer inside the model file and use Tess' n-gram table and draft vocabulary, as they were measured, and run on FLE Link 0.1.x: <code>flelink-0.1 run qwen4-35b-a3b-ista</code>.",
     ],
     // Messungen [M] 10.–12.12.2026 auf Titan GPU1 (Rezeptnotizen): Tempo abba-swift/abba-ista-2, Denken denk/ista|swift.out,
     // KLD kld.log/swift-kld.log (Mittel aus E/W/K/Agent), Grafikspeicher Titan-Telemetrie.
     extra: `<h2 id="on-16gb">Qwen 4 entirely on a 16 GB card</h2>
-<p>Tess keeps its experts in RAM on a 16 GB card. ISTA DASLab's 3-bit quant (GSQ-RCO IQ3_XXS, 15.5 GB) is small enough to put all 40 layers on the card, and it carries Qwen's MTP layer as its own draft head, which proposes three tokens at a time. UkisAI's Swift Qwen 4, Qwen 4 retrained to think less, comes in the same layout. This is the setup of <a href="https://youtu.be/HCzIV8wGINM">Newsticker #2</a> (<a href="https://sirfyyn.de/en/blog/newsticker-2/">the article</a>).</p>
+<p>Tess v2 fits entirely on a 16 GB card since FLE 2.0 (118.1 tok/s on agent tasks with thinking, above). Before that, Tess kept its experts in RAM there. ISTA DASLab's 3-bit quant (GSQ-RCO IQ3_XXS, 15.5 GB) is small enough to put all 40 layers on the card, and it carries Qwen's MTP layer as its own draft head, which proposes three tokens at a time. UkisAI's Swift Qwen 4, Qwen 4 retrained to think less, comes in the same layout. This is the setup of <a href="https://youtu.be/HCzIV8wGINM">Newsticker #2</a> (<a href="https://sirfyyn.de/en/blog/newsticker-2/">the article</a>).</p>
 <div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">On one 16 GB card</th><th scope="col">Decode, no thinking</th><th scope="col">Thinking per agent task, median</th><th scope="col">Drift from the original</th></tr></thead><tbody>
-<tr><th scope="row">ISTA IQ3_XXS<small><code>fle run qwen4-35b-a3b-ista</code></small></th><td><b>${tok16("qwen4-35b-a3b-ista")}</b> tok/s</td><td>822 tokens</td><td>0.140</td></tr>
-<tr><th scope="row">Swift IQ3_XXS (UkisAI)<small><code>fle run swift-qwen4-35b-a3b</code></small></th><td><b>${tok16("swift-qwen4-35b-a3b")}</b> tok/s</td><td>396 tokens</td><td>0.143</td></tr>
-<tr><th scope="row">Tess, experts in RAM<small><code>fle run tess-35b-a3b-24gb</code></small></th><td><b>${tok16("tess-35b-a3b-24gb")}</b> tok/s</td><td>not measured</td><td>not comparable: abliterated</td></tr>
+<tr><th scope="row">ISTA IQ3_XXS<small><code>flelink-0.1 run qwen4-35b-a3b-ista</code></small></th><td><b>${tok16("qwen4-35b-a3b-ista")}</b> tok/s</td><td>822 tokens</td><td>0.140</td></tr>
+<tr><th scope="row">Swift IQ3_XXS (UkisAI)<small><code>flelink-0.1 run swift-qwen4-35b-a3b</code></small></th><td><b>${tok16("swift-qwen4-35b-a3b")}</b> tok/s</td><td>396 tokens</td><td>0.143</td></tr>
+<tr><th scope="row">Tess v1, experts in RAM<small><code>flelink-0.1 run tess-35b-a3b-24gb</code></small></th><td><b>76.1</b> tok/s</td><td>not measured</td><td>not comparable: abliterated</td></tr>
 </tbody></table></div>
-<p class="fine">One RTX PRO 2000 (16 GB, no screen attached) in a Ryzen 9 9950X3D with 128 GB RAM, FLE engine v1.5.0, 10 to 12 Dec 2026. Decode: 12 agent tasks without thinking, temperature 1.0, four runs each, paired A → B → B → A, 24k context. ISTA against Swift: −2.9 % for Swift, within the noise (95 % −12.2 to +4.9). ISTA against Tess (11 Dec): 124.6 against 76.1 tok/s, +63.6 %. Thinking: the same 12 tasks with thinking at the default effort, one run with one seed, so a hint, not a verdict; the means were 2,128 and 1,609 tokens. Drift: mean KL divergence over four kinds of text against Qwen's original BF16, lower is closer; for Swift it includes the changes its retraining made on purpose. Both recipes start with the 32k context of the video: model, context and draft head then took about 15,600 of the card's 16,311 MiB. On a card that also drives your screen, close other programs that use the GPU first.</p>
+<p class="fine">One RTX PRO 2000 (16 GB, no screen attached) in a Ryzen 9 9950X3D with 128 GB RAM, FLE engine v1.5.0, 10 to 12 Dec 2026. Decode: 12 agent tasks without thinking, temperature 1.0, four runs each, paired A → B → B → A, 24k context. ISTA against Swift: −2.9 % for Swift, within the noise (95 % −12.2 to +4.9). ISTA against Tess v1 (11 Dec): 124.6 against 76.1 tok/s, +63.6 %. Thinking: the same 12 tasks with thinking at the default effort, one run with one seed, so a hint, not a verdict; the means were 2,128 and 1,609 tokens. Drift: mean KL divergence over four kinds of text against Qwen's original BF16, lower is closer; for Swift it includes the changes its retraining made on purpose. Both recipes start with the 32k context of the video: model, context and draft head then took about 15,600 of the card's 16,311 MiB. On a card that also drives your screen, close other programs that use the GPU first.</p>
 <p>At 3 bits the quant drifts further from the original than Tess' 4-bit quants (above). ISTA's model card reports this build at 100.2 % of the original's average over five benchmarks (AIME25, GPQA-Diamond, LiveCodeBench v6, Terminal-Bench 2.1, DeepSWE 1.1); UkisAI's card reports 54 % fewer thinking tokens for Swift on Terminal-Bench 2.1 (median). We did not repeat those benchmarks.</p>`,
     links: [
       ["https://youtu.be/HCzIV8wGINM", "Qwen 4 entirely on a 16 GB card and Swift Qwen 4 tested: Newsticker #2 as a video"],
       ["https://sirfyyn.de/en/blog/newsticker-2/", "Newsticker #2, the article"],
       ["https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", "ISTA DASLab's GSQ-RCO quants of Qwen 4"],
       ["https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF", "Swift Qwen 4 by UkisAI, GSQ-RCO layout"],
-      ["https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF", "Tess on Hugging Face"],
+      ["https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp", "Tess v2 on Hugging Face"],
+      ["https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp-Abliterated", "Tess v2 SpedUp Abliterated on Hugging Face"],
+      ["https://github.com/sirfyyn/FastLocalExperts/releases/tag/v2.0.0", "FLE 2.0, the release with Tess v2"],
+      ["https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF", "Tess v1 on Hugging Face"],
       ["https://youtu.be/ebNRToIBq8o", "How Tess was made and measured, as a video"],
       ["https://youtu.be/koLnr6Ov_io", "Qwen 4 tested on day one: 16 GB GPU, public benchmarks, and 12 scenes it built"],
       ["https://sirfyyn.de/en/blog/qwen4-35b/", "Qwen 4 on day one, the article"],
@@ -197,7 +196,7 @@ const head = (title, desc, path, ld) => `<!doctype html>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${BASE}og.png">
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
-<link rel="stylesheet" href="../style.css?v=14">
+<link rel="stylesheet" href="../style.css?v=15">
 </head>
 <body>
 <header class="top"><div class="wrap top-in">
@@ -208,7 +207,7 @@ const head = (title, desc, path, ld) => `<!doctype html>
 
 const foot = `<h2>Install FLE 2.0</h2>
 <div class="cmd"><code>curl -fsSL https://flelink.run/install.sh | sh</code></div>
-<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. One package: the engine, the FLE Link app and a status monitor. Open source, MIT. No account, no tracking: one anonymous count per install. <a href="../">What FLE does →</a></p>
+<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. On Linux and Windows with an NVIDIA card one package: the engine, FLE Link and a status monitor; on a Mac and without an NVIDIA card, FLE Link 0.1.x with llama.cpp. Open source, MIT. No account, no tracking: an anonymous count of installs and first answers. <a href="../">What FLE does →</a></p>
 </main>
 <footer class="foot"><div class="wrap foot-in">
   <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> 2.0</span></div>
@@ -238,7 +237,7 @@ function modelPage(p) {
   const ms = p.ids.map(model);
   let h = head(p.title, p.desc, path, ld(p.title, p.desc, path, [["FLE", ""], ["Models", "models/"], [p.name, path]]));
   h += `<main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a> / <a href="./">Models</a></p>\n<h1>${esc(p.title)}</h1>\n<p>${p.lead}</p>\n`;
-  for (const m of ms) h += `<div class="cmd"><code>fle run ${m.id}</code></div>\n`;
+  for (const m of ms) h += `<div class="cmd"><code>${fit.command(m)}</code></div>\n`;
   h += `<h2>What you need</h2>\n<p>${p.needs}</p>\n`;
   h += `<h2>Measured speed</h2>\n<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">Recipe</th><th scope="col">Decode</th><th scope="col">Measured on</th></tr></thead><tbody>\n`;
   for (const m of ms)
@@ -262,7 +261,7 @@ function modelPage(p) {
 // come from MEASURED like everywhere else.
 const CARD_NOTE = {
   16: () =>
-    `<p>Qwen 4 35B-A3B fits entirely on a 16 GB card in 3 bits: ISTA DASLab's GSQ-RCO quant puts all 40 layers and its own draft head on the card and writes <b>${tok16("qwen4-35b-a3b-ista")}</b> tokens/s (<code>fle run qwen4-35b-a3b-ista</code>), against ${tok16("tess-35b-a3b-24gb")} for Tess with its experts in RAM. UkisAI's Swift Qwen 4 in the same layout was as fast within the noise and, in one run, thought about half as long (<code>fle run swift-qwen4-35b-a3b</code>). Shown in <a href="https://youtu.be/HCzIV8wGINM">Newsticker #2</a> (<a href="https://sirfyyn.de/en/blog/newsticker-2/">the article</a>); <a href="../models/qwen4-35b.html#on-16gb">how both were measured →</a></p>`,
+    `<p>Qwen 4 35B-A3B fits entirely on a 16 GB card: Tess v2 on FLE 2.0 writes <b>${tok16("tess-35b-a3b-16gb")}</b> tokens/s on agent tasks (<code>fle run tess-35b-a3b-16gb</code>), 1.9 times llama.cpp with unsloth's UD-Q2_K_XL on the same card. In 3 bits, ISTA DASLab's GSQ-RCO quant writes <b>${tok16("qwen4-35b-a3b-ista")}</b> tokens/s without thinking and UkisAI's Swift Qwen 4 in the same layout was as fast within the noise; both run on FLE Link 0.1.x (<code>flelink-0.1 run qwen4-35b-a3b-ista</code>, shown in <a href="https://youtu.be/HCzIV8wGINM">Newsticker #2</a>). <a href="../models/qwen4-35b.html#on-16gb">How they were measured →</a></p>`,
 };
 
 function gpuPage(c) {
@@ -283,7 +282,7 @@ function gpuPage(c) {
       const slug = PAGES.find((p) => p.ids.includes(m.id)).slug;
       h += `<tr${v === "too big" ? ' class="off"' : ""}><th scope="row"><a href="../models/${slug}.html">${esc(m.title)}</a><small>${esc(m.what)}</small></th><td>${mark(v)}</td>`;
       h += s ? `<td><b>${s.about ? "about " : ""}${s.tok}</b> tok/s<small>${esc(s.note)}</small></td>` : `<td class="none">not measured on this size</td>`;
-      h += `<td><code>fle run ${m.id}</code></td></tr>\n`;
+      h += `<td><code>${fit.command(m)}</code></td></tr>\n`;
     }
     h += `</tbody></table></div>\n`;
   }

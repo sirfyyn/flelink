@@ -42,6 +42,8 @@ curl -fsSL https://flelink.run/install.sh | sh     # macOS, Linux
 irm https://flelink.run/install.ps1 | iex          # Windows
 ```
 
+If FLE Link saves you time, a ⭐ helps others find it. Questions and measurements from your machine are welcome in Issues.
+
 One file. No Python, no git, no sudo. The program is checked against its SHA-256 and lands in your user folder.
 On a machine with a screen the installer asks whether to add the desktop app (macOS: `~/Applications/FLE Link.app`, Linux:
 an AppImage with a menu entry, Windows: its setup), checked against the release's `SHA256SUMS`; `--app` / `--no-app`
@@ -51,15 +53,22 @@ right-click the app and choose Open once; on Windows, choose More info, then Run
 ```bash
 flelink                  # terminal interface; the first run sets everything up
 flelink run MODEL        # serve a model on http://127.0.0.1:8080/v1 until Ctrl+C
+flelink run ./file.gguf  # the same with a GGUF file you already have (parts and mmproj next to it come along)
 flelink ask MODEL "…"    # one question, then everything is cleaned up
 flelink studio           # browser interface on http://127.0.0.1:8642
 flelink system           # what this machine can do, and which engine fits
-flelink models           # known models and whether each fits
-flelink recipes          # every recipe (built in, yours, from plugins) and whether it fits
+flelink models           # known models and whether each fits, then what is on this computer and how big
+flelink rm NAME          # delete a downloaded model (asks once)
+flelink recipes          # every recipe (built in, yours, from plugins) and whether it fits; --for images|code|agent|…
 flelink doctor MODEL     # check model, engine, memory, disk
 flelink connect          # the settings for Claude Code, Codex, OpenCode, pi
+flelink status           # what the running model is doing: speed, context, memory
+flelink bench MODEL      # measure it here; --share offers the result to the open quant database (flelink.run/quants)
+flelink tune MODEL       # find the fastest start settings here (nothing that changes answers), saved as MODEL-tuned
 flelink service on       # start FLE Link at login, with the last model
 flelink update           # install the newest FLE Link (checked against the signed release list)
+flelink uninstall        # remove FLE Link again (--keep-models keeps the models)
+flelink completions zsh  # tab completion for bash, zsh, fish, PowerShell
 fle                      # short name, same program
 ```
 
@@ -184,9 +193,10 @@ The unit and end-to-end tests run on Linux, macOS and Windows for every pull req
 ## Licence
 
 MIT. No account of ours and no tracking. FLE Link talks to the internet when you download (engine from GitHub, models
-from Hugging Face), once a day for the update check (api.github.com; switchable in Settings), once on its first start
-for an anonymous count, and for what you connect yourself: an account under Settings, web search or a web MCP server.
-The count is one request to flelink.run with the version, the operating system, the processor family and whether the
-app or the terminal program started: no ID, no cookie, and the server does not log the address. It goes out once per
-data folder (marked in the file `first-start`) and never with `DO_NOT_TRACK=1` or `FLE_NO_COUNT=1`, in CI or from a
+from Hugging Face), once a day for the update check (api.github.com; switchable in Settings), twice for an anonymous
+count (its first start, and the first time a model answers), and for what you connect yourself: an account under Settings,
+web search or a web MCP server. Each count is one request to flelink.run with the version, the operating system, the
+processor family and whether the app or the terminal program started: no ID, no cookie, nothing about your questions, and
+the server does not log the address. Each goes out once per data folder (marked in the files `first-start` and
+`first-answer`) and never with `DO_NOT_TRACK=1` or `FLE_NO_COUNT=1`, in CI or from a
 debug build ([count.rs](crates/flelink-core/src/count.rs)). [Privacy](https://flelink.run/privacy.html).

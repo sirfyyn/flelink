@@ -16,6 +16,7 @@ pub fn stream(
     history: &[(String, String)],
     on_text: &mut dyn FnMut(bool, &str),
 ) -> Result<Stats> {
+    let _awake = crate::awake::hold("FLE Link is writing an answer");
     let msgs: Vec<Value> = history
         .iter()
         .map(|(r, c)| json!({"role": r, "content": c}))

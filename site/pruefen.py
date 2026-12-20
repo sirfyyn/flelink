@@ -4,7 +4,8 @@
   python3 -I site/pruefen.py        aus der Wurzel des Repos; Exit 1 bei einer Abweichung
 
 Regeln:
-  version      `softwareVersion` im JSON-LD und jedes „FLE Link X.Y.Z“ im Text nennen die Version aus Cargo.toml
+  version      `softwareVersion` im JSON-LD nennt die FLE-Version aus install.sh (FLE2_TAG), jedes „FLE Link X.Y.Z“ im
+               Text die Version aus Cargo.toml
                (Ausnahme: Sätze, die sagen, womit eine Aufzeichnung gemacht wurde, „recorded … with FLE Link X.Y.Z“)
   platzhalter  kein {PLATZHALTER} im HTML
   csp          kein eingebettetes Skript, kein eingebetteter Stil, kein on…-Attribut (der Server erlaubt nur Dateien von sich)
@@ -42,11 +43,18 @@ def main() -> int:
         print("Cargo.toml: keine Version unter [workspace.package] gefunden")
         return 1
     version = m.group(1)
+    # Seit FLE 2.0 (20.12.2026) ist das Produkt der Seite FLE: softwareVersion nennt die FLE-Version, die install.sh
+    # installiert (FLE2_TAG); „FLE Link X.Y.Z“ im Text bleibt die Version von FLE Link 0.1.x aus Cargo.toml.
+    m2 = re.search(r'^FLE2_TAG="\$\{FLE2_TAG:-v([0-9][^}]*)\}"', (WURZEL / "install.sh").read_text(encoding="utf-8"), flags=re.M)
+    if not m2:
+        print("install.sh: kein FLE2_TAG gefunden")
+        return 1
+    fle_version = m2.group(1)
     for datei in sorted(SITE.glob("*.html")) + sorted(SITE.glob("models/*.html")) + sorted(SITE.glob("gpu/*.html")):
         roh = datei.read_text(encoding="utf-8")
         for v in re.findall(r'"softwareVersion"\s*:\s*"([^"]+)"', roh):
-            if v != version:
-                funde.append(f"{datei.name}: version softwareVersion {v} statt {version}")
+            if v != fle_version:
+                funde.append(f"{datei.name}: version softwareVersion {v} statt {fle_version} (FLE2_TAG in install.sh)")
         # „recorded … with FLE Link 0.1.3“ und „with the recipe of FLE Link 0.1.21“ nennen die Version der Aufzeichnung
         # oder Messung, nicht die aktuelle; die bleibt stehen, bis neu gemessen ist
         ohne_herkunft = re.sub(

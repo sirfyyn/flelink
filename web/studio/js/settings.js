@@ -244,7 +244,11 @@ export function mount(main) {
         seg([["auto", "Like the browser"], ...LANGUAGES], chosenLanguage(), (v) => setLanguage(v))),
       // kept in this browser (loop-guard.js)
       h("label", { class: "field" }, h("span", null, "Repeat check"),
-        seg([["on", "Stop a model that repeats itself"], ["off", "Never stop it"]], loopGuardOn() ? "on" : "off", (v) => setLoopGuard(v === "on"))));
+        seg([["on", "Stop a model that repeats itself"], ["off", "Never stop it"]], loopGuardOn() ? "on" : "off", (v) => setLoopGuard(v === "on"))),
+      h("label", { class: "row" }, toggle(s.notify !== false, (v) => save({ notify: v }, true)),
+        h("span", null, "Notify me when a model is ready, a download is done or a long answer is written while FLE Link is in the background")),
+      h("label", { class: "row" }, toggle(s.keep_awake !== false, (v) => save({ keep_awake: v }, true)),
+        h("span", null, "Keep the computer awake while a model downloads or writes an answer")));
   }
 
   function models(s) {
@@ -364,7 +368,7 @@ export function mount(main) {
         h("a", { href: "https://github.com/sirfyyn/FastLocalExperts", target: "_blank", rel: "noopener" }, "FLE engine on GitHub ", icon("external", "sm")),
         h("a", { href: st.reference?.report || "https://sirfyyn.github.io/FastLocalExperts/", target: "_blank", rel: "noopener" }, "How FLE works ", icon("external", "sm")),
         h("a", { href: "https://huggingface.co/sirfyyn/Qwen3.8-Flash-Next-FLE-GGUF", target: "_blank", rel: "noopener" }, "FLE models ", icon("external", "sm"))),
-      h("span", { class: "small faint" }, "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat, and once on its first start for an anonymous install count (no ID; DO_NOT_TRACK=1 switches it off). No tracking."));
+      h("span", { class: "small faint" }, "FLE Link talks to the internet only when you download a model or an engine, search Hugging Face, look for updates (once a day, switchable above), or turn on web search or a web MCP server for the chat, and twice for an anonymous count: on its first start and when a model first answers (no ID; DO_NOT_TRACK=1 switches it off). No tracking."));
   }
 
   // ------------------------------------------------------------------------------------------- controls

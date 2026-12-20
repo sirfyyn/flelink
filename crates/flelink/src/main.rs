@@ -1,21 +1,26 @@
+mod benchcmd;
 mod code;
 mod demo;
 mod mcp;
+mod modelscmd;
 mod tui;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use flelink_core::{catalog, chat, data_dir, engines, flow, system, Event};
 use std::io::Write;
 
 mod plancmd;
+mod statuscmd;
+mod tunecmd;
+mod uninstallcmd;
 
 #[derive(Parser)]
 #[command(
     name = "flelink",
     version,
     about = "Run large language models locally. No flags, no variables: just `flelink`.",
-    after_help = "Start with `flelink` (the terminal interface) or `flelink studio` (the browser). The commands from `recipe` down look closer: the plan behind a start, model files, measurements.\n\nWhere things are: `flelink system` prints the data folder (engines, models, chats, logs). It is called \"FLE Studio\" and the settings of the command line are in ~/.config/fle, because FLE Link grew out of FLE Studio and keeps its places: nothing has to move."
+    after_help = "Start with `flelink` (the terminal interface) or `flelink studio` (the browser). The commands from `recipe` down look closer: the plan behind a start, model files, measurements.\n\nWhere things are: `flelink system` prints the data folder (engines, models, chats, logs); the settings of the command line are in ~/.config/fle. Something wrong? `flelink doctor MODEL` checks model, engine, memory and disk."
 )]
 struct Cli {
     /// Keep engines, models and logs in this folder (default: per-user app data)
@@ -70,22 +75,115 @@ enum Cmd {
         #[arg(long)]
         pre: bool,
     },
+    /// What the engine that serves here is doing: state, speed, context, memory, expert cache (FLE's own screen when it has one)
+    #[command(display_order = 4)]
+    Status {
+        /// the server to show (default: the one `flelink` would open, a Studio's engine, ports 8642-8645 and 8080-8089)
+        url: Option<String>,
+        /// print one text block and exit (also without a terminal, for scripts and ssh)
+        #[arg(long)]
+        once: bool,
+        /// print one JSON object and exit
+        #[arg(long)]
+        json: bool,
+        /// seconds between two readings
+        #[arg(long, value_name = "SEC")]
+        interval: Option<f64>,
+    },
+    /// Measure a model here: reading and writing speed, drafts, memory and 48 plain questions; `--share` offers the result
+    /// to the open quant database on flelink.run (shows everything first, asks, CC0). Without a model: what serves here
+    #[command(display_order = 5)]
+    Bench {
+        /// a recipe id, a .gguf file, a .toml recipe or an https:// URL of one (loaded for the measurement); none: the
+        /// server already running
+        model: Option<String>,
+        /// the server to measure instead (default: the one `flelink status` finds)
+        #[arg(long, value_name = "URL")]
+        url: Option<String>,
+        /// measured runs (after one warm-up)
+        #[arg(long, default_value_t = 3)]
+        runs: usize,
+        /// speed only, without the 48 questions
+        #[arg(long)]
+        quick: bool,
+        /// measure against a second model (recipe or .gguf) in the order A, B, B, A, speed only, and print the difference
+        /// with a 95 % interval
+        #[arg(long, value_name = "MODEL")]
+        compare: Option<String>,
+        /// print the record as JSON
+        #[arg(long)]
+        json: bool,
+        /// also write the record to this file
+        #[arg(long, value_name = "FILE")]
+        output: Option<std::path::PathBuf>,
+        /// offer the result to the open quant database (shows it, asks; nothing is sent without a yes)
+        #[arg(long)]
+        share: bool,
+        /// with --share: send without asking; with a model from a URL or file: start it without asking
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Print the shell completion for flelink and fle (bash, zsh, fish, powershell, elvish)
+    #[command(
+        display_order = 22,
+        after_help = "bash:  flelink completions bash > ~/.local/share/bash-completion/completions/flelink\nzsh:   flelink completions zsh > \"${fpath[1]}/_flelink\"\nfish:  flelink completions fish > ~/.config/fish/completions/flelink.fish\nPowerShell:  flelink completions powershell | Out-String | Invoke-Expression   (add it to $PROFILE to keep it)"
+    )]
+    Completions { shell: clap_complete::Shell },
+    /// Remove FLE Link from this computer: shows what is where and how big, asks once, then removes it
+    #[command(display_order = 24)]
+    Uninstall {
+        /// keep the downloaded models (for a later install)
+        #[arg(long)]
+        keep_models: bool,
+        /// do not ask
+        #[arg(long)]
+        yes: bool,
+    },
     /// The models FLE Link knows, and whether each fits this machine
     #[command(display_order = 5)]
     Models,
+    /// Find the fastest start settings for a model on this computer (threads, flash attention, prompt batch; nothing
+    /// that changes the answers), each tested A-B-B-A, and save the winner as a recipe of its own
+    #[command(display_order = 5)]
+    Tune {
+        /// a recipe id, a model id or a .gguf file
+        model: String,
+        /// measured runs per block (each block restarts the model)
+        #[arg(long, default_value_t = 3)]
+        runs: usize,
+        /// print the result as JSON
+        #[arg(long)]
+        json: bool,
+        /// start a recipe from a URL or a file without asking
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Delete a downloaded model (all its parts) from the models folder; one added by path only leaves the list
+    #[command(display_order = 5)]
+    Rm {
+        /// its name as `flelink models` shows it, its file name, or a part of the name
+        model: String,
+        /// delete without asking
+        #[arg(long, short)]
+        yes: bool,
+    },
     /// Plugins in <data>/plugins: the engines and recipes each one brings
     #[command(display_order = 13)]
     Plugins,
     /// Recipes: a model with its engine and start settings (built in, in <data>/recipes, or from a plugin)
     #[command(display_order = 6)]
-    Recipes,
+    Recipes {
+        /// only the ones good for this: images, code, agent, knowledge, quick, open
+        #[arg(long = "for", value_name = "USE")]
+        for_use: Option<String>,
+    },
     /// Print a recipe as TOML, to share it or to save a changed copy in <data>/recipes
     #[command(display_order = 16)]
     Recipe {
         /// recipe id, a .toml file or an https:// URL
         recipe: String,
     },
-    /// Load a model (a recipe id or a part of one, a .toml recipe or an https:// URL to one) and serve it (OpenAI-compatible API) until Ctrl+C; without a model: list the recipes
+    /// Load a model (a recipe id or a part of one, a .gguf file you have, a .toml recipe or an https:// URL to one) and serve it (OpenAI-compatible API) until Ctrl+C; without a model: list the recipes
     #[command(display_order = 1)]
     Run {
         model: Option<String>,
@@ -261,7 +359,7 @@ enum Cmd {
     /// Ask one question and print the answer (loads the model for the duration)
     #[command(display_order = 2)]
     Ask {
-        /// a recipe id (`flelink recipes`) or a model id (`flelink models`), a .toml recipe or an https:// URL of one
+        /// a recipe id (`flelink recipes`), a model id (`flelink models`), a .gguf file, a .toml recipe or an https:// URL of one
         model: String,
         /// the question; without one it is read from stdin
         question: Vec<String>,
@@ -468,10 +566,20 @@ pub fn main() {
                 eprintln!("hint: {}", fe.hint);
             }
         } else {
+            // an error nobody wrote a hint for: say where help comes from, with the report that makes it quick
             eprintln!("{prog}: {e:#}");
+            eprintln!("{}", help_line(&prog));
         }
         std::process::exit(2);
     }
+}
+
+/// The last line of an unexpected error: what to run, and where to take it.
+fn help_line(prog: &str) -> String {
+    format!(
+        "help: `{prog} doctor` checks this computer; `{prog} report --zip` writes a report (keys removed) to attach at {}",
+        "https://github.com/sirfyyn/flelink/issues/new"
+    )
 }
 
 fn run_config(config: Option<String>, json: bool, action: ConfigAction) -> Result<()> {
@@ -582,9 +690,22 @@ fn run_config(config: Option<String>, json: bool, action: ConfigAction) -> Resul
 }
 
 /// Exit with `code` unless it is 0.
-fn print_recipes(home: &std::path::Path) {
+fn print_recipes(home: &std::path::Path, for_use: Option<&str>) {
     let s = system::detect(home);
-    let (all, problems) = flelink_core::recipe::load_all(home);
+    let (mut all, problems) = flelink_core::recipe::load_all(home);
+    if let Some(u) = for_use.map(|u| u.trim().to_lowercase()) {
+        let u = match u.as_str() {
+            "image" | "vision" | "pictures" => "images".to_string(),
+            "coding" | "programming" => "code".to_string(),
+            "agents" | "tools" => "agent".to_string(),
+            _ => u,
+        };
+        all.retain(|r| r.uses().contains(&u));
+        if all.is_empty() {
+            println!("No recipe is marked for \"{u}\". Uses: images, code, agent, knowledge, quick, open.");
+            return;
+        }
+    }
     let w = all.iter().map(|r| r.id.len()).max().unwrap_or(22).max(22);
     for r in &all {
         let fit = if r.model.size > 0 {
@@ -611,8 +732,14 @@ fn print_recipes(home: &std::path::Path) {
         } else {
             format!("  · {}", r.license)
         };
+        let uses = r.uses();
+        let uses = if uses.is_empty() {
+            String::new()
+        } else {
+            format!("  [{}]", uses.join(", "))
+        };
         println!(
-            "{:<w$} {:>9}  {:<8} {}{}{}{}{}",
+            "{:<w$} {:>9}  {:<8} {}{}{}{}{}{}",
             r.id,
             if r.model.size > 0 {
                 system::gib(r.model.size)
@@ -622,6 +749,7 @@ fn print_recipes(home: &std::path::Path) {
             fit,
             r.title,
             if in_ram { "  [experts in RAM]" } else { "" },
+            uses,
             license,
             if have { "  [downloaded]" } else { "" },
             from,
@@ -632,7 +760,7 @@ fn print_recipes(home: &std::path::Path) {
         eprintln!("skipped: {p}");
     }
     println!(
-        "\nRun one: flelink run ID · your own: put a .toml into {}",
+        "\nRun one: flelink run ID · a model file you have: flelink run FILE.gguf · your own recipe: put a .toml into {}",
         home.join("recipes").display()
     );
 }
@@ -802,6 +930,63 @@ fn run() -> Result<()> {
             &home,
         )?),
         Some(Cmd::Engines { common, all }) => exit(plancmd::run_engines(common, all, &home)?),
+        Some(Cmd::Status {
+            url,
+            once,
+            json,
+            interval,
+        }) => exit(statuscmd::run(&home, url.as_deref(), once, json, interval)?),
+        Some(Cmd::Bench {
+            model,
+            url,
+            runs,
+            quick,
+            compare,
+            json,
+            output,
+            share,
+            yes,
+        }) => {
+            if let Some(b) = compare {
+                let Some(a) = model else {
+                    return Err(flelink_core::FleError::new(
+                        "--compare needs a first model.",
+                        "flelink bench MODEL_A --compare MODEL_B",
+                    )
+                    .into());
+                };
+                let ra = recipe_to_start(&home, &a, yes)?;
+                let rb = recipe_to_start(&home, &b, yes)?;
+                return exit(benchcmd::compare(&home, &ra, &rb, runs, json, &mut |r| {
+                    flow::ensure_and_start_recipe(&home, r, &mut |e| print_event(&e))
+                })?);
+            }
+            let started = match model {
+                Some(m) => {
+                    let r = recipe_to_start(&home, &m, yes)?;
+                    let srv = flow::ensure_and_start_recipe(&home, &r, &mut |e| print_event(&e))?;
+                    Some((r, srv))
+                }
+                None => None,
+            };
+            let o = benchcmd::Opts {
+                url,
+                runs,
+                quick,
+                json,
+                output,
+                share,
+                yes,
+            };
+            exit(benchcmd::run(&home, started, &o)?)
+        }
+        Some(Cmd::Uninstall { keep_models, yes }) => {
+            exit(uninstallcmd::run(&home, keep_models, yes)?)
+        }
+        Some(Cmd::Completions { shell }) => {
+            statuscmd::completions(&mut Cli::command(), shell);
+            Ok(())
+        }
         Some(Cmd::DesktopProbe { out, tippen }) => {
             if tippen.is_some() {
                 std::thread::sleep(std::time::Duration::from_secs(2));
@@ -835,8 +1020,8 @@ fn run() -> Result<()> {
                 Err(e) => anyhow::bail!("{e}"),
             }
         }
-        Some(Cmd::Recipes) => {
-            print_recipes(&home);
+        Some(Cmd::Recipes { for_use }) => {
+            print_recipes(&home, for_use.as_deref());
             Ok(())
         }
         Some(Cmd::Plugins) => {
@@ -898,7 +1083,27 @@ fn run() -> Result<()> {
                     m.note
                 );
             }
+            modelscmd::list_local(&home);
             Ok(())
+        }
+        Some(Cmd::Rm { model, yes }) => modelscmd::rm(&home, &model, yes),
+        Some(Cmd::Tune {
+            model,
+            runs,
+            json,
+            yes,
+        }) => {
+            let r = recipe_to_start(&home, &model, yes)?;
+            // the first start downloads what is missing and says so; the blocks after it start quietly
+            let mut first = true;
+            exit(tunecmd::run(&home, &r, runs, json, &mut |r| {
+                let loud = std::mem::replace(&mut first, false);
+                flow::ensure_and_start_recipe(&home, r, &mut |e| {
+                    if loud {
+                        print_event(&e)
+                    }
+                })
+            })?)
         }
         Some(Cmd::Inspect { model, json, ctx }) => {
             let m = flelink_core::gguf::read_model(&model)?;
@@ -1122,7 +1327,7 @@ fn run() -> Result<()> {
             Ok(())
         }
         Some(Cmd::Run { model: None, .. }) => {
-            print_recipes(&home);
+            print_recipes(&home, None);
             Ok(())
         }
         Some(Cmd::Run {
@@ -1195,6 +1400,9 @@ fn run() -> Result<()> {
                     }
                 },
             )?;
+            if st.tokens > 0 {
+                flelink_core::count::first_answer();
+            }
             println!(
                 "\n\n[{} tokens, {} tok/s decode, {} tok/s prompt]",
                 st.tokens,
@@ -1204,6 +1412,17 @@ fn run() -> Result<()> {
                 st.prefill_tps
                     .map(|v| format!("{v:.0}"))
                     .unwrap_or("-".into())
+            );
+            // `ask` stops the model again: the way to keep it for chats and coding tools, once it has shown it works
+            eprintln!(
+                "{}",
+                paint(
+                    "2",
+                    &format!(
+                        "To keep it running for your own tools: `flelink run {}`, then `flelink connect` (Claude Code, Codex, OpenCode, pi).",
+                        r.id
+                    )
+                )
             );
             Ok(())
         }

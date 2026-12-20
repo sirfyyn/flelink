@@ -4,6 +4,7 @@ import { del, get, post } from "./api.js";
 import { initChatSearch, searchActive } from "./chat-search.js";
 import { clear, confirmDialog, fmt, h, icon, stateBadge, toast } from "./ui.js";
 import { startI18n } from "./i18n.js";
+import { notifyAway } from "./notify.js";
 
 // ----------------------------------------------------------------------------------------------- store
 
@@ -174,6 +175,13 @@ async function tick() {
     const key = JSON.stringify([eng.state, eng.phase, eng.error, eng.load, eng.model?.id, eng.n_ctx,
       eng.cache, eng.accept_logged, eng.reachable]);
     const stateChanged = eng.state !== store.engine?.state;
+    if (stateChanged && store.engine?.state === "starting") {
+      const name = eng.model?.name || eng.plan?.model?.name || "";
+      if (eng.state === "ready") notifyAway(store, "The model is ready", name);
+      else if (eng.state === "crashed" || eng.state === "stopped") notifyAway(store, "The model did not start", eng.error || name);
+    } else if (stateChanged && store.engine?.state === "ready" && eng.state === "crashed") {
+      notifyAway(store, "The model stopped unexpectedly", eng.error || "");
+    }
     const logMoved = eng.log_seq !== store.engine?.log_seq;
     store.engine = eng;
     document.body.classList.toggle("engine-busy", eng.state === "starting" || installingEngine);
@@ -209,6 +217,12 @@ async function tick() {
       if (dlKey !== lastDlKey) { lastDlKey = dlKey; emit("downloads"); }
       renderNav();
       const finished = r.downloads.some((d) => (d.state === "done" || d.state === "failed") && before.get(d.id) && before.get(d.id) !== d.state);
+      for (const d of r.downloads) {
+        const was = before.get(d.id);
+        if (!was || was === d.state) continue;
+        if (d.state === "done") notifyAway(store, "Download finished", d.name || d.title || "");
+        else if (d.state === "failed") notifyAway(store, "Download failed", d.error || d.name || "");
+      }
       if (finished) refreshState().catch(() => {});
     }
     if (!store.online) { store.online = true; toast("Connected to FLE Link again", "good"); }
