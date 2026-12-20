@@ -135,7 +135,7 @@
         big.textContent = "–";
         nameEl.textContent = "None of the five";
         tokEl.textContent = "A smaller GGUF may fit: open the list below and try a size.";
-        cmdEl.textContent = "flelink models";
+        cmdEl.textContent = "fle models";
         costEl.hidden = true;
         heroFit.hidden = true;
         what.textContent = `Nothing in the catalog fits on ${name}.`;
