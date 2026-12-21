@@ -61,7 +61,7 @@ try {
 
   # --- which line: the FLE 2.0 package with a recent NVIDIA driver, FLE Link 0.1.x everywhere else ----------------------
   # the FLE 2.0 release this installer puts in place: raised with every FLE release
-  $fle2Tag = if ($env:FLE2_TAG) { $env:FLE2_TAG } else { 'v2.0.2' }
+  $fle2Tag = if ($env:FLE2_TAG) { $env:FLE2_TAG } else { 'v2.0.3' }
   $fle2Repo = if ($env:FLE2_REPO) { $env:FLE2_REPO } else { 'sirfyyn/FastLocalExperts' }
   $driverMin = 580
   $line = if ($env:FLE_LINE) { $env:FLE_LINE } else { 'auto' }
