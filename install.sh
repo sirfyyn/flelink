@@ -30,12 +30,12 @@ Options:
   -h, --help          this text
 
 Environment: FLE_BIN_DIR, FLE_REPO (default sirfyyn/flelink), FLE_URL_BASE (default: the latest release),
-FLE_NO_MODIFY_PATH=1, FLE_LINE (1 or 2), FLE2_TAG (default v2.0.2), FLE2_REPO, FLE_DATA_DIR (default ~/.local/share/fle)
+FLE_NO_MODIFY_PATH=1, FLE_LINE (1 or 2), FLE2_TAG (default v2.0.3), FLE2_REPO, FLE_DATA_DIR (default ~/.local/share/fle)
 HELP
 }
 
 # the FLE 2.0 release this installer puts in place: raised with every FLE release
-FLE2_TAG="${FLE2_TAG:-v2.0.2}"
+FLE2_TAG="${FLE2_TAG:-v2.0.3}"
 FLE2_REPO="${FLE2_REPO:-sirfyyn/FastLocalExperts}"
 FLE2_DRIVER_MIN=580
 LINE="${FLE_LINE:-auto}"
