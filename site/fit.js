@@ -25,7 +25,7 @@
       draft: 2006806272, mmproj: 902822112, extra: 40961324978, fle: true, requires: { ram_gib: 32, vram_gib: 30, vram_is_minimum: true } },
     { id: "tess-35b-a3b-24gb", title: "Tess v2 35B-A3B (Qwen 4), 24 GB", what: "the smaller quant, everything on the card",
       size: 20461275328, draft: 2006806272, mmproj: 902822112, extra: 40961324978, fle: true, requires: { ram_gib: 32, vram_gib: 23 } },
-    { id: "tess-35b-a3b-16gb", title: "Tess v2 35B-A3B (Qwen 4), 16 GB", what: "3-bit, everything on the card, draft head in the file",
+    { id: "tess-35b-a3b-16gb", title: "Tess v2 35B-A3B (Qwen 4), 16 GB", what: "3-bit, part of the experts in RAM, draft head in the file",
       size: 15537914112, mmproj: 902822112, extra: 40961324978, draftInFile: true, fle: true,
       requires: { ram_gib: 32, vram_gib: 16, vram_is_minimum: true } },
     // Qwen 4 ganz auf einer 16-GB-Karte (Newsticker #2, 12.12.2026): ISTAs GSQ-RCO IQ3_XXS und UkisAIs Swift in derselben
@@ -73,7 +73,7 @@
     { id: "tess-35b-a3b-24gb", tok: 313.2, at: (m) => m.vendor === "nvidia" && m.gpu >= 23 * GIB && m.gpu < 30 * GIB,
       note: "24 GB simulated on a 32 GB card (RTX PRO 4500 limited to 24,564 MiB; we have no real 24 GB card), Linux, Dec 2026; llama.cpp with unsloth's UD-IQ4_XS 202" },
     { id: "tess-35b-a3b-16gb", tok: 118.1, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
-      note: "16 GB RTX PRO 2000, everything on the card, Linux, Dec 2026; llama.cpp with unsloth's UD-Q2_K_XL 61.4 on the same card" },
+      note: "16 GB RTX PRO 2000 without a monitor, recipe up to FLE 2.0.3 (everything on the card), Linux, Dec 2026; since 2.0.4 part of the experts is in RAM, so it also fits with a monitor; llama.cpp with unsloth's UD-Q2_K_XL 61.4 on the same card" },
     // Qwen 4 ganz auf 16 GB, recipe notes (qwen4-35b-a3b-ista, swift-qwen4-35b-a3b): FLE v1.5.0, 12 agent tasks without
     // thinking, temperature 1.0, 4 runs each, A-B-B-A ISTA against Swift on 12 Dec; ISTA 124.6 against Tess on 11 Dec.
     { id: "qwen4-35b-a3b-ista", tok: 123.5, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
