@@ -151,6 +151,8 @@ const PAGES = [
 <p class="fine">One RTX PRO 2000 (16 GB, no screen attached) in a Ryzen 9 9950X3D with 128 GB RAM, FLE engine v1.5.0, 10 to 12 Dec 2026. Decode: 12 agent tasks without thinking, temperature 1.0, four runs each, paired A → B → B → A, 24k context. ISTA against Swift: −2.9 % for Swift, within the noise (95 % −12.2 to +4.9). ISTA against Tess v1 (11 Dec): 124.6 against 76.1 tok/s, +63.6 %. Thinking: the same 12 tasks with thinking at the default effort, one run with one seed, so a hint, not a verdict; the means were 2,128 and 1,609 tokens. Drift: mean KL divergence over four kinds of text against Qwen's original BF16, lower is closer; for Swift it includes the changes its retraining made on purpose. Both recipes start with the 32k context of the video: model, context and draft head then took about 15,600 of the card's 16,311 MiB. On a card that also drives your screen, close other programs that use the GPU first.</p>
 <p>At 3 bits the quant drifts further from the original than Tess' 4-bit quants (above). ISTA's model card reports this build at 100.2 % of the original's average over five benchmarks (AIME25, GPQA-Diamond, LiveCodeBench v6, Terminal-Bench 2.1, DeepSWE 1.1); UkisAI's card reports 54 % fewer thinking tokens for Swift on Terminal-Bench 2.1 (median). We did not repeat those benchmarks.</p>`,
     links: [
+      ["https://sirfyyn.de/en/blog/tess-v2/", "Qwen 4 35B on a 16 GB card: Tess v2 measured, the article"],
+      ["https://youtu.be/XP4FzW6jUqo", "Tess v2 and FLE 2.0 as a video"],
       ["https://youtu.be/HCzIV8wGINM", "Qwen 4 entirely on a 16 GB card and Swift Qwen 4 tested: Newsticker #2 as a video"],
       ["https://sirfyyn.de/en/blog/newsticker-2/", "Newsticker #2, the article"],
       ["https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", "ISTA DASLab's GSQ-RCO quants of Qwen 4"],
@@ -169,7 +171,7 @@ const PAGES = [
     slug: "llama-3.2-1b", ids: ["llama-3.2-1b"],
     name: "Llama 3.2 1B",
     title: "Run Llama 3.2 1B locally on any laptop",
-    desc: "Llama 3.2 1B (Q4_K_M, 0.8 GiB): 68 seconds from an empty laptop to the first answer, 91 tokens/s on a MacBook Air M2 with 8 GB (llama.cpp, Metal). One command.",
+    desc: "Llama 3.2 1B (Q4_K_M, 0.8 GiB): 68 seconds from an empty laptop to the first answer, 91 tokens/s on a MacBook Air M2 with 8 GB (Metal). One command.",
     lead: "Llama 3.2 1B Instruct is the smallest model in the catalog: a 0.8 GiB file that runs on any laptop, with or without a GPU. It is the model of the first-run recording on the main page: 68 seconds from an empty home folder to the first answer.",
     needs: "Any machine: macOS, Linux or Windows, no GPU required. On a Mac and on a machine without a GPU it runs on llama.cpp (Metal or CPU); the FLE engine needs an NVIDIA card.",
     more: ["Good for trying FLE out before a download of tens of gigabytes."],
