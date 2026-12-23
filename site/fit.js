@@ -72,8 +72,8 @@
       note: "FLE 2.0 through this recipe on one 32 GB RTX PRO 4500 with 128 GB RAM, Linux: 24 agent tasks, temperature 1.0, A → B → B → A, Dec 2026; llama.cpp with unsloth's UD-Q4_K_XL 191 on the same card" },
     { id: "tess-35b-a3b-24gb", tok: 313.2, at: (m) => m.vendor === "nvidia" && m.gpu >= 23 * GIB && m.gpu < 30 * GIB,
       note: "24 GB simulated on a 32 GB card (RTX PRO 4500 limited to 24,564 MiB; we have no real 24 GB card), Linux, Dec 2026; llama.cpp with unsloth's UD-IQ4_XS 202" },
-    { id: "tess-35b-a3b-16gb", tok: 118.1, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
-      note: "16 GB RTX PRO 2000 without a monitor, recipe up to FLE 2.0.3 (everything on the card), Linux, Dec 2026; since 2.0.4 part of the experts is in RAM, so it also fits with a monitor; llama.cpp with unsloth's UD-Q2_K_XL 61.4 on the same card" },
+    { id: "tess-35b-a3b-16gb", tok: 112.4, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
+      note: "16 GB RTX PRO 2000 on PCIe x4 with 128 GB RAM, part of the experts in RAM, Linux: 16 agent tasks, temperature 1.0, A → B → B → A, FLE 2.0.4, 23 Dec 2026; llama.cpp with unsloth's UD-Q2_K_XL 63.7 on the same card" },
     // Qwen 4 ganz auf 16 GB, recipe notes (qwen4-35b-a3b-ista, swift-qwen4-35b-a3b): FLE v1.5.0, 12 agent tasks without
     // thinking, temperature 1.0, 4 runs each, A-B-B-A ISTA against Swift on 12 Dec; ISTA 124.6 against Tess on 11 Dec.
     { id: "qwen4-35b-a3b-ista", tok: 123.5, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
