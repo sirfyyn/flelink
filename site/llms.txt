@@ -7,7 +7,7 @@
 > (MIT), no account, no tracking (an anonymous count of installs and first answers, off with DO_NOT_TRACK=1).
 
 Measured on one 32 GB GPU with 128 GB RAM: Tess v2 (Qwen 4 35B-A3B) at 297.5 tokens per second with FLE 2.0, 1.6 times
-llama.cpp with unsloth's quant of the same size (313.2 on 24 GB, 118.1 on a 16 GB card), Kate 27B at 177.7 with FLE 2.0,
+llama.cpp with unsloth's quant of the same size (313.2 on 24 GB, 112.4 on a 16 GB card), Kate 27B at 177.7 with FLE 2.0,
 and DeepSeek V4.1 Flash (763 billion parameters, 2-bit GGUF) at about 50 tokens per second with FLE v1.2.5 (120 GB of
 the RAM for the model, 8 GB left to the system). DeepSeek V4.1 Flash, Rin and Katy run on the 1.2 line of the engine
 through FLE Link 0.1.x, which the installer keeps beside FLE 2.0 as `flelink-0.1`. The measurements and how they were
