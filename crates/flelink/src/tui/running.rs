@@ -217,7 +217,7 @@ impl Live {
         let by_slot = match (&s.slot, self.prev_slot) {
             (Some(n), Some((task, dec, at))) if n.busy && n.task == task && n.decoded > dec => {
                 let dt = s.at.duration_since(at).as_secs_f64();
-                (dt > 0.05).then(|| (n.decoded - dec) / dt)
+                (dt > 0.05).then_some((n.decoded - dec) / dt)
             }
             _ => None,
         };

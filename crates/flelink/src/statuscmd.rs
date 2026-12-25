@@ -155,7 +155,7 @@ pub fn summary(
     let decode_now = match (a, secs) {
         (Some(a), Some(s)) if writing && same_task(a) => {
             let d = decoded(b.slot.as_ref().unwrap()) - decoded(a.slot.as_ref().unwrap());
-            (d > 0.0).then(|| d / s)
+            (d > 0.0).then_some(d / s)
         }
         _ => None,
     };

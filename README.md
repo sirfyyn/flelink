@@ -192,11 +192,9 @@ The unit and end-to-end tests run on Linux, macOS and Windows for every pull req
 
 ## Licence
 
-MIT. No account of ours and no tracking. FLE Link talks to the internet when you download (engine from GitHub, models
-from Hugging Face), once a day for the update check (api.github.com; switchable in Settings), twice for an anonymous
-count (its first start, and the first time a model answers), and for what you connect yourself: an account under Settings,
-web search or a web MCP server. Each count is one request to flelink.run with the version, the operating system, the
-processor family and whether the app or the terminal program started: no ID, no cookie, nothing about your questions, and
-the server does not log the address. Each goes out once per data folder (marked in the files `first-start` and
-`first-answer`) and never with `DO_NOT_TRACK=1` or `FLE_NO_COUNT=1`, in CI or from a
-debug build ([count.rs](crates/flelink-core/src/count.rs)). [Privacy](https://flelink.run/privacy.html).
+MIT. No account of ours and no tracking: FLE Link reports nothing to us. It talks to the internet when you download
+(engine from GitHub, models from Hugging Face) and for what you connect yourself: an account under Settings, web search
+or a web MCP server. On its own it asks at most once a day for three things, all off with one switch under Settings:
+updates (api.github.com), the list of measurements others shared (flelink.run) and whether a model you downloaded has a
+newer file (huggingface.co). Versions up to 0.1.30 also sent two anonymous counts; `FLE_NO_COUNT=1` turns those off there.
+[Privacy](https://flelink.run/privacy.html).

@@ -1108,31 +1108,6 @@ pub fn recipe_args(auto: &[String], own: &[String]) -> Vec<String> {
     out
 }
 
-#[cfg(test)]
-mod recipe_args_tests {
-    use super::recipe_args;
-
-    fn v(s: &str) -> Vec<String> {
-        s.split_whitespace().map(str::to_string).collect()
-    }
-
-    #[test]
-    fn a_recipe_runs_its_own_command_without_the_automatic_sampling_and_cache() {
-        let auto = v("-m m.gguf -c 16384 --jinja -t 16 --cache-ram 26624 --temp 0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 1.5 --moe-expert-cache-inserts 1");
-        let own = v("--jinja -ngl 99 -cmoe -t 16 --moe-expert-cache-inserts 0");
-        assert_eq!(
-            recipe_args(&auto, &own),
-            v("-m m.gguf -c 16384 --jinja -ngl 99 -cmoe -t 16 --moe-expert-cache-inserts 0")
-        );
-        // a recipe that asks for a sampling value keeps the automatic one out and its own in
-        let own = v("--temp 0.6");
-        assert_eq!(
-            recipe_args(&v("--temp 0 --top-k 20 -c 8192"), &own),
-            v("-c 8192 --temp 0.6")
-        );
-    }
-}
-
 /// Add what FLE Studio needs to reach and follow the engine, unless the command sets it itself. `log_verbosity`: the engine
 /// knows `-lv` (llama.cpp logs its library lines at level 4, one above the default).
 fn finish(mut plan: Plan, log_verbosity: bool) -> R<Plan> {
@@ -1631,4 +1606,29 @@ pub fn profile_plan(i: &ProfileInput) -> R<Plan> {
 
 pub fn gib() -> i64 {
     GIB_I
+}
+
+#[cfg(test)]
+mod recipe_args_tests {
+    use super::recipe_args;
+
+    fn v(s: &str) -> Vec<String> {
+        s.split_whitespace().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn a_recipe_runs_its_own_command_without_the_automatic_sampling_and_cache() {
+        let auto = v("-m m.gguf -c 16384 --jinja -t 16 --cache-ram 26624 --temp 0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 1.5 --moe-expert-cache-inserts 1");
+        let own = v("--jinja -ngl 99 -cmoe -t 16 --moe-expert-cache-inserts 0");
+        assert_eq!(
+            recipe_args(&auto, &own),
+            v("-m m.gguf -c 16384 --jinja -ngl 99 -cmoe -t 16 --moe-expert-cache-inserts 0")
+        );
+        // a recipe that asks for a sampling value keeps the automatic one out and its own in
+        let own = v("--temp 0.6");
+        assert_eq!(
+            recipe_args(&v("--temp 0 --top-k 20 -c 8192"), &own),
+            v("-c 8192 --temp 0.6")
+        );
+    }
 }

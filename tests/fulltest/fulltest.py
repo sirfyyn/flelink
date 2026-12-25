@@ -53,7 +53,7 @@ def env_for(home: Path, extra: dict | None = None) -> dict:
         "FLE_HOME": str(home),
         "FLE_CONFIG": str(home / "config.toml"),
         "FLE_STUDIO_HOME": str(home),  # one folder for both; the split itself is tested in cli-studio-share
-        "FLE_NO_COUNT": "1",  # test folders are not installations (crates/flelink-core/src/count.rs)
+        "FLE_NO_COUNT": "1",  # versions up to 0.1.30 sent anonymous counts; test folders are not installations
     })
     for k in ("FLE_ENGINE", "FLE_UPSTREAM_ENGINE", "HF_TOKEN"):
         e.pop(k, None)

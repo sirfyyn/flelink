@@ -282,48 +282,6 @@ fn settle(limit: Duration, step: Duration, mut used: impl FnMut() -> Option<u64>
     }
 }
 
-#[cfg(test)]
-mod settle_tests {
-    use super::settle;
-    use std::time::Duration;
-
-    fn run(samples: &[Option<u64>], limit: Duration) -> usize {
-        let mut i = 0;
-        settle(limit, Duration::ZERO, || {
-            let v = samples.get(i).copied().unwrap_or(Some(0));
-            i += 1;
-            v
-        });
-        i
-    }
-
-    #[test]
-    fn it_waits_until_the_memory_stops_falling() {
-        let s = [
-            Some(30),
-            Some(30),
-            Some(20),
-            Some(5),
-            Some(5),
-            Some(5),
-            Some(5),
-            Some(99),
-        ];
-        assert_eq!(run(&s, Duration::from_secs(5)), 7);
-    }
-
-    #[test]
-    fn no_gpu_means_no_waiting() {
-        assert_eq!(run(&[None], Duration::from_secs(5)), 1);
-    }
-
-    #[test]
-    fn it_gives_up_at_the_limit() {
-        let s = [Some(9), Some(8), Some(7)];
-        assert_eq!(run(&s, Duration::ZERO), 1);
-    }
-}
-
 pub fn port_free(host: &str, port: i64) -> bool {
     let Ok(port) = u16::try_from(port) else {
         return false;
@@ -1470,4 +1428,46 @@ pub fn build(settings: &Map<String, Value>, model: &Model, o: &Options, h: &Host
         warnings,
         estimate,
     })
+}
+
+#[cfg(test)]
+mod settle_tests {
+    use super::settle;
+    use std::time::Duration;
+
+    fn run(samples: &[Option<u64>], limit: Duration) -> usize {
+        let mut i = 0;
+        settle(limit, Duration::ZERO, || {
+            let v = samples.get(i).copied().unwrap_or(Some(0));
+            i += 1;
+            v
+        });
+        i
+    }
+
+    #[test]
+    fn it_waits_until_the_memory_stops_falling() {
+        let s = [
+            Some(30),
+            Some(30),
+            Some(20),
+            Some(5),
+            Some(5),
+            Some(5),
+            Some(5),
+            Some(99),
+        ];
+        assert_eq!(run(&s, Duration::from_secs(5)), 7);
+    }
+
+    #[test]
+    fn no_gpu_means_no_waiting() {
+        assert_eq!(run(&[None], Duration::from_secs(5)), 1);
+    }
+
+    #[test]
+    fn it_gives_up_at_the_limit() {
+        let s = [Some(9), Some(8), Some(7)];
+        assert_eq!(run(&s, Duration::ZERO), 1);
+    }
 }

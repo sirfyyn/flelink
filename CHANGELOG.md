@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.1.31
+
+- **FLE Link reports nothing on its own any more.** The two anonymous counts (first start, first answer) are gone from
+  the program, with their code. What still goes out without a click: the update check on GitHub, the list of shared
+  measurements from flelink.run and the comparison of downloaded models with Hugging Face, each at most once a day and
+  all three off with one switch (Settings, Updates). They fetch something and carry nothing about you or your computer.
+- A measurement leaves the computer only when you press Share or run `flelink bench --share`. Paths of your own folders
+  are cut out of it before.
+
 ## 0.1.30 (2026-12-18)
 
 - **`flelink tune MODEL`** (decision 2289): finds the fastest start settings for a model on this computer and touches
