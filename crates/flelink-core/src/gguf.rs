@@ -1094,21 +1094,6 @@ pub fn py_json(v: &Json) -> String {
     out
 }
 
-#[cfg(test)]
-mod split_expert_tests {
-    use super::is_expert;
-
-    #[test]
-    fn the_split_layout_counts_as_experts() {
-        assert!(is_expert("blk.3.ffn_gate_exps.weight"));
-        assert!(is_expert("blk.3.ffn_down_exps_hot.weight"));
-        assert!(is_expert("blk.3.ffn_up_exps_cold.weight"));
-        // the lookup tables and the router are not experts
-        assert!(!is_expert("blk.3.ffn_exps_slot.weight"));
-        assert!(!is_expert("blk.3.ffn_gate_inp.weight"));
-    }
-}
-
 /// Whether a GGUF's `general.name` says anything: converters often write the folder they read from ("hf", "model",
 /// "merged", "output"), and Tess' files say "Hf" (13 Dec 2026). Then the file name is the better name.
 pub fn useful_name(name: &str) -> bool {
@@ -1181,5 +1166,20 @@ mod license_tests {
             license_of(&m(&[("general.license.name", "Swift Open License")])).as_deref(),
             Some("Swift Open License")
         );
+    }
+}
+
+#[cfg(test)]
+mod split_expert_tests {
+    use super::is_expert;
+
+    #[test]
+    fn the_split_layout_counts_as_experts() {
+        assert!(is_expert("blk.3.ffn_gate_exps.weight"));
+        assert!(is_expert("blk.3.ffn_down_exps_hot.weight"));
+        assert!(is_expert("blk.3.ffn_up_exps_cold.weight"));
+        // the lookup tables and the router are not experts
+        assert!(!is_expert("blk.3.ffn_exps_slot.weight"));
+        assert!(!is_expert("blk.3.ffn_gate_inp.weight"));
     }
 }

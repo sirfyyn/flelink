@@ -1210,33 +1210,6 @@ fn engine_updates(installed: &[&Value], releases: &Value) -> Vec<Value> {
     out
 }
 
-#[cfg(test)]
-mod engine_line_tests {
-    use super::*;
-
-    #[test]
-    fn each_installed_line_is_offered_the_newest_release_of_its_own() {
-        let e = |tag: &str| json!({"variant": "fle-cuda", "kind": "fle", "backend": "cuda", "tag": tag, "installed": 1.0});
-        let rels = json!([
-            {"tag_name": "v1.3.1"}, {"tag_name": "v1.3.0"}, {"tag_name": "v1.2.7"},
-            {"tag_name": "v1.2.6"}, {"tag_name": "v1.4.0", "draft": true}
-        ]);
-        let (a, b) = (e("v1.2.6"), e("v1.3.0"));
-        let out = engine_updates(&[&a, &b], &rels);
-        assert_eq!(out.len(), 2, "{out:?}");
-        let moe = out.iter().find(|x| x["line"] == "moe").unwrap();
-        assert_eq!(
-            (moe["installed"].as_str(), moe["latest"].as_str()),
-            (Some("v1.2.6"), Some("v1.2.7"))
-        );
-        let dense = out.iter().find(|x| x["line"] == "dense").unwrap();
-        assert_eq!(dense["latest"], "v1.3.1");
-        // only a moe build installed and no newer moe release: v1.3.x is not offered as its update
-        let only = engine_updates(&[&e("v1.2.7")], &rels);
-        assert!(only.is_empty(), "{only:?}");
-    }
-}
-
 /// Start this program again with the same arguments (no second browser tab). Unix replaces the process; Windows starts a
 /// new one a moment after this one has ended.
 pub fn restart() -> ! {
@@ -1740,5 +1713,32 @@ mod tests {
         let e = json!({"variant": "fle-cuda", "kind": "fle", "backend": "cuda", "tag": "v1.3.0", "installed": 1.0});
         let rels = json!([{"tag_name": "v2.0.0"}, {"tag_name": "v1.3.0"}]);
         assert!(engine_updates(&[&e], &rels).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod engine_line_tests {
+    use super::*;
+
+    #[test]
+    fn each_installed_line_is_offered_the_newest_release_of_its_own() {
+        let e = |tag: &str| json!({"variant": "fle-cuda", "kind": "fle", "backend": "cuda", "tag": tag, "installed": 1.0});
+        let rels = json!([
+            {"tag_name": "v1.3.1"}, {"tag_name": "v1.3.0"}, {"tag_name": "v1.2.7"},
+            {"tag_name": "v1.2.6"}, {"tag_name": "v1.4.0", "draft": true}
+        ]);
+        let (a, b) = (e("v1.2.6"), e("v1.3.0"));
+        let out = engine_updates(&[&a, &b], &rels);
+        assert_eq!(out.len(), 2, "{out:?}");
+        let moe = out.iter().find(|x| x["line"] == "moe").unwrap();
+        assert_eq!(
+            (moe["installed"].as_str(), moe["latest"].as_str()),
+            (Some("v1.2.6"), Some("v1.2.7"))
+        );
+        let dense = out.iter().find(|x| x["line"] == "dense").unwrap();
+        assert_eq!(dense["latest"], "v1.3.1");
+        // only a moe build installed and no newer moe release: v1.3.x is not offered as its update
+        let only = engine_updates(&[&e("v1.2.7")], &rels);
+        assert!(only.is_empty(), "{only:?}");
     }
 }
