@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  FLE_NO_COUNT: "1" # the runs must not show up in the install counts
+  FLE_NO_COUNT: "1" # versions up to 0.1.30 sent anonymous counts; the runs must not show up there
   QUESTION: "Name three capital cities in Europe."
 
 jobs:
