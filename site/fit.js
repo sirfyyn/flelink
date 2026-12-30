@@ -18,11 +18,24 @@
       requires: { ram_gib: 24, vram_gib: 12, vram_is_minimum: true } },
     { id: "kate-27b-dspine", title: "Kate 27B + DSpine", what: "Katy without the refusal direction, v2", size: 15475951648, draft: 1257892896, mmproj: 931146400, fle: true,
       requires: { ram_gib: 24, vram_gib: 12, vram_is_minimum: true } },
+    // Muse Glimmer 1.5 (FLE 2.2.0): Meta's dense 30B, both files from unsloth's repository, text only (no projector).
+    // `onRequest`: listed, but never the first suggestion here or on the card pages. The two Muse recipes say so themselves
+    // (`on_request`). The recipe of the fast Tess file below does not; there the program puts the accurate file first because it
+    // is bigger. It has the mark here so that no order of this list can change that.
+    { id: "muse-glimmer-1.5-30b", title: "Muse Glimmer 1.5 30B", what: "Meta's dense 30B for programming and agents, text only", size: 15678766368, draft: 1883991360,
+      fle: true, onRequest: true, requires: { ram_gib: 20, vram_gib: 23, vram_is_minimum: true } },
+    { id: "muse-glimmer-1.5-30b-nvfp4", title: "Muse Glimmer 1.5 30B, fast prompts", what: "the same model in NVFP4, for long prompts on a Blackwell card, text only", size: 16358746144, draft: 1883991360,
+      fle: true, onRequest: true, requires: { ram_gib: 20, vram_gib: 23, vram_is_minimum: true } },
     // Tess v2 (FLE 2.0, 20 Dec 2026): the recipes in the FLE v2.0.0 package (FastLocalExperts recipes/, the same ids as
     // Tess v1 had). `extra`: the n-gram (PLE) table, 40,960,920,384 bytes read from the disk, and the draft vocabulary.
     // `line01`: the models FLE 2.0 has no recipe for run through FLE Link 0.1.x, which the installer keeps as flelink-0.1.
     { id: "tess-35b-a3b", title: "Tess v2 35B-A3B (Qwen 4)", what: "Qwen 4 mixture of experts trained for agents, own draft head", size: 24640475328,
       draft: 2006806272, mmproj: 902822112, extra: 40961324978, fle: true, requires: { ram_gib: 32, vram_gib: 30, vram_is_minimum: true } },
+    // the fast file (FLE 2.2.0): the experts in 4-bit NVFP4, its own draft head. `extra`: the same table and vocabulary plus the
+    // window file with 4-bit matrices for decoding (660,618,912 bytes, on the card)
+    { id: "tess-35b-a3b-32gb-fast", title: "Tess v2 35B-A3B (Qwen 4), fast", what: "the fast file: coarser, needs Linux and a Blackwell card with 32 GB", size: 22157578240,
+      draft: 2006807872, mmproj: 902822112, extra: 41621943890, extraWhat: "for the n-gram table (on the disk, or in RAM when about 55 GB are free) and a small file with 4-bit matrices for decoding",
+      fle: true, onRequest: true, requires: { ram_gib: 32, vram_gib: 30, vram_is_minimum: true } },
     { id: "tess-35b-a3b-24gb", title: "Tess v2 35B-A3B (Qwen 4), 24 GB", what: "the smaller quant, everything on the card",
       size: 20461275328, draft: 2006806272, mmproj: 902822112, extra: 40961324978, fle: true, requires: { ram_gib: 32, vram_gib: 23 } },
     { id: "tess-35b-a3b-16gb", title: "Tess v2 35B-A3B (Qwen 4), 16 GB", what: "3-bit, part of the experts in RAM, draft head in the file",
@@ -66,14 +79,23 @@
       note: "16 GB, 55 of 66 layers on the card; an earlier measurement (FLE v1.3.0 source, Nov 2026), simulated on a 32 GB card in a Ryzen 9 9950X3D with 128 GB RAM; a slower CPU will be slower" },
     { id: "kate-27b-dspine", tok: 14.1, at: (m) => m.vendor === "nvidia" && m.gpu === 12 * GIB,
       note: "12 GB, 37 of 66 layers; an earlier measurement (FLE v1.3.0 source, Nov 2026), memory limited on a larger card to simulate the size" },
-    // Tess v2 on FLE 2.1.0 (release notes of FLE v2.1.0, 23 Dec 2026): agent tasks with 8k to 33k token prompts, temperature 1.0,
-    // three runs each in alternation with 2.0.4. llama.cpp with unsloth's quant: the same tasks and card, 18 to 23 Dec 2026.
-    { id: "tess-35b-a3b", tok: 360, at: (m) => m.vendor === "nvidia" && m.gpu >= 30 * GIB,
-      note: "FLE 2.1.0 through this recipe on one 32 GB RTX PRO 4500 with 128 GB RAM, Linux: 24 agent tasks, temperature 1.0, 3 runs, 23 Dec 2026; llama.cpp with unsloth's UD-Q4_K_XL 191 on the same card and tasks (18 to 19 Dec)" },
-    { id: "tess-35b-a3b-24gb", tok: 357, at: (m) => m.vendor === "nvidia" && m.gpu >= 23 * GIB && m.gpu < 30 * GIB,
-      note: "24 GB simulated on a 32 GB card (RTX PRO 4500 limited to 24,564 MiB; we have no real 24 GB card), Linux, FLE 2.1.0, 23 Dec 2026; 342 with another 1 GB taken for a desktop; llama.cpp with unsloth's UD-IQ4_XS 202" },
-    { id: "tess-35b-a3b-16gb", tok: 131, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
-      note: "16 GB RTX PRO 2000 on PCIe x4 with 128 GB RAM, part of the experts in RAM, Linux: 16 agent tasks, temperature 1.0, 3 runs, FLE 2.1.0, 23 Dec 2026; llama.cpp with unsloth's UD-Q2_K_XL 63.7 on the same card" },
+    // Muse Glimmer 1.5 on FLE 2.2.0 (README and release notes of v2.2.0, 26 Dec 2026).
+    { id: "muse-glimmer-1.5-30b", tok: 126, at: (m) => m.vendor === "nvidia" && m.gpu >= 30 * GIB,
+      note: "FLE 2.2.0 (pre-release build) on one 32 GB RTX PRO 4500 with 128 GB RAM, Linux, text only, thinking set to high: 24 agent tasks, temperature 1.0, 2 runs, 26 Dec 2026; prompts at 1,927 tok/s" },
+    { id: "muse-glimmer-1.5-30b-nvfp4", tok: 123, at: (m) => m.vendor === "nvidia" && m.gpu >= 30 * GIB,
+      note: "the same build, card and tasks, 26 Dec 2026; prompts at 3,180 tok/s" },
+    // Tess v2 on FLE 2.2.0. 32 GB: the table of the release notes, one series on 28 Dec 2026 (24 agent tasks with 8k to 33k token
+    // prompts, temperature 1.0, answers of up to 300 tokens, thinking on, two runs of 3 seeds) with llama.cpp and Basalt in the same
+    // evening. 24 and 16 GB: another test (up to 600 tokens, thinking off), so do not compare them with the 32 GB numbers.
+    // 16 GB: a real RTX PRO 2000, 16 tasks of up to 18k tokens, 27 Dec 2026. The fast file's number needs its n-gram table in RAM, so it is shown for 128 GB only.
+    { id: "tess-35b-a3b", tok: 340, at: (m) => m.vendor === "nvidia" && m.gpu >= 30 * GIB,
+      note: "FLE 2.2.0 through this recipe on one 32 GB RTX PRO 4500 with 128 GB RAM, Linux: 24 agent tasks, answers of up to 300 tokens, temperature 1.0, 2 runs of 3 seeds, 28 Dec 2026; llama.cpp b13753 with unsloth's UD-Q4_K_XL and its best of 14 settings 198 on the same card and tasks, the same evening" },
+    { id: "tess-35b-a3b-32gb-fast", tok: 508, at: (m) => m.vendor === "nvidia" && m.gpu >= 30 * GIB && m.ram >= 120 * GIB,
+      note: "the same card, tasks and evening, FLE 2.2.0, with the n-gram table in RAM (about 55 GB of free memory); coarser than the accurate file" },
+    { id: "tess-35b-a3b-24gb", tok: 407, at: (m) => m.vendor === "nvidia" && m.gpu >= 23 * GIB && m.gpu < 30 * GIB,
+      note: "24 GB simulated on a 32 GB card (RTX PRO 4500 limited to 24,564 MiB; we have no real 24 GB card), Linux, FLE 2.2.0, 26 Dec 2026; with another 1 GB taken for a desktop 372" },
+    { id: "tess-35b-a3b-16gb", tok: 141, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,
+      note: "16 GB RTX PRO 2000 on PCIe x4 with 128 GB RAM, part of the experts in RAM, Linux: 16 agent tasks, answers of up to 600 tokens, thinking off, temperature 1.0, two runs of 3 seeds, FLE 2.2.0, 27 Dec 2026" },
     // Qwen 4 ganz auf 16 GB, recipe notes (qwen4-35b-a3b-ista, swift-qwen4-35b-a3b): FLE v1.5.0, 12 agent tasks without
     // thinking, temperature 1.0, 4 runs each, A-B-B-A ISTA against Swift on 12 Dec; ISTA 124.6 against Tess on 11 Dec.
     { id: "qwen4-35b-a3b-ista", tok: 123.5, at: (m) => m.vendor === "nvidia" && m.gpu === 16 * GIB,

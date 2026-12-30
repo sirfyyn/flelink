@@ -80,6 +80,21 @@ test("FLE recipes need an NVIDIA card; measured speeds only on the measured mach
   assert.equal(speed("swift-qwen4-35b-a3b", nvidia(16, 128)).tok, 120.0);
 });
 
+test("the models offered on request: they fit where the recipe says, and carry the mark that keeps them from being suggested first", () => {
+  assert.deepEqual(MODELS.filter((m) => m.onRequest).map((m) => m.id),
+    ["muse-glimmer-1.5-30b", "muse-glimmer-1.5-30b-nvfp4", "tess-35b-a3b-32gb-fast"]);
+  for (const id of ["muse-glimmer-1.5-30b", "muse-glimmer-1.5-30b-nvfp4"]) {
+    assert.equal(fitRecipe(model(id), nvidia(24, 32)), "fits");
+    assert.equal(fitRecipe(model(id), nvidia(16, 128)), "too big"); // vram_is_minimum
+    assert.equal(speed(id, nvidia(24, 128)), null); // measured on 32 GB only
+  }
+  const fast = "tess-35b-a3b-32gb-fast";
+  assert.equal(fitRecipe(model(fast), nvidia(32, 64)), "fits");
+  assert.equal(fitRecipe(model(fast), nvidia(24, 128)), "too big");
+  assert.equal(speed(fast, nvidia(32, 128)).tok, 508);
+  assert.equal(speed(fast, nvidia(32, 32)), null); // measured with the n-gram table in RAM
+});
+
 test("any GGUF: the Studio's rule (crates/flelink-api/src/catalog.rs fit_tests)", () => {
   const { fitAny } = fit;
   // an 8 GB Mac: its Metal limit is 0.67 of the memory (5,755,256,176 bytes in the Rust test)

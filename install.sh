@@ -30,12 +30,12 @@ Options:
   -h, --help          this text
 
 Environment: FLE_BIN_DIR, FLE_REPO (default sirfyyn/flelink), FLE_URL_BASE (default: the latest release),
-FLE_NO_MODIFY_PATH=1, FLE_LINE (1 or 2), FLE2_TAG (default v2.1.0), FLE2_REPO, FLE_DATA_DIR (default ~/.local/share/fle)
+FLE_NO_MODIFY_PATH=1, FLE_LINE (1 or 2), FLE2_TAG (default v2.2.0), FLE2_REPO, FLE_DATA_DIR (default ~/.local/share/fle)
 HELP
 }
 
 # the FLE 2.0 release this installer puts in place: raised with every FLE release
-FLE2_TAG="${FLE2_TAG:-v2.1.0}"
+FLE2_TAG="${FLE2_TAG:-v2.2.0}"
 FLE2_REPO="${FLE2_REPO:-sirfyyn/FastLocalExperts}"
 FLE2_DRIVER_MIN=580
 LINE="${FLE_LINE:-auto}"
@@ -298,10 +298,11 @@ fi
 
 printf '\nDone. Start with:\n'
 if [ "$LINE" = 2 ]; then
-  printf '  flelink run tess-35b-a3b         Tess v2 on a 32 GB card (24 GB: tess-35b-a3b-24gb, 16 GB: tess-35b-a3b-16gb)\n'
-  printf '  flelink                          the terminal interface\n'
-  printf '  fle-status                       what the engine does, while it runs\n'
-  [ -e "$BIN_DIR/flelink-0.1" ] && printf '  flelink-0.1                      FLE Link 0.1.x: Rin, DeepSeek V4.1 Flash, Katy, Tess v1\n'
+  printf '  flelink run tess-35b-a3b             Tess v2 on a 32 GB card (24 GB: tess-35b-a3b-24gb, 16 GB: tess-35b-a3b-16gb)\n'
+  printf '  flelink run tess-35b-a3b-32gb-fast   Tess v2 on a 32 GB Blackwell card, faster and coarser\n'
+  printf '  flelink                              the terminal interface\n'
+  printf '  fle-status                           what the engine does, while it runs\n'
+  [ -e "$BIN_DIR/flelink-0.1" ] && printf '  flelink-0.1                          FLE Link 0.1.x: Rin, DeepSeek V4.1 Flash, Katy, Tess v1\n'
 else
 printf '  flelink          the terminal interface (first run sets everything up)\n'
 printf '  flelink studio   the browser interface\n'

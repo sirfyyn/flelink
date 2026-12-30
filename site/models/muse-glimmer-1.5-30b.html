@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Run Muse Glimmer 1.5 30B on a 24 or 32 GB GPU · FLE</title>
+<meta name="description" content="Muse Glimmer 1.5 30B by Meta, text only, with FLE: 126 tokens/s on a 32 GB card, long prompts at 3,180 tokens/s. From 24 GB. One command.">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://flelink.run/models/muse-glimmer-1.5-30b.html">
+<link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml"><link rel="icon" href="../favicon-32.png?v=2" type="image/png" sizes="32x32"><link rel="icon" href="../favicon-64.png?v=2" type="image/png" sizes="64x64">
+<meta property="og:title" content="Run Muse Glimmer 1.5 30B on a 24 or 32 GB GPU · FLE">
+<meta property="og:description" content="Muse Glimmer 1.5 30B by Meta, text only, with FLE: 126 tokens/s on a 32 GB card, long prompts at 3,180 tokens/s. From 24 GB. One command.">
+<meta property="og:url" content="https://flelink.run/models/muse-glimmer-1.5-30b.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="FLE">
+<meta property="og:image" content="https://flelink.run/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://flelink.run/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Run Muse Glimmer 1.5 30B on a 24 or 32 GB GPU","description":"Muse Glimmer 1.5 30B by Meta, text only, with FLE: 126 tokens/s on a 32 GB card, long prompts at 3,180 tokens/s. From 24 GB. One command.","url":"https://flelink.run/models/muse-glimmer-1.5-30b.html","inLanguage":"en","author":{"@type":"Person","name":"Max Bitzer","url":"https://sirfyyn.de/"},"about":{"@type":"SoftwareApplication","name":"FLE","url":"https://flelink.run/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FLE","item":"https://flelink.run/"},{"@type":"ListItem","position":2,"name":"Models","item":"https://flelink.run/models/"},{"@type":"ListItem","position":3,"name":"Muse Glimmer 1.5 30B","item":"https://flelink.run/models/muse-glimmer-1.5-30b.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css?v=15">
+</head>
+<body>
+<header class="top"><div class="wrap top-in">
+  <a class="brand" href="../" aria-label="FLE home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b></span></a>
+  <nav class="top-nav" aria-label="Main"><a href="../models/">Models</a><a href="../gpu/">Your card</a><a class="btn ghost" href="../#install">Install</a></nav>
+</div></header>
+<main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a> / <a href="./">Models</a></p>
+<h1>Run Muse Glimmer 1.5 30B on a 24 or 32 GB GPU</h1>
+<p>Muse Glimmer 1.5 is Meta's dense 30B model for programming and agents. FLE 2.2 runs it from unsloth's GGUF files with Meta's DFlash-2 draft head in NVFP4. There are two recipes: <code>muse-glimmer-1.5-30b</code> with unsloth's UD-IQ4_XS quant for everyday use, and <code>muse-glimmer-1.5-30b-nvfp4</code> for long prompts on Blackwell cards, with Meta's own NVFP4 version (trained for 4 bits, converted by unsloth). Both are text only. We publish no model files of our own for it.</p>
+<div class="cmd"><code>fle run muse-glimmer-1.5-30b</code></div>
+<div class="cmd"><code>fle run muse-glimmer-1.5-30b-nvfp4</code></div>
+<h2>What you need</h2>
+<p>One NVIDIA card with 24 GB or more, 20 GB of RAM and FLE 2.2. All layers run on the card, with 64k tokens of context on 24 GB and 128k on 32 GB; we simulated 24 GB on a 32 GB card. FLE Link downloads 17.6 GB for the first recipe and 18.2 GB for the NVFP4 one, the draft head included.</p>
+<h2>Measured speed</h2>
+<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">Recipe</th><th scope="col">Decode</th><th scope="col">Measured on</th></tr></thead><tbody>
+<tr><th scope="row">Muse Glimmer 1.5 30B<small>Meta's dense 30B for programming and agents, text only</small></th><td><b>126</b> tok/s</td><td>FLE 2.2.0 (pre-release build) on one 32 GB RTX PRO 4500 with 128 GB RAM, Linux, text only, thinking set to high: 24 agent tasks, temperature 1.0, 2 runs, 26 Dec 2026; prompts at 1,927 tok/s</td></tr>
+<tr><th scope="row">Muse Glimmer 1.5 30B, fast prompts<small>the same model in NVFP4, for long prompts on a Blackwell card, text only</small></th><td><b>123</b> tok/s</td><td>the same build, card and tasks, 26 Dec 2026; prompts at 3,180 tok/s</td></tr>
+</tbody></table></div>
+<h2>Does Muse Glimmer 1.5 30B fit my card?</h2>
+<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">Graphics</th><th scope="col">32 GB RAM</th><th scope="col">64 GB RAM</th><th scope="col">128 GB RAM</th></tr></thead><tbody>
+<tr><th scope="row"><a href="../gpu/12gb.html">12 GB NVIDIA card</a></th><td><span class="v v-big">too big</span></td><td><span class="v v-big">too big</span></td><td><span class="v v-big">too big</span></td></tr>
+<tr><th scope="row"><a href="../gpu/16gb.html">16 GB NVIDIA card</a></th><td><span class="v v-big">too big</span></td><td><span class="v v-big">too big</span></td><td><span class="v v-big">too big</span></td></tr>
+<tr><th scope="row"><a href="../gpu/24gb.html">24 GB NVIDIA card</a></th><td><span class="v v-fits">fits</span></td><td><span class="v v-fits">fits</span></td><td><span class="v v-fits">fits</span></td></tr>
+<tr><th scope="row"><a href="../gpu/32gb.html">32 GB NVIDIA card</a></th><td><span class="v v-fits">fits</span></td><td><span class="v v-fits">fits</span></td><td><span class="v v-fits">fits</span></td></tr>
+<tr><th scope="row">Apple Silicon Mac</th><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td></tr>
+<tr><th scope="row">No GPU</th><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td></tr>
+</tbody></table></div>
+<p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size 16 GiB including the draft model.</p>
+<h2>Does Muse Glimmer 1.5 30B, fast prompts fit my card?</h2>
+<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">Graphics</th><th scope="col">32 GB RAM</th><th scope="col">64 GB RAM</th><th scope="col">128 GB RAM</th></tr></thead><tbody>
+<tr><th scope="row"><a href="../gpu/12gb.html">12 GB NVIDIA card</a></th><td><span class="v v-big">too big</span></td><td><span class="v v-big">too big</span></td><td><span class="v v-big">too big</span></td></tr>
+<tr><th scope="row"><a href="../gpu/16gb.html">16 GB NVIDIA card</a></th><td><span class="v v-big">too big</span></td><td><span class="v v-big">too big</span></td><td><span class="v v-big">too big</span></td></tr>
+<tr><th scope="row"><a href="../gpu/24gb.html">24 GB NVIDIA card</a></th><td><span class="v v-fits">fits</span></td><td><span class="v v-fits">fits</span></td><td><span class="v v-fits">fits</span></td></tr>
+<tr><th scope="row"><a href="../gpu/32gb.html">32 GB NVIDIA card</a></th><td><span class="v v-fits">fits</span></td><td><span class="v v-fits">fits</span></td><td><span class="v v-fits">fits</span></td></tr>
+<tr><th scope="row">Apple Silicon Mac</th><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td></tr>
+<tr><th scope="row">No GPU</th><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td><td><span class="v v-none">no engine</span></td></tr>
+</tbody></table></div>
+<p class="fine">"no engine": this recipe needs the FLE engine, which has an NVIDIA CUDA build only. File size 17 GiB including the draft model.</p>
+<p class="fine">The verdicts are the rule FLE Link applies before it downloads anything (<a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">the rules in full</a>). A speed is shown only for the hardware it was measured on.</p>
+<h2>The two recipes compared</h2>
+<div class="fit-scroll"><table class="fit-table"><thead><tr><th scope="col">One RTX PRO 4500 (32 GB), Linux, thinking set to high</th><th scope="col">UD-IQ4_XS</th><th scope="col">NVFP4</th></tr></thead><tbody>
+<tr><th scope="row">Prompt reading on 24 agent tasks</th><td>1,927 tok/s</td><td><b>3,180</b> tok/s</td></tr>
+<tr><th scope="row">Decode on the same tasks<small>temperature 1.0, 2 runs</small></th><td>126 tok/s</td><td>123 tok/s</td></tr>
+<tr><th scope="row">100 LiveCodeBench tasks solved<small>temperature 0</small></th><td>81</td><td>81</td></tr>
+<tr><th scope="row">Tokens per LiveCodeBench task</th><td>10,262</td><td>9,892</td></tr>
+<tr><th scope="row">Decode on the LiveCodeBench tasks</th><td>149 tok/s</td><td>140 tok/s</td></tr>
+</tbody></table></div>
+<p class="fine">The LiveCodeBench numbers for UD-IQ4_XS were measured on a development build (FLE 2.1 with the Muse patch), those for NVFP4 on the FLE 2.2 pre-release build. Each file solved 6 tasks that the other did not. The 100 tasks are drawn at random from LiveCodeBench v6 (January to April 2025) and scored in our own sandbox, so do not compare the numbers with published scores.</p>
+<h2>Muse or Kate?</h2>
+<p><a href="kate-27b.html">Kate v2</a>, our dense 27B model, solved 62 of the same 100 tasks with the same limit of 36,864 tokens per answer, thinking included. The gap comes mostly from the length of its reasoning: Kate ran out of tokens on 31 tasks and Muse (UD-IQ4_XS) on 7. On the 69 tasks both finished, each solved 62. With its thinking capped at 8,000 tokens Kate solved 73. Both Kate runs are from November 2026 on older engines, and newer engines change its output slightly, so read the gaps as approximate.</p>
+<p>Kate stays ahead elsewhere. In a small tool-choice test of our own, whose expected answers come from Kate's predecessor and so suit Kate, Kate got 23 of 40 right at temperature 1 (26 at temperature 0, both on older engines) and Muse with thinking on high 14 to 15 (on a development build). On the same 24 agent tasks on 26 December 2026, Kate with thinking off decoded 185 tok/s (our own production settings on an older engine, not the recipe) and Muse at its lowest thinking level 151. With thinking on, on the LiveCodeBench tasks, Muse was the faster one: 149 against 107 tok/s, Kate on the older engine.</p>
+<h2>Good to know</h2>
+<ul><li>Take the NVFP4 recipe for long prompts on a Blackwell card, otherwise the first one. FLE Link lists both, but does not suggest them first.</li><li>Both recipes are text only: images are not supported.</li><li>Thinking is set to <code>high</code>; Meta's own default, <code>xhigh</code>, thinks longer. For shorter thinking send <code>"reasoning_effort": "low"</code> with the request.</li><li>We measured on one Blackwell card on Linux. Other cards, a real 24 GB card and Windows are not tested.</li><li>Licence of the model: Apache-2.0. Meta also publishes a usage policy, see its model page.</li></ul>
+<h2>Sources</h2>
+<ul><li><a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B">Muse Glimmer 1.5 30B by Meta on Hugging Face</a></li><li><a href="https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF">The GGUF files by unsloth</a></li><li><a href="https://github.com/sirfyyn/FastLocalExperts/releases/tag/v2.2.0">FLE 2.2.0, the release notes</a></li><li><a href="https://github.com/sirfyyn/FastLocalExperts">The FLE engine</a></li></ul>
+<h2>Install FLE</h2>
+<div class="cmd"><code>curl -fsSL https://flelink.run/install.sh | sh</code></div>
+<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. On Linux and Windows with an NVIDIA card one package: the engine, FLE Link and a status monitor; on a Mac and without an NVIDIA card, FLE Link 0.1.x with llama.cpp. Open source, MIT. No account, no tracking. <a href="../">What FLE does →</a></p>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b></span></div>
+  <nav aria-label="Links"><a href="../">FLE</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/FastLocalExperts">Source</a><a href="https://sirfyyn.de/en/#newsletter">Weekly email</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
+  <nav aria-label="Legal"><a href="../impressum.html">Impressum</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../datenschutz.html">Datenschutz</a></nav>
+  <p class="fine">MIT licence · no cookies, no third-party trackers · © 2026 Max Bitzer</p>
+</div></footer>
+</body>
+</html>

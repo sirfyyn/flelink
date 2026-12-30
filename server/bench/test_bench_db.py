@@ -48,6 +48,55 @@ class Clean(unittest.TestCase):
                 bench_db.clean(bad)
 
 
+    def test_nothing_unchecked_gets_in(self):
+        def at(path, v):
+            r = json.loads(json.dumps(record()))
+            t = r
+            for p in path[:-1]:
+                t = t.setdefault(p, {})
+            t[path[-1]] = v
+            return r
+        for path, v in (
+            (["results", "decode_min_tps"], float("nan")), (["results", "decode_tps"], float("inf")),
+            (["results", "decode_tps"], 10**400), (["results", "decode_tps"], True), (["results", "runs"], 2.5),
+            (["hardware", "gpus"], 5), (["hardware", "gpus"], [7]), (["hardware", "gpus"], [{"name": 7}]),
+            (["hardware", "gpus"], [{"name": "RTX 4090", "vram_gib": "24"}]), (["hardware"], []), (["results"], None),
+            (["model", "name"], "me@example.org"), (["model", "name"], "x" * 10000), (["model", "name"], "a\nb"),
+            (["model", "type_share"], {"Q4_K": "all"}), (["model", "sha256"], "nope"),
+            (["settings", "args"], ["-md", "/data/me/m.gguf"]), (["settings", "args"], ["-md", "C:\\models\\m.gguf"]),
+            (["settings", "args"], ["--api-key", "x"]), (["settings", "args"], "--jinja"), (["date"], "1999-01-01"),
+            (["results", "knowledge"], {"n": 48, "correct": None}), (["results", "knowledge"], {"n": 48, "correct": 4, "ci95": 1}),
+        ):
+            with self.assertRaises(bench_db.Refused, msg=f"{path} {str(v)[:40]}"):
+                bench_db.clean(at(path, v))
+        for path, v in (
+            (["hardware", "cpu"], "Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz"), (["hardware", "gpus"], [{"name": "NVIDIA GeForce RTX 3060/PCIe/SSE2"}]),
+            (["settings", "args"], ["--image-max-tokens", "1024", "-otd", "^output\\.weight$=CPU", "-t", "{physical_cores}"]),
+        ):
+            bench_db.clean(at(path, v))
+        c = bench_db.clean(at(["hardware", "gpus"], [{"name": "RTX 4090", "hostname": "my-pc"}]))
+        self.assertEqual(c["hardware"]["gpus"], [{"name": "RTX 4090"}])
+        self.assertNotIn("mail", bench_db.clean(at(["results", "knowledge"], {"n": 4, "correct": 4, "mail": "x"}))["results"]["knowledge"])
+
+
+class Publish(unittest.TestCase):
+    def test_one_bad_file_does_not_stop_the_others(self):
+        with tempfile.TemporaryDirectory() as d:
+            records = Path(d) / "records"
+            records.mkdir()
+            good = dict(bench_db.clean(record()), id="20261217-00000001", received="2026-12-17")
+            good["model"]["name"] = "=1+1"
+            (records / "20261217-00000001.json").write_text(json.dumps(good))
+            (records / "20261217-00000002.json").write_text(json.dumps(good).replace("77.6", "NaN"))
+            (records / "20261217-00000003.json").write_text(json.dumps(dict(good, hardware={"gpus": 5})))
+            (records / "20261217-00000004.json").write_text("[1]")
+            out = Path(d) / "public"
+            bench_db.publish(type("A", (), {"dir": d, "out": str(out)}))
+            doc = json.loads((out / "bench.json").read_text())
+            self.assertEqual([r["id"] for r in doc["records"]], ["20261217-00000001"])
+            self.assertIn("'=1+1", (out / "bench.csv").read_text())
+
+
 class Roundtrip(unittest.TestCase):
     def test_receive_then_publish(self):
         with tempfile.TemporaryDirectory() as d:
