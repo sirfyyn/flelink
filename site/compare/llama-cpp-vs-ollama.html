@@ -21,7 +21,7 @@
 </head>
 <body>
 <header class="top"><div class="wrap top-in">
-  <a class="brand" href="../" aria-label="FLE home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> 2.0</span></a>
+  <a class="brand" href="../" aria-label="FLE home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b></span></a>
   <nav class="top-nav" aria-label="Main"><a href="../models/">Models</a><a href="../gpu/">Your card</a><a class="btn ghost" href="../#install">Install</a></nav>
 </div></header>
 <main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a></p>
@@ -40,19 +40,19 @@
 <tr><th scope="row">Licence</th><td>MIT</td><td>MIT</td><td>MIT</td></tr>
 </tbody></table></div>
 <h2>What runs underneath</h2>
-<p>FLE 2.0 is one package: the FLE engine, the FLE Link app and a status monitor. The FLE engine is built on llama.cpp: upstream llama.cpp v1.1.0 plus our changes. It needs an NVIDIA card (CUDA); on a Mac (Metal) and on a machine without a GPU, FLE runs plain llama.cpp. Your own llama-server compatible build works too. DeepSeek V4.1 Flash and Rin run on the older 1.2 line of the engine, which keeps the experts in RAM and comes along in the package.</p>
+<p>FLE is one package: the FLE engine, the FLE Link app and a status monitor. The FLE engine is built on llama.cpp: upstream llama.cpp v1.1.0 plus our changes. It needs an NVIDIA card (CUDA); on a Mac (Metal) and on a machine without a GPU, FLE runs plain llama.cpp. Your own llama-server compatible build works too. DeepSeek V4.1 Flash and Rin run on the older 1.2 line of the engine, which keeps the experts in RAM and comes along in the package.</p>
 <h2>Which one to pick</h2>
 <ul><li><b>llama.cpp</b> if you want every switch and the newest model support first. The FLE engine builds on it.</li><li><b>Ollama</b> if you want a large model library, a desktop app on a Mac or Windows PC and the many tools that already talk to it.</li><li><b>FLE</b> if you want one command that brings settings someone measured, a mixture-of-experts model far bigger than your card, or a draft model set up for you. Looking for an Ollama alternative but keeping your downloads? FLE Link finds the models Ollama and LM Studio already stored.</li></ul>
 <h2>Speed: what we measured, and what not</h2>
 <p>Kate, a 27B model with the DSpine draft head, writes <b>174 tokens/s</b>. Measured on engine FLE v1.4.1 with the recipe of 2 Dec 2026 (KV f16, 64k context), a 32 GB card and 128 GB RAM: agent tasks, temperature 1.0, 23 tasks, 4 runs each. We have not measured Ollama, and our last comparison with llama.cpp (6 Oct 2026) is older than llama.cpp v1.0, which has since gained <code>--fit</code>, a MoE cache and DSpark and DFlash drafts. So this page shows no head-to-head numbers. <a href="../models/">Every measured model →</a></p>
 <h2>Sources</h2>
 <ul><li><b>llama.cpp</b>: <a href="https://github.com/ggml-org/llama.cpp/blob/v1.1.0/README.md">README</a> · <a href="https://github.com/ggml-org/llama.cpp/blob/v1.1.0/tools/server/README.md">server options and API</a> · <a href="https://github.com/ggml-org/llama.cpp/blob/v1.1.0/docs/speculative.md">speculative decoding</a> · <a href="https://github.com/ggml-org/llama.cpp/blob/v1.1.0/docs/moe-cache.md">MoE cache</a> · <a href="https://github.com/ggml-org/llama.cpp/blob/master/docs/install.md">install</a></li><li><b>Ollama</b>: <a href="https://github.com/ollama/ollama/blob/v0.40.19/README.md">README</a> · <a href="https://github.com/ollama/ollama/blob/v0.40.19/docs/import.mdx">importing a GGUF</a> · <a href="https://github.com/ollama/ollama/blob/v0.40.19/docs/api/openai-compatibility.mdx">OpenAI compatibility</a> · <a href="https://github.com/ollama/ollama/blob/v0.40.19/docs/api/anthropic-compatibility.mdx">Anthropic compatibility</a> · <a href="https://github.com/ollama/ollama/blob/v0.40.19/docs/modelfile.mdx">Modelfile (draft_num_predict)</a> · <a href="https://github.com/ollama/ollama/blob/v0.40.19/docs/context-length.mdx">context length</a> · <a href="https://github.com/ollama/ollama/blob/v0.40.19/docs/faq.mdx">FAQ (CPU/GPU split)</a></li><li><b>FLE Link</b>: <a href="https://github.com/sirfyyn/flelink/blob/main/README.md">README</a> · <a href="https://github.com/sirfyyn/flelink/blob/main/docs/HOW-IT-WORKS.md">how it works</a> · <a href="https://github.com/sirfyyn/flelink/blob/main/docs/RECIPES.md">recipes</a> · <a href="https://github.com/sirfyyn/flelink/blob/main/CHANGELOG.md">changelog</a></li></ul>
-<h2>Install FLE 2.0</h2>
+<h2>Install FLE</h2>
 <div class="cmd"><code>curl -fsSL https://flelink.run/install.sh | sh</code></div>
-<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. On Linux and Windows with an NVIDIA card one package: the engine, FLE Link and a status monitor; on a Mac and without an NVIDIA card, FLE Link 0.1.x with llama.cpp. Open source, MIT. No account, no tracking: an anonymous count of installs and first answers. <a href="../">What FLE does →</a></p>
+<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. On Linux and Windows with an NVIDIA card one package: the engine, FLE Link and a status monitor; on a Mac and without an NVIDIA card, FLE Link 0.1.x with llama.cpp. Open source, MIT. No account, no tracking. <a href="../">What FLE does →</a></p>
 </main>
 <footer class="foot"><div class="wrap foot-in">
-  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> 2.0</span></div>
+  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b></span></div>
   <nav aria-label="Links"><a href="../">FLE</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/FastLocalExperts">Source</a><a href="https://sirfyyn.de/en/#newsletter">Weekly email</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
   <nav aria-label="Legal"><a href="../impressum.html">Impressum</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../datenschutz.html">Datenschutz</a></nav>
   <p class="fine">MIT licence · no cookies, no third-party trackers · © 2026 Max Bitzer</p>

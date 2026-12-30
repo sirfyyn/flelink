@@ -1,4 +1,4 @@
-# FLE 2.0
+# FLE
 
 > FLE runs big local AI models in one command. On Linux and Windows with an NVIDIA card, version 2.0 ships the FLE
 > engine (a llama.cpp fork), the FLE Link app (terminal and browser interface) and a status monitor as one package; on a
@@ -6,11 +6,12 @@
 > machine, downloads a model that fits, picks the settings and serves an OpenAI- and Anthropic-compatible API. Open source
 > (MIT), no account, no tracking.
 
-Measured on one 32 GB GPU with 128 GB RAM: Tess v2 (Qwen 4 35B-A3B) at 360 tokens per second with FLE 2.1, 1.9 times
-llama.cpp with unsloth's quant of the same size (357 on 24 GB, 131 on a 16 GB card), Kate 27B at 177.7 with FLE 2.0,
-and DeepSeek V4.1 Flash (763 billion parameters, 2-bit GGUF) at about 50 tokens per second with FLE v1.2.5 (120 GB of
+Measured on one 32 GB GPU with 128 GB RAM: Tess v2 (Qwen 4 35B-A3B) at 340 tokens per second with FLE 2.2 and 508 with a
+second, coarser file (Linux, Blackwell card), against 198 for llama.cpp b13753 with unsloth's quant of the same card class (28 Dec 2026);
+in another test 407 with the memory limited to 24 GB and 141 on a 16 GB card, Muse Glimmer 1.5 30B (text only) at 126 with FLE 2.2,
+Kate 27B at 177.7 with FLE 2.0, and DeepSeek V4.1 Flash (763 billion parameters, 2-bit GGUF) at about 50 with FLE v1.2.5 (120 GB of
 the RAM for the model, 8 GB left to the system). DeepSeek V4.1 Flash, Rin and Katy run on the 1.2 line of the engine
-through FLE Link 0.1.x, which the installer keeps beside FLE 2.0 as `flelink-0.1`. The measurements and how they were
+through FLE Link 0.1.x, which the installer keeps beside FLE 2 as `flelink-0.1`. The measurements and how they were
 taken are on https://flelink.run/models/ and https://sirfyyn.de/en/fle/.
 
 Install:
@@ -21,13 +22,15 @@ Install:
 Run a recipe:
 
     fle run tess-35b-a3b
+    fle run tess-35b-a3b-32gb-fast              (faster and coarser: Linux, Blackwell card with 32 GB)
+    fle run muse-glimmer-1.5-30b                (text only, from 24 GB)
     flelink-0.1 run rin-deepseek-v41-dspark     (models of the 1.x engines)
 
 `flelink` still works as a second name for `fle`.
 
 ## Pages
 
-- [FLE](https://flelink.run/): FLE 2.0 in one package (engine, FLE Link, monitor), the install command, the first run uncut, which model fits which card, the speed comparison, what happens when things break
+- [FLE](https://flelink.run/): FLE in one package (engine, FLE Link, monitor), the install command, the first run uncut, which model fits which card, the speed comparison, what happens when things break
 - [Open Weights](https://flelink.run/models/): every model in the catalog with its size, measured speed and command
 - [Your card](https://flelink.run/gpu/): which models fit a 12, 16, 24 or 32 GB NVIDIA card
 - [llama.cpp vs Ollama vs FLE](https://flelink.run/compare/llama-cpp-vs-ollama.html): the three compared from their own docs

@@ -21,7 +21,7 @@
 </head>
 <body>
 <header class="top"><div class="wrap top-in">
-  <a class="brand" href="../" aria-label="FLE home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b> 2.0</span></a>
+  <a class="brand" href="../" aria-label="FLE home"><img src="../logo-mark.svg" alt="" width="34" height="34"><span><b>FLE</b></span></a>
   <nav class="top-nav" aria-label="Main"><a href="../models/">Models</a><a href="../gpu/">Your card</a><a class="btn ghost" href="../#install">Install</a></nav>
 </div></header>
 <main class="wrap legal doc"><p class="crumb"><a href="../">FLE</a> / <a href="./">Models</a></p>
@@ -50,12 +50,12 @@
 <ul><li>On the same file and the same 32 GB card the FLE engine decoded at 91 tokens/s, Strata at 74 and llama.cpp at 36 (median over six tasks, 6 Oct 2026).</li><li>The 91 tokens/s were measured with the engine's MTP draft head started by hand; <code>fle run</code> starts the model without the head so far.</li></ul>
 <h2>Sources</h2>
 <ul><li><a href="https://huggingface.co/sirfyyn/Qwen3.8-Flash-Next-FLE-GGUF">The FLE quant on Hugging Face</a></li><li><a href="https://github.com/sirfyyn/FastLocalExperts">The FLE engine</a></li><li><a href="https://sirfyyn.de/en/fle/">How FLE was measured</a></li></ul>
-<h2>Install FLE 2.0</h2>
+<h2>Install FLE</h2>
 <div class="cmd"><code>curl -fsSL https://flelink.run/install.sh | sh</code></div>
-<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. On Linux and Windows with an NVIDIA card one package: the engine, FLE Link and a status monitor; on a Mac and without an NVIDIA card, FLE Link 0.1.x with llama.cpp. Open source, MIT. No account, no tracking: an anonymous count of installs and first answers. <a href="../">What FLE does →</a></p>
+<p>Windows: <code>irm https://flelink.run/install.ps1 | iex</code>. On Linux and Windows with an NVIDIA card one package: the engine, FLE Link and a status monitor; on a Mac and without an NVIDIA card, FLE Link 0.1.x with llama.cpp. Open source, MIT. No account, no tracking. <a href="../">What FLE does →</a></p>
 </main>
 <footer class="foot"><div class="wrap foot-in">
-  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b> 2.0</span></div>
+  <div class="brand"><img src="../logo-mark.svg" alt="" width="26" height="26"><span><b>FLE</b></span></div>
   <nav aria-label="Links"><a href="../">FLE</a><a href="../models/">Models</a><a href="../gpu/">Your card</a><a href="../compare/llama-cpp-vs-ollama.html">vs llama.cpp and Ollama</a><a href="https://github.com/sirfyyn/FastLocalExperts">Source</a><a href="https://sirfyyn.de/en/#newsletter">Weekly email</a><a href="https://sirfyyn.de/en/">sirfyyn.de</a></nav>
   <nav aria-label="Legal"><a href="../impressum.html">Impressum</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../datenschutz.html">Datenschutz</a></nav>
   <p class="fine">MIT licence · no cookies, no third-party trackers · © 2026 Max Bitzer</p>

@@ -40,7 +40,7 @@
     const nameEl = document.getElementById("fit-name"), tokEl = document.getElementById("fit-tok"), cmdEl = document.getElementById("fit-cmd");
     const anySize = document.getElementById("any-size");
     const anyOut = document.getElementById("any-out");
-    const PARAMS = { "llama-3.2-1b": 1, "katy-27b-dflash": 27, "kate-27b-dspine": 27, "tess-35b-a3b": 35, "tess-35b-a3b-24gb": 35, "tess-35b-a3b-16gb": 35, "qwen4-35b-a3b-ista": 35, "swift-qwen4-35b-a3b": 35, "fle-iq3-m": 125, "deepseek-v41-ista-dspark": 763, "rin-deepseek-v41-dspark": 763 };
+    const PARAMS = { "llama-3.2-1b": 1, "katy-27b-dflash": 27, "kate-27b-dspine": 27, "muse-glimmer-1.5-30b": 30, "muse-glimmer-1.5-30b-nvfp4": 30, "tess-35b-a3b": 35, "tess-35b-a3b-32gb-fast": 35, "tess-35b-a3b-24gb": 35, "tess-35b-a3b-16gb": 35, "qwen4-35b-a3b-ista": 35, "swift-qwen4-35b-a3b": 35, "fle-iq3-m": 125, "deepseek-v41-ista-dspark": 763, "rin-deepseek-v41-dspark": 763 };
     const WORD = { fits: "fits", tight: "tight: runs, slower", "too big": "too big", "no engine": "needs an NVIDIA card" };
     const CLS = { fits: "v-fits", tight: "v-tight", "too big": "v-big", "no engine": "v-none" };
     const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -82,7 +82,8 @@
       rows.innerHTML = F.MODELS.map((model) => {
         const v = F.verdict(model, m);
         const s = v.fit === "fits" || v.fit === "tight" ? F.speed(model.id, m) : null;
-        if (v.fit === "fits" || v.fit === "tight") cands.push({ model, s, fit: v.fit });
+        // on request only (fit.js `onRequest`: Muse, the fast Tess file): a row in the table, never the first suggestion
+        if ((v.fit === "fits" || v.fit === "tight") && !model.onRequest) cands.push({ model, s, fit: v.fit });
         const speed = s
           ? `<b>${s.about ? "~" : ""}${num(s.tok)}</b> tok/s<small>${esc(s.note)}</small>`
           : v.fit === "fits" || v.fit === "tight" ? "not measured on this size" : "";
